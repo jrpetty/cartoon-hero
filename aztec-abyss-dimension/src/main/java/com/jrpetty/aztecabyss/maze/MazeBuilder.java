@@ -173,8 +173,11 @@ public final class MazeBuilder {
     private static final int PLACE_STEPS = GladeBuilder.STAGES + 1 + 4 + MazePlan.SECTIONS + 1;
     private static final int SETTLE = PLACES + PLACE_STEPS;
 
+    private static final int RELIGHT = SETTLE + MazeInspector.CHUNKS;
+
     private static int total() {
-        return SETTLE + MazeInspector.CHUNKS;
+        // Twice over the light: once to put it right, and once to see that it is.
+        return RELIGHT + 2 * MazeInspector.CHUNKS;
     }
 
     /** Advances a running build for as long as a tick can spare. */
@@ -211,8 +214,10 @@ public final class MazeBuilder {
                 GrieverHoles.stampSlice(level, cursor - HOLES);
             } else if (cursor < SETTLE) {
                 place(level, cursor - PLACES);
-            } else {
+            } else if (cursor < RELIGHT) {
                 MazeInspector.settleChunk(level, cursor - SETTLE);
+            } else {
+                MazeInspector.relight(level, (cursor - RELIGHT) % MazeInspector.CHUNKS);
             }
             cursor++;
         } while (cursor < total() && System.nanoTime() < until);

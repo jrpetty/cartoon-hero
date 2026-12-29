@@ -183,7 +183,16 @@ final class MazeTour {
                 return good[0];
             }
             BlockPos at = mc.player.blockPosition();
-            List<String> found = MazeInspector.dark(mc.level, at.getX() - 24, at.getZ() - 24, at.getX() + 24, at.getZ() + 24);
+            List<String> found = new ArrayList<>(MazeInspector.dark(mc.level,
+                    Math.max(0, at.getX() - 24), Math.max(0, at.getZ() - 24),
+                    Math.min(MazeData.SPAN - 1, at.getX() + 24), Math.min(MazeData.SPAN - 1, at.getZ() + 24)));
+            // And everything drawn that is going to be.
+            if (!mc.levelRenderer.hasRenderedAllSections()) {
+                if (ticks[0] < 500) {
+                    return false;
+                }
+                ClientTour.note("LOOKED  " + name + ": still drawing after 500 ticks");
+            }
             good[0] = found.isEmpty();
             if (!good[0] && ticks[0] == 590) {
                 for (String f : found) {
@@ -272,11 +281,49 @@ final class MazeTour {
      * Where to stand to get each landmark in: along, up and across from the corner
      * of its court, and how far up it to look. Most are taken from inside the stone
      * of a corner, which a spectator can see out of, because these are up to thirty
-     * blocks tall and the courts are sixteen across.
+     * blocks tall and the courts are sixteen across. Where that shows the insides
+     * of walls, it is left out here and worked out by {@link #stand}.
      */
     private static final double[][] STAND = {
-            {17.2, 7.0, 17.2, 10.0}, {13.6, 7.5, 17.2, 11.5}, {17.2, 6.0, 17.2, 11.0}, {0.9, 3.0, 10.6, 7.5},
-            {17.2, 9.0, 17.2, 7.5}, {17.2, 8.0, 17.2, 8.5}, {17.2, 8.5, 17.2, 9.5}, {17.2, 6.0, 17.2, 10.0}};
+            {17.2, 7.0, 17.2, 10.0}, {13.6, 7.5, 17.2, 11.5}, null, {0.9, 3.0, 10.6, 7.5},
+            {17.2, 9.0, 17.2, 7.5}, null, {17.2, 8.5, 17.2, 9.5}, {17.2, 6.0, 17.2, 10.0}};
+
+    /** Somewhere on the floor side of the walls with a clear view of whatever is in the middle. */
+    private static double[] stand(ServerPlayer sp, double x, double z) {
+        ServerLevel level = sp.serverLevel();
+        double[] best = null;
+        double most = -1;
+        Vec3 middle = new Vec3(x + 9.0, MazeData.FLOOR_Y, z + 9.0);
+        for (int lx = 1; lx <= 16; lx++) {
+            for (int lz = 1; lz <= 16; lz++) {
+                for (int h = 3; h <= 9; h += 3) {
+                    Vec3 eye = new Vec3(x + lx + 0.5, MazeData.FLOOR_Y + h + 0.5, z + lz + 0.5);
+                    double far = Math.hypot(lx - 8.5, lz - 8.5);
+                    BlockPos at = BlockPos.containing(eye);
+                    if (far < 6.5 || !level.getBlockState(at).isAir()
+                            || Direction.stream().anyMatch(d -> !level.getBlockState(at.relative(d)).isAir())) {
+                        continue;
+                    }
+                    Vec3 across = new Vec3(-(lz - 8.5) / far, 0, (lx - 8.5) / far);
+                    double score = far * 0.5;
+                    for (int side = -4; side <= 4; side += 2) {
+                        for (int up = 2; up <= 14; up += 3) {
+                            Vec3 to = middle.add(across.scale(side)).add(0, up, 0);
+                            score += clear(sp, eye, to) >= to.distanceTo(eye) - 5.0 ? 0.4 : 0.0;
+                        }
+                    }
+                    if (score > most) {
+                        most = score;
+                        best = new double[]{lx + 0.5, h + 0.5, lz + 0.5, 8.5};
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            throw new IllegalStateException("nowhere to see the middle of the court from");
+        }
+        return best;
+    }
 
     /** Eight places, twice each: the court in the middle of it, and a corridor of it. */
     static void sections() {
@@ -287,12 +334,15 @@ final class MazeTour {
                 int[] c = MazePlan.court(section);
                 double x = (c[0] - 1) * MazeData.CELL;
                 double z = (c[1] - 1) * MazeData.CELL;
-                double[] at = STAND[section];
+                double[] at = STAND[section] == null ? stand(sp, x, z) : STAND[section];
                 aim(sp, x + at[0], MazeData.FLOOR_Y + at[1], z + at[2],
                         x + (section == MazePlan.BONEYARD ? 15.0 : 9.0), MazeData.FLOOR_Y + at[3], z + 9.0);
             });
             picture("hall-" + s, "m" + s + "_hall", sp -> hall(sp, section));
         }
+        // The same two from across the court, where the walls behind the camera can be seen.
+        picture("court-2-back", "m2_court_back", 92, sp -> across(sp, MazePlan.OVERGROWTH));
+        picture("court-5-back", "m5_court_back", 92, sp -> across(sp, MazePlan.FROST));
         picture("dead-glade", "m8_dead_glade", sp -> ClientTour.look(sp, DeadGlade.centreX() + 20.5,
                 MazeData.FLOOR_Y + 9.0, DeadGlade.centreZ() + 20.5, 135.0F, 14.0F));
         picture("griever-hole", "m9_griever_hole", sp -> {
@@ -300,6 +350,14 @@ final class MazeTour {
             aim(sp, h.getX() + 0.5, MazeData.FLOOR_Y + 8.0, h.getZ() + 5.0,
                     h.getX() + 0.5, MazeData.FLOOR_Y - 1.0, h.getZ() - 0.5);
         });
+    }
+
+    /** Across a court from its west side, at the wall and the opening opposite. */
+    private static void across(ServerPlayer sp, int section) {
+        int[] c = MazePlan.court(section);
+        double x = (c[0] - 1) * MazeData.CELL;
+        double z = (c[1] - 1) * MazeData.CELL;
+        aim(sp, x + 3.0, MazeData.FLOOR_Y + 5.5, z + 14.5, x + 16.5, MazeData.FLOOR_Y + 4.0, z + 4.0);
     }
 
     /** The longest straight corridor the section has, from one end of it. */
@@ -621,6 +679,13 @@ final class MazeTour {
             double mx = ring.getX() == gate.getX() ? gate.getX() + 0.5 : in.getX() + 0.5;
             double mz = ring.getZ() == gate.getZ() ? gate.getZ() + 0.5 : in.getZ() + 0.5;
             ClientTour.look(sp, mx, MazeData.FLOOR_Y + 1.0, mz, yaw, -4.0F);
-        })).hold(70).shot("4d_last_stand");
+        })).hold(5);
+        // Then from over their heads, once the words are off the screen.
+        ClientTour.step("maze-last-stand-seen").act(mc -> ClientTour.server("last-stand-seen", sp -> {
+            sp.setGameMode(GameType.SPECTATOR);
+            ClientTour.look(sp, sp.getX(), MazeData.FLOOR_Y + 5.0, sp.getZ(), sp.getYRot(), 16.0F);
+        })).hold(115).shot("4d_last_stand");
+        ClientTour.step("maze-last-stand-down").act(mc -> ClientTour.server("last-stand-down", sp ->
+                sp.setGameMode(GameType.SURVIVAL))).hold(5);
     }
 }

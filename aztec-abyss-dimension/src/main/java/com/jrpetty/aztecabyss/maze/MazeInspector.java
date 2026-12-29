@@ -21,6 +21,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Walks the finished maze looking for anything that is not right.
@@ -54,6 +55,7 @@ public final class MazeInspector {
 
     private static final Map<Block, Boolean> TOUCHY = new IdentityHashMap<>();
     private static int reshaped;
+    private static int relit;
     private static final Map<String, Integer> REMOVED = new LinkedHashMap<>();
 
     private MazeInspector() {
@@ -143,9 +145,10 @@ public final class MazeInspector {
 
     /** Says what settling did, once it is done. */
     static void settled() {
-        LOG.info("Maze settled: {} blocks joined up, {} taken out{}", reshaped, REMOVED.size(),
+        LOG.info("Maze settled: {} blocks joined up, {} lit again, {} taken out{}", reshaped, relit, REMOVED.size(),
                 REMOVED.isEmpty() ? "" : " - " + REMOVED.keySet().stream().limit(12).toList());
         reshaped = 0;
+        relit = 0;
         REMOVED.clear();
     }
 
@@ -342,6 +345,25 @@ public final class MazeInspector {
      */
     public static List<String> dark(Level level, int minX, int minZ, int maxX, int maxZ) {
         Map<Long, int[]> bad = new LinkedHashMap<>();
+        underSky(level, minX, minZ, maxX, maxZ, at -> {
+            int light = level.getBrightness(LightLayer.SKY, at);
+            int[] seen = bad.computeIfAbsent(ChunkPos.asLong(at), k -> new int[]{0, 15, 0, 0, 0});
+            seen[0]++;
+            if (light < seen[1]) {
+                seen[1] = light;
+                seen[2] = at.getX();
+                seen[3] = at.getY();
+                seen[4] = at.getZ();
+            }
+        });
+        List<String> out = new ArrayList<>();
+        bad.values().forEach(s -> out.add("dark: " + s[0] + " blocks under open sky, down to " + s[1] + " at "
+                + s[2] + ", " + s[3] + ", " + s[4]));
+        return out;
+    }
+
+    /** Every block with nothing over it that is not fully lit. */
+    private static void underSky(Level level, int minX, int minZ, int maxX, int maxZ, Consumer<BlockPos> dark) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
@@ -353,25 +375,32 @@ public final class MazeInspector {
                     if (!state.isAir() && (state.getLightBlock(level, at) > 0 || state.useShapeForLightOcclusion())) {
                         break;
                     }
-                    int light = level.getBrightness(LightLayer.SKY, at);
-                    if (light < 15) {
-                        int[] seen = bad.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4),
-                                k -> new int[]{0, 15, at.getX(), at.getY(), at.getZ()});
-                        seen[0]++;
-                        if (light < seen[1]) {
-                            seen[1] = light;
-                            seen[2] = x;
-                            seen[3] = y;
-                            seen[4] = z;
-                        }
+                    if (level.getBrightness(LightLayer.SKY, at) < 15) {
+                        dark.accept(at);
                     }
                 }
             }
         }
-        List<String> out = new ArrayList<>();
-        bad.values().forEach(s -> out.add("dark: " + s[0] + " blocks under open sky, down to " + s[1] + " at "
-                + s[2] + ", " + s[3] + ", " + s[4]));
-        return out;
+    }
+
+    /**
+     * Has the light worked out again wherever it was left wrong.
+     *
+     * <p>Millions of blocks go in faster than the light engine was written to
+     * expect, and now and then it drops one. Asking about that one again is
+     * enough.
+     */
+    static void relight(ServerLevel level, int index) {
+        int cx = FIRST + index % ACROSS;
+        int cz = FIRST + index / ACROSS;
+        if (!wanted(cx, cz)) {
+            return;
+        }
+        level.getChunk(cx, cz);
+        underSky(level, cx << 4, cz << 4, (cx << 4) + 15, (cz << 4) + 15, at -> {
+            relit++;
+            level.getChunkSource().getLightEngine().checkBlock(at.immutable());
+        });
     }
 
     /** The whole maze, as the server has it. */
