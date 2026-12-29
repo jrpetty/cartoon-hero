@@ -184,22 +184,23 @@ public class GuideScreen extends GadgetScreen {
             y += 10;
         }
         y += 4;
+        int recipeTop = top + H - 66;
         for (int i = 1; i <= e.tips(); i++) {
             String tip = Component.translatable("tip.gadgets." + e.id() + "." + i).getString();
             List<FormattedCharSequence> lines = font.split(Component.literal(tip), width - 8);
-            for (int l = 0; l < lines.size(); l++) {
-                if (y > top + H - 74) {
-                    break; // the recipe owns the bottom of the page
-                }
-                if (l == 0) {
-                    gfx.drawString(font, "·", px, y, DIM, false);
-                }
-                gfx.drawString(font, lines.get(l), px + 8, y, GRAY, false);
+            // Whole tips or none: the recipe owns the bottom of the page, and a
+            // tip cut off mid-sentence is worse than one left for the tooltip.
+            if (y + lines.size() * 10 > recipeTop - 6) {
+                break;
+            }
+            gfx.drawString(font, "·", px, y, DIM, false);
+            for (FormattedCharSequence line : lines) {
+                gfx.drawString(font, line, px + 8, y, GRAY, false);
                 y += 10;
             }
         }
 
-        renderRecipe(gfx, e.id(), px, top + H - 66);
+        renderRecipe(gfx, e.id(), px, recipeTop);
     }
 
     /** The crafting grid, an arrow, and the result — or a note when there is no recipe to draw. */
