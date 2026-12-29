@@ -724,6 +724,34 @@ public final class RoundManager {
         return ROLE_NORMAL;
     }
 
+    /** What Speed I does to whoever has it. */
+    private static final double BREAKER_HASTE = 1.2;
+    /** How hard a breaker pushes for the Heart, over an ordinary walk. */
+    private static final double BREAKER_STRIDE = 1.35;
+    /** Nothing of the rank and file runs faster than this, in blocks a second. A hunter sprints at 5.6. */
+    private static final double HORDE_PACE = 7.0;
+
+    /**
+     * The speed attribute that makes a mob cover {@code pace} blocks a second.
+     *
+     * <p>Not a straight line. A mob's speed is used twice in the sum that moves
+     * it, so what it covers goes up with the <em>square</em> of the number.
+     * Multipliers on that number multiply twice as well: a breaker had four of
+     * them, each reasonable, and crossed the whole bridge in three seconds.
+     */
+    private static double speedFor(double pace) {
+        return Math.sqrt(pace / 44.0);
+    }
+
+    /**
+     * How fast a breaker runs. Faster than you can sprint, so it has to be met
+     * and not chased; slow enough that from the gate to the Heart is nineteen
+     * seconds when they first appear, and still fourteen on the last round.
+     */
+    private static double breakerPace(int round) {
+        return Math.min(9.0, 6.5 + Math.max(0, round - 3) * 0.15);
+    }
+
     /**
      * Stamps a specialist's stats and - just as importantly - its look. Each role
      * gets a distinct silhouette, a full themed armour set, a coloured outline
@@ -739,7 +767,7 @@ public final class RoundManager {
 
         if (role == ROLE_BREAKER) {
             // Lean, fast, fragile - a red streak sprinting down the bridge.
-            scaleAttribute(mob, Attributes.MOVEMENT_SPEED, 1.45);
+            setAttribute(mob, Attributes.MOVEMENT_SPEED, speedFor(breakerPace(game.getRound())) / (BREAKER_HASTE * BREAKER_STRIDE));
             scaleAttribute(mob, Attributes.MAX_HEALTH, 0.6);
             setAttribute(mob, Attributes.KNOCKBACK_RESISTANCE, 0.0);
             AttributeInstance scale = mob.getAttribute(Attributes.SCALE);
@@ -758,7 +786,7 @@ public final class RoundManager {
             dyeAndEquip(mob, EquipmentSlot.FEET, Items.LEATHER_BOOTS, 0x701010);
 
             // Speed particles trail it for free (client-side, no server cost).
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Integer.MAX_VALUE, 2, false, true));
+            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Integer.MAX_VALUE, 0, false, true));
             mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, false, false));
             tintOutline(level, mob, "aztecabyss_breaker", net.minecraft.ChatFormatting.RED);
         } else {
@@ -890,6 +918,10 @@ public final class RoundManager {
         scaleAttribute(mob, Attributes.MAX_HEALTH, healthMult);
         scaleAttribute(mob, Attributes.ATTACK_DAMAGE, dmgMult);
         scaleAttribute(mob, Attributes.MOVEMENT_SPEED, speedMult);
+        AttributeInstance pace = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (pace != null) {
+            pace.setBaseValue(Math.min(pace.getBaseValue(), speedFor(HORDE_PACE)));
+        }
         // Arena mobs see the whole arena: they march from their gate straight at
         // the hunters instead of loitering until someone wanders close. Only wave
         // mobs pass through here, so nothing outside the arena is affected.
@@ -2163,7 +2195,9 @@ public final class RoundManager {
         String dir = compass(game.getMap().landmark(), pos);
         String where = game.getMap().landmarkName();
         for (ServerPlayer p : participantPlayers(level)) {
-            title(p, "§6§l✦ SUPPLY CACHE", cache.flavor());
+            if (!Blessings.choosing(p)) {
+                title(p, "§6§l✦ SUPPLY CACHE", cache.flavor()); // not behind the cards
+            }
             p.displayClientMessage(Component.literal(
                     "§6✦ A supply cache thuds down to the §e" + dir + "§6 of " + where
                             + ". §7Grab it before the next wave."), false);
@@ -2411,7 +2445,7 @@ public final class RoundManager {
             if (objective != null
                     && mob.getPersistentData().getInt("aztecabyss_role") == ROLE_BREAKER) {
                 mob.setTarget(null);
-                mob.getNavigation().moveTo(objective.getX() + 0.5, objective.getY(), objective.getZ() + 0.5, 1.35);
+                mob.getNavigation().moveTo(objective.getX() + 0.5, objective.getY(), objective.getZ() + 0.5, BREAKER_STRIDE);
                 continue;
             }
 

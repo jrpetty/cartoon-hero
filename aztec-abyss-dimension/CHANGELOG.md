@@ -83,6 +83,13 @@ the place a sky, a voice and monsters of its own.
   and round twenty handed over the run. The arena now keeps its own ground
   loaded while somebody is in it, whatever the server's view distance is. Player
   maps do the same.
+- **fix** **Breakers crossed the whole Bridge in three to five seconds.** Four
+  speed bonuses had been stacked on them, and in Minecraft the ground a mob
+  covers goes up with the square of its speed. They now run at 6.5 blocks a
+  second when they first appear and 9 at most, against a sprinting player's 5.6:
+  you have fourteen to nineteen seconds to meet one before it is at the Heart.
+- **change** Nothing else in the horde runs faster than 7 blocks a second before
+  an omen has its say. Late vindicators and pillagers were reaching 10.
 - **fix** **Both Temple bosses arrived inside the pyramid**, in solid stone, and
   stayed there. They now arrive at the foot of the south stair, on the nearest
   ground they fit on, and are let out if a leap ends inside a wall.

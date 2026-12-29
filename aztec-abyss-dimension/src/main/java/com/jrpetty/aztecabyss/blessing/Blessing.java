@@ -56,7 +56,7 @@ public enum Blessing {
     SMOKE(God.NIGHT, Rarity.RARE, 3, "Veil of Smoke", Items.PHANTOM_MEMBRANE,
             r -> (2 + r * 6) + "% of the hits that should land on you do not."),
     EXECUTIONER(God.NIGHT, Rarity.LEGENDARY, 1, "The Flint Knife", Items.NETHERITE_AXE,
-            r -> "Anything you leave under a quarter of its health dies there. Bosses take 40% more instead."),
+            r -> "Anything left under a quarter of its health dies. Bosses take 40% more instead."),
 
     // ---- Mictlantecuhtli: the dead pay
     HARVEST(God.DEATH, Rarity.COMMON, 3, "Soul Harvest", Items.GHAST_TEAR,

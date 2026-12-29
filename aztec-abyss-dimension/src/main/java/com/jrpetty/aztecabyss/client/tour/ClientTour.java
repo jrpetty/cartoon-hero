@@ -296,15 +296,15 @@ public final class ClientTour {
                     horde = 0;
                     server("bridge-horde", sp -> look(sp,
                             com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5,
-                            com.jrpetty.aztecabyss.worldgen.BridgeBuilder.DECK_Y + 1.0, 2.5, 180.0F, 2.0F));
+                            com.jrpetty.aztecabyss.worldgen.BridgeBuilder.DECK_Y + 1.0, -20.5, 180.0F, 4.0F));
                 })
                 .every(10, mc -> countHorde())
-                .until(() -> horde > 0, 600).hold(170).shot("21_bridge_round");
+                .until(() -> horde > 5, 900).hold(90).shot("21_bridge_round");
         step("bridge-horde-is-real").act(mc -> horde = 0).every(5, mc -> countHorde())
                 .until(() -> horde > 0
                         && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 60);
         boss("devourer", com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get(), "27_devourer");
-        step("bridge-art [tour flies]").act(mc -> {
+        step("bridge-art [tour flies]").every(2, mc -> server("hold-the-heart", sp -> alone(sp))).act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.renderDistance().set(12);
                     server("art", sp -> {
@@ -669,11 +669,18 @@ public final class ClientTour {
                                 com.jrpetty.aztecabyss.round.Omen.NONE)))
                 .every(3, mc -> closeBlessing(mc))
                 .until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.isBossRound(), 300).hold(30);
-        step(name + "-portrait").act(mc -> server(name, sp -> face(sp, 7.5, true))).hold(90).shot(shot);
+        step(name + "-portrait [tour clears the rest]").act(mc -> server(name, sp -> face(sp, 7.5, true)))
+                .every(2, mc -> server(name, sp -> alone(sp))).hold(90).shot(shot);
         step(name + "-fights").act(mc -> server(name, sp -> face(sp, 11.0, false)))
-                .every(6, mc -> server(name, sp -> turnTo(sp)))
+                .every(6, mc -> server(name, sp -> {
+                    alone(sp);
+                    turnTo(sp);
+                }))
                 .hold(150).shot(shot + "_fighting");
-        step(name + "-fights-on").every(6, mc -> server(name, sp -> turnTo(sp)))
+        step(name + "-fights-on").every(6, mc -> server(name, sp -> {
+                    alone(sp);
+                    turnTo(sp);
+                }))
                 .hold(70).shot(shot + "_fighting_2");
     }
 
@@ -684,6 +691,17 @@ public final class ClientTour {
         server("count-horde", sp -> horde = sp.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
                 com.jrpetty.aztecabyss.round.RoundManager.game().getMap().bounds(),
                 m -> m.isAlive() && m.getPersistentData().getBoolean("aztecabyss_wave_mob")).size());
+    }
+
+    /** The boss and nobody else, so it can be seen; and the Heart whole, so the run outlasts the photographs. */
+    private static void alone(ServerPlayer sp) {
+        var game = com.jrpetty.aztecabyss.round.RoundManager.game();
+        game.setObjectiveHealth(com.jrpetty.aztecabyss.round.AbyssGame.OBJECTIVE_MAX_HEALTH);
+        for (var m : sp.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, game.getMap().bounds(),
+                m -> m.isAlive() && m.getPersistentData().getBoolean("aztecabyss_wave_mob")
+                        && !m.getPersistentData().getBoolean("aztecabyss_boss"))) {
+            m.discard();
+        }
     }
 
     private static net.minecraft.world.entity.Mob findBoss(ServerPlayer sp) {
