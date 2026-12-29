@@ -49,6 +49,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_CALM = register("music_calm");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_DRUMS = register("music_drums");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_FURY = register("music_fury");
+    /** The Maze's three: the Glade by day, the walls by night, a Griever close by. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAZE_DAY = register("maze_day");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAZE_NIGHT = register("maze_night");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MAZE_CHASE = register("maze_chase");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUND_EVENTS.register(name, () ->

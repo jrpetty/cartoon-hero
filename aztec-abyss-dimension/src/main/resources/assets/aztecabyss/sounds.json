@@ -220,5 +220,29 @@
         "preload": true
       }
     ]
+  },
+  "maze_day": {
+    "sounds": [
+      {
+        "name": "aztecabyss:maze_day",
+        "preload": true
+      }
+    ]
+  },
+  "maze_night": {
+    "sounds": [
+      {
+        "name": "aztecabyss:maze_night",
+        "preload": true
+      }
+    ]
+  },
+  "maze_chase": {
+    "sounds": [
+      {
+        "name": "aztecabyss:maze_chase",
+        "preload": true
+      }
+    ]
   }
 }

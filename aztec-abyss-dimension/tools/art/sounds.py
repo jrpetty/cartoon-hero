@@ -12,10 +12,12 @@ large room.
 
 The music is three loops of exactly the same length. AbyssMusic plays all three
 at once and only ever moves their volumes, so the drums come in on the beat of a
-flute line that was already playing.
+flute line that was already playing. The Maze has three of its own, built the
+same way out of gears instead of drums.
 """
 import json
 import os
+import sys
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -550,6 +552,108 @@ def music():
         write(name, x, pk, 0, .34)
 
 
+def cog(pitch, d=.05):
+    """A tooth of some very big wheel dropping into place, a few walls away."""
+    n = int(SR * .5)
+    t = np.arange(n) / SR
+    x = sum(g * np.sin(2 * np.pi * pitch * m * t) * env(n, .0005, d * k)
+            for m, g, k in ((1, 1, 1.0), (1.61, .8, 1.3), (3.12, .55, .7), (5.05, .35, .4)))
+    return x + .7 * bp(noise(n), 500, 3800) * env(n, .0004, .012)
+
+
+def pluck(pitch, d=.75):
+    """A thumbed tongue of iron over a gourd: the one warm thing in the Glade."""
+    n = int(SR * d * 4)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * pitch * t) * env(n, .002, d)
+    x += .30 * np.sin(2 * np.pi * pitch * 2 * t + .4) * env(n, .001, d * .4)
+    x += .14 * np.sin(2 * np.pi * pitch * 5.43 * t) * env(n, .0005, d * .07)
+    return x + .10 * bp(noise(n), 1200, 5000) * env(n, .0004, .006)
+
+
+def maze_music():
+    """The Glade by day, the walls by night, and the last thing you hear."""
+    global R
+    R = np.random.default_rng(2009)
+    n = int(round(LENGTH * SR))
+    t = np.arange(n) / SR
+
+    def hum(parts, beat):
+        """A drone that meets itself at the loop, beating against its own shadow."""
+        out = np.zeros(n)
+        for f, g in parts:
+            k = round(f * LENGTH)
+            out += g * (np.sin(2 * np.pi * k / LENGTH * t) + .8 * np.sin(2 * np.pi * (k + beat) / LENGTH * t + 1))
+        return out
+
+    def wind(cut, turns, off=0.0):
+        x = lp(noise(n), cut) * (.5 + .5 * np.sin(2 * np.pi * t / LENGTH * turns + off))
+        k = SR * 2
+        ramp = np.sin(np.linspace(0, np.pi / 2, k)) ** 2
+        x[:k] *= ramp
+        x[-k:] *= ramp[::-1]
+        return x
+
+    # -- day: four chords going nowhere, and somebody passing the time
+    pad, iron, air = blank(), blank(), blank()
+    chords = ((52, 59, 64, 67), (48, 55, 64, 67), (55, 59, 62, 67), (50, 57, 62, 66))
+    for i in range(8):
+        ch = chords[i % 4]
+        put(pad, choir([NOTE(k) for k in ch], BAR * 2.5, 900, (380, 700)), at(i * 2), .30)
+    picks = ((0, 0, 0), (0, 6, 2), (0, 10, 3), (1, 2, 1), (1, 8, 2))
+    for i in range(8):
+        ch = chords[i % 4]
+        for bar, st, k in picks:
+            if (i * 3 + st) % 7 != 4:
+                put(iron, pluck(NOTE(ch[k] + 12)), at(i * 2 + bar, st) + R.random() * .012, .30 - .05 * (st % 4 != 0))
+    for bar, st, m in ((3, 8, 83), (3, 12, 79), (7, 8, 78), (7, 11, 79), (7, 14, 74), (11, 8, 83), (11, 12, 86), (15, 6, 78), (15, 10, 76)):
+        put(iron, pluck(NOTE(m), .9), at(bar, st), .20)
+    air[:n] += wind(900, 3) * .30
+    day = stereo([(pad, 0, .7), (iron, .22, .60), (air, -.2, .1)], .55, 2.6, 4200)
+
+    # -- night: the walls themselves
+    low, cogs, groan, bell, breath = blank(), blank(), blank(), blank(), blank()
+    low[:n] += hum(((41.2, 1.0), (82.4, .55), (87.3, .16), (123.5, .20)), 9) * (.70 + .30 * np.sin(2 * np.pi * t / LENGTH * 2)) * .30
+    for bar in range(BARS):
+        for st, p, g in ((0, 212, .5), (3, 168, .22), (8, 236, .36), (11, 168, .20)):
+            if (bar * 5 + st) % 7 not in (2, 5):
+                put(cogs, cog(p), at(bar, st), g * .6)
+        if bar % 4 == 3:
+            for i in range(7):                          # a door, or something that sounds like one
+                put(cogs, cog(150 - i * 5, .09), at(bar, 4) + i * .17, .30 + i * .05)
+    for bar, ch in ((1, (40, 47, 53)), (5, (39, 46, 52)), (9, (40, 47, 53)), (13, (38, 45, 53))):
+        put(groan, choir([NOTE(k) for k in ch], BAR * 2.4, 620, (260, 520)), at(bar), .62)
+    for bar, p in ((0, 58), (6, 52), (10, 61)):
+        put(bell, gong(p, 4.5), at(bar), .30)
+    breath[:n] += wind(520, 5, 2) * .8
+    night = stereo([(low, 0, .10), (cogs, .45, .85), (groan, -.15, .75), (bell, -.45, .95), (breath, .1, .2)], .70, 3.8, 3000)
+
+    # -- chase: a heart, and what is behind it
+    heart, legs, dread, horn = blank(), blank(), blank(), blank()
+    for bar in range(BARS):
+        for beat in range(4):
+            put(heart, huehuetl(46, .30, .22), at(bar, beat * 4), .95)
+            put(heart, huehuetl(52, .22, .16), at(bar, beat * 4 + 1.4), .60)
+        for st in range(16):
+            # Eight legs, never quite together.
+            slip = R.random() * .014
+            put(legs, cog((560, 610, 520, 690)[(st * 3 + bar) % 4], .028), at(bar, st) + slip,
+                .40 if st % 4 == 0 else .16 + .10 * ((st * 5 + bar) % 3 == 0))
+    for i in range(8):
+        root = (52, 52, 53, 52, 52, 55, 53, 51)[i]
+        put(dread, choir([NOTE(root), NOTE(root + 1), NOTE(root + 7), NOTE(root + 13)], BAR * 2.2, 2100, (640, 1180)), at(i * 2), .60)
+        put(horn, conch(NOTE(root - 12), BAR * .9, .80, 0, .35), at(i * 2), .42)
+        put(horn, conch(NOTE(root - 11), BAR * .5, .86, 0, .35), at(i * 2 + 1, 8), .30)
+    chase = stereo([(heart, 0, .12), (legs, .30, .35), (dread, -.10, .60), (horn, -.25, .55)], .50, 2.4, 3800)
+
+    for name, x, pk in (('maze_day', day, .50), ('maze_night', night, .66), ('maze_chase', chase, .80)):
+        if name != 'maze_day':
+            up = np.stack([hp(np.tile(x[:, c], 2), 170)[len(x):] for c in (0, 1)], 1)
+            x = x * .70 + up * 1.4
+        x = np.tanh(x / np.percentile(np.abs(x), 99.7) * .9)
+        write(name, x, pk, 0, .34)
+
+
 def manifest():
     """sounds.json: every event the mod registers, all of them its own."""
     ev = {}
@@ -574,7 +678,7 @@ def manifest():
         add(n, [n], sub=False)
     for n in ('griever_idle', 'griever_roar', 'griever_death', 'griever_step'):
         add(n, [n], attenuation_distance=32 if n == 'griever_roar' else 20)
-    for n in ('music_calm', 'music_drums', 'music_fury'):
+    for n in ('music_calm', 'music_drums', 'music_fury', 'maze_day', 'maze_night', 'maze_chase'):
         # Preloaded, so all three are decoded and can start on the same tick.
         add(n, [n], sub=False, preload=True)
     with open(os.path.join(OUT, '..', 'sounds.json'), 'w') as f:
@@ -583,8 +687,9 @@ def manifest():
 
 
 if __name__ == '__main__':
-    one_shots()
-    music()
+    # Name one to make only that: python3 tools/art/sounds.py maze_music
+    for part in sys.argv[1:] or ('one_shots', 'music', 'maze_music'):
+        globals()[part]()
     manifest()
     for k, (d, rms, size) in DB.items():
         print('%-16s %6.2fs  rms %.3f  %5.0f KB' % (k, d, rms, size / 1024))

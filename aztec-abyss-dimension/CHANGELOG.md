@@ -55,9 +55,12 @@ the place a sky, a voice and monsters of its own.
 - **feat** **A sky.** The Abyss was black. It now has a carved sun-stone eclipse
   over the temple, stars, two ranges of far-off pyramids with fires on them, and
   light that changes with the round, the omen and the boss.
-- **feat** **Original sound and music.** Twenty-four sounds made for the mod.
+- **feat** **Original sound and music.** Twenty-seven sounds made for the mod.
   The music is three layers of one piece, and how much of it you hear follows
-  the fight: a drone between rounds, drums in a round, the rest for a boss.
+  the fight: a drone between rounds, drums in a round, the rest for a boss. The
+  Maze has a piece of its own: a tune in the Glade while the doors are open,
+  gears and groaning stone once they shut, and a pulse that rises as a Griever
+  gets near you, which is worth listening for.
 - **feat** **Hits you can read.** Damage comes off what you hit as a number, the
   crosshair marks hits, criticals and kills, quick kills build a named streak,
   and the camera shakes for a slam. The shake follows the game's own Distortion
