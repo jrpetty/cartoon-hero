@@ -363,7 +363,6 @@ func at(world: World, viewer: int, wx: float, wy: float, team = null, order := f
 				var aside: Vector2 = _off.get(e.id, Vector2.ZERO)
 				x += aside.x
 				y += aside.y + e.radius * 0.55
-				# Small and on the move, so the pointer may miss by a little.
 				var k := FIGURE * float(SpriteArt.SCALE.get(e.type, 1.0))
 				var bits: int = _face.get(e.id, 0)
 				var i := SpriteArt.unit(e.type, _fac[e.team] if e.team >= 0 and e.team < _fac.size() else null) + (4 if bits & 2 else 0)
@@ -376,7 +375,10 @@ func at(world: World, viewer: int, wx: float, wy: float, team = null, order := f
 				var look: PackedFloat32Array = _seen[e.id][2] if _seen.has(e.id) else _resource_look(e)
 				x += look[2]
 				y += look[3]
-				hit = SpriteArt.covers(int(look[0]), wx - x, wy - y, look[1], look[5] > 0.0)
+				for d: Vector2 in SLACK:
+					if SpriteArt.covers(int(look[0]), wx + d.x - x, wy + d.y - y, look[1], look[5] > 0.0):
+						hit = true
+						break
 			T.Kind.Building:
 				var flat := e.type == "farm" or e.type == "bridge"
 				y += e.radius * (1.0 if flat else (0.95 if e.radius < 20.0 else 0.86))
@@ -392,6 +394,7 @@ func at(world: World, viewer: int, wx: float, wy: float, team = null, order := f
 	return best
 
 
+## How far the pointer may miss a soldier or a tree and still mean it.
 const SLACK: Array[Vector2] = [Vector2.ZERO, Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]
 
 

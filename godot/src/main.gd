@@ -2512,8 +2512,8 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 			if not e.alive or e.kind != T.Kind.Building or e.type == "farm" or e.type == "bridge" or not w.visibleTo(me, e):
 				continue
 			var ex := e.x + (randf() - 0.5) * e.radius * 1.1
-			if e.buildState == T.BuildState.UnderConstruction:
-				if e.buildProgress > 0.0 and randf() < 0.10:
+			if e.buildState != T.BuildState.Done:  # a bare foundation has few hit points, but isn't burning
+				if e.buildState == T.BuildState.UnderConstruction and e.buildProgress > 0.0 and randf() < 0.10:
 					renderer.fx.puff(ex, e.y + e.radius * 0.7, 0.3, 0.9, Color(0.92, 0.86, 0.74, 0.5), 9)
 				continue
 			var frac := e.hp / e.maxHp

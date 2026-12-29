@@ -238,7 +238,8 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	if ids != _shownSelection:
 		_shownSelection = ids
 		ui.poke()
-	ui.part("hud.top", 0, 0, W, 34, 0.15, func(): drawTopBar(W, world, team, ctrl, spectating))
+	if not spectating:  # the caster's own bar goes there
+		ui.part("hud.top", 0, 0, W, 34, 0.15, func(): drawTopBar(W, world, team, ctrl, spectating))
 
 	if attackMoveArmed:
 		ui.text("⚔ ATTACK-MOVE: click a target location", W / 2, 52, {
@@ -257,7 +258,7 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 		)
 
 	# ------------------------------------------------------------ alerts --
-	var ay := 76.0
+	var ay := 76.0 if not spectating else 168.0  # under the caster's bars
 	for a in alerts:
 		a.time -= dt
 		if a.time <= 0:

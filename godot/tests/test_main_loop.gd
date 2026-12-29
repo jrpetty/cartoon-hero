@@ -100,6 +100,12 @@ func faithful(app) -> Dictionary:
 func test_threaded_play_replays_to_the_same_world() -> void:
 	var app = makeApp()
 	playScripted(app, true)
+	# How many ticks fit in those frames depends on how busy the machine is.
+	for i in 360:
+		if app.world.tickCount > 100:
+			break
+		frames(app, 1)
+		app._joinTask()
 	check(app.world.tickCount > 100, "the threaded match advanced (%d ticks)" % app.world.tickCount)
 	eq(app.cmdLog.entries.size(), 4, "every order logged")
 	var r := faithful(app)
