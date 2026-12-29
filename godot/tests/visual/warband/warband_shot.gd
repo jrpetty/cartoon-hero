@@ -6,21 +6,15 @@
 ##
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 \
 ##     --path godot res://tests/visual/warband/warband_shot.tscn -- shop tests/visual/warband/out/godot_shop.png
-##
-## Add `--cache` before the shot name to draw units through the art cache (as
-## the game does) instead of procedurally.
 extends "res://tests/visual/sheet_base.gd"
 
 var spec: Dictionary = {}
-var use_cache := false
 
 
 func setup(args: PackedStringArray) -> void:
 	var name := "shop"
 	for a in args:
-		if a == "--cache":
-			use_cache = true
-		elif not a.ends_with(".png"):
+		if not a.ends_with(".png"):
 			name = a
 	var path := ProjectSettings.globalize_path("res://tests/visual/warband/out/shots.json")
 	var all = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -32,8 +26,6 @@ func setup(args: PackedStringArray) -> void:
 		get_tree().quit(1)
 		return
 	sheet_size = Vector2i(int(spec.W), int(spec.H))
-	ArtCache.enabled = use_cache
-	ArtCache.unlimited = true
 
 
 static func apply(run: Warband.WarbandRun, op: Dictionary) -> void:

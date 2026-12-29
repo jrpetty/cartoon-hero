@@ -5,7 +5,6 @@
 #
 #   bash godot/tests/visual/make_sheets.sh            # everything
 #   bash godot/tests/visual/make_sheets.sh misc ui    # just these sheets
-#   CACHE=1 bash godot/tests/visual/make_sheets.sh    # Godot side through the art cache
 #
 # Needs node (with game/node_modules installed), godot 4.7 and xvfb-run.
 set -euo pipefail
@@ -16,16 +15,9 @@ mkdir -p "$out"
 touch "$out/.gdignore"
 sheets=("$@")
 if [ ${#sheets[@]} -eq 0 ]; then
-  sheets=(ctx_shapes ui units_kingdom units_factions buildings misc)
-fi
-cache_arg=()
-suffix=""
-if [ "${CACHE:-}" = "1" ]; then
-  cache_arg=(--cache)
-  suffix="_cached"
+  sheets=(ctx_shapes ui)
 fi
 
-(cd "$root/game" && node scripts/godot-visual-sheet.mjs "$out" >/dev/null)
 (cd "$root/game" && node scripts/godot-visual-ctx.mjs "$out/ts_ctx_shapes.png" >/dev/null)
 if [ -f "$root/game/scripts/godot-visual-ui.mjs" ]; then (cd "$root/game" && node scripts/godot-visual-ui.mjs "$out/ts_ui.png" >/dev/null); fi
 
@@ -38,10 +30,7 @@ for s in "${sheets[@]}"; do
   case "$s" in
     ctx_shapes) godot_run res://tests/visual/ctx_shapes.tscn -- "tests/visual/out/godot_ctx_shapes.png" ;;
     ui) godot_run res://tests/visual/ui_sheet.tscn -- "tests/visual/out/godot_ui.png" ;;
-    *) godot_run res://tests/visual/art_sheet.tscn -- "${cache_arg[@]}" "$s" "tests/visual/out/godot_${s}${suffix}.png" ;;
   esac
-  stack=()
-  case "$s" in units_*|buildings) stack=(--stack) ;; esac
-  printf '%-16s ' "$s$suffix"
-  (cd "$root/game" && node scripts/godot-visual-compare.mjs "$out/ts_$s.png" "$out/godot_${s}${suffix}.png" "$out/cmp_${s}${suffix}.png" "${stack[@]}")
+  printf '%-16s ' "$s"
+  (cd "$root/game" && node scripts/godot-visual-compare.mjs "$out/ts_$s.png" "$out/godot_${s}.png" "$out/cmp_${s}.png")
 done

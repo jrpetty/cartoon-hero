@@ -130,7 +130,7 @@ class NightLayer extends RefCounted:
 		if _blob == null:
 			_blob = sprite(Color(1, 1, 1))
 		if _warm == null:
-			_warm = sprite(Color8(255, 176, 84))
+			_warm = sprite(Color8(255, 158, 66))
 		RenderingServer.canvas_item_clear(tintItem)
 		RenderingServer.canvas_item_clear(holeItem)
 		RenderingServer.canvas_item_clear(warmItem)
@@ -154,6 +154,6 @@ class NightLayer extends RefCounted:
 				# so the warm core sits inside the cleared ground.
 				var r := rad * 0.8
 				RenderingServer.canvas_item_add_texture_rect(warmItem, Rect2(x - r, y - r, r * 2, r * 2), warm,
-					false, Color(1, 1, 1, minf(1, li.s * night * 0.3)))
+					false, Color(1, 1, 1, minf(1, li.s * night * 0.42)))
 		layer.render()
 		ctx.blit_premul(layer.tex, Rect2(0, 0, lw, lh), Rect2(0, 0, lw * k, lh * k))

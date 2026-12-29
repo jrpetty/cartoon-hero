@@ -121,6 +121,20 @@ function measure(px, W, H, seg, c, soft) {
   return { x0: Math.max(0, x0 * 2 - 3), y0: Math.max(0, y0 * 2 - 3), x1: Math.min(W, x1 * 2 + 5), y1: Math.min(H, y1 * 2 + 5), body: (y1 - y0 - top) * 2, ax: (sx / sn) * 2, ay: y1 * 2 + 1 };
 }
 
+/** Figures painted without any team cloth: what of them to dye. `cream` takes
+ *  linen (the shirts), `white` pale armour plates, as strongly as given. */
+const DYE = { "norse.villager": ["cream", 0.92], "shogunate.villager": ["cream", 0.92], "ascendancy.villager": ["white", 0.62], "ascendancy.knight": ["white", 0.4], "ascendancy.horseman": ["white", 0.35] };
+function dye(r, [what, k]) {
+  r.cloth ??= Buffer.alloc(r.w * r.h * 2);
+  for (let j = 0; j < r.w * r.h; j++) {
+    const i = j * 4, a = r.rgba[i + 3]; if (a < 40 || r.cloth[j * 2 + 1] > 60) continue;
+    const [R, G, B] = [r.rgba[i], r.rgba[i + 1], r.rgba[i + 2]], hi = Math.max(R, G, B), lo = Math.min(R, G, B), sat = hi ? (hi - lo) / hi : 0;
+    const on = what === "cream" ? hi > 118 && sat > 0.10 && sat < 0.44 && R > B : hi > 105 && sat < 0.17;
+    if (on) { r.cloth[j * 2] = Math.min(255, (R * 0.35 + G * 0.45 + B * 0.2) * 1.02); r.cloth[j * 2 + 1] = a * k; }
+  }
+  return r;
+}
+
 /** Area-average a figure to size, splitting team cloth off. */
 function render(px, W, seg, c, m, s, opt) {
   const { own, w } = seg, dw = Math.max(1, Math.ceil((m.x1 - m.x0) * s)), dh = Math.max(1, Math.ceil((m.y1 - m.y0) * s * (opt.stretchY ?? 1)));
@@ -149,7 +163,7 @@ function render(px, W, seg, c, m, s, opt) {
   const col = new Float64Array(dw * dh * 3), al = new Float64Array(dw * dh);
   for (let j = 0; j < dw * dh; j++) { const k = j * 6, q = acc[k + 3]; al[j] = cov[j] > 0 ? q / Math.max(cov[j], 0.5) : 0;
     if (q > 0) { col[j * 3] = acc[k] / q; col[j * 3 + 1] = acc[k + 1] / q; col[j * 3 + 2] = acc[k + 2] / q;
-      const cmv = acc[k + 4] / q; if (cmv > 0.02) { any = true; cloth[j * 2] = Math.min(255, (acc[k + 5] / acc[k + 4]) * 255); cloth[j * 2 + 1] = Math.min(255, cmv * 255); } } }
+      const cmv = acc[k + 4] / q; if (cmv > 0.02) { any = true; cloth[j * 2] = Math.min(255, (acc[k + 5] / acc[k + 4]) * 255); cloth[j * 2 + 1] = Math.min(255, cmv * Math.min(1, al[j]) * 255); } } }
   // A light sharpen, to bring back the crispness averaging takes away.
   const am = opt.soft ? 0 : 0.35;
   for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) { const j = y * dw + x; out[j * 4 + 3] = Math.round(Math.min(1, al[j]) * 255); if (al[j] <= 0.003) continue;
@@ -178,7 +192,8 @@ async function bakeSheet({ dir, name }) {
       ["f", "b"].forEach((d, di) => [0, 1, 2, 3].forEach((fr) => {
         const fx = FIX[key + "." + d]?.[fr], c = fx ? (fx[0] - 1) * 4 + fx[1] - 1 : ri * 8 + di * 4 + fr;
         const m = ms[c]; if (!m) throw new Error(`${name}: empty cell ${c}`);
-        put(`u.${key}.${di * 4 + fr}`, render(px, W, seg, c, m, s, { cloth: true }), UPPU);
+        const r = render(px, W, seg, c, m, s, { cloth: true });
+        put(`u.${key}.${di * 4 + fr}`, DYE[key] ? dye(r, DYE[key]) : r, UPPU);
       }));
     });
   } else if (kind === "g") {

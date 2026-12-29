@@ -7,7 +7,6 @@
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 \
 ##     --path godot res://tests/visual/screens_sheet.tscn [-- state-prefix ...]
 ##
-## The art is drawn procedurally (ArtCache off) unless `--cache` is passed, so
 ## it is the same art the TS draws.
 extends Node
 
@@ -26,13 +25,8 @@ var _ms := 0.0  ## how long the last frame of the state took to draw
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var prefixes: Array = []
-	ArtCache.enabled = false
 	for a in args:
-		if a == "--cache":
-			ArtCache.enabled = true
-			ArtCache.unlimited = true
-		else:
-			prefixes.append(a)
+		prefixes.append(a)
 	spec = JSON.parse_string(FileAccess.get_file_as_string(DIR + "spec.json"))
 	for s in spec.states:
 		if prefixes.is_empty() or prefixes.any(func(p): return String(s.name).begins_with(p)):

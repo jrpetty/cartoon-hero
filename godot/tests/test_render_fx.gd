@@ -192,56 +192,20 @@ func test_only_cuts_through_the_dark_at_night() -> void:
 
 # ---------------------------------------------------------------- terrain --
 
-func test_terrain_relief_fields_keep_the_coastline() -> void:
-	# The pinned shore field keeps every water cell centre on the water side of
-	# 0.5 and every land cell on the land side, however it is blurred.
-	var map := MapGen.generateMap("riverlands", 7, 2)
-	var f := TerrainArt.reliefFields(map)
-	var shore: PackedFloat32Array = f.shore
-	var terr: PackedByteArray = map.terrain
-	var bad := 0
-	for i in terr.size():
-		var water: bool = terr[i] == TerrainKinds.Terrain.Water
-		if water != (shore[i] >= 0.5):
-			bad += 1
-	eq(bad, 0, "cells on the wrong side of the shoreline")
+func test_the_ground_keeps_the_coastline() -> void:
+	# However it is smoothed, every water cell's centre stays on the water side
+	# of the shore and every land cell's on the land side.
+	for id in ["riverlands", "islands", "open_plains"]:
+		var map := MapGen.generateMap(id, 7, 2)
+		var im := Ground._fields(map.terrain, map.cols, map.rows)
+		var bad := 0
+		for y in map.rows:
+			for x in map.cols:
+				# The field has two samples a cell: average the cell's four.
+				var v := 0.0
+				for k in 4:
+					v += im.get_pixel(x * 2 + k % 2, y * 2 + k / 2).r / 4.0
+				if (map.terrain[y * map.cols + x] == TerrainKinds.Terrain.Water) != (v > 0.5):
+					bad += 1
+		eq(bad, 0, "%s: cells on the wrong side of the shoreline" % id)
 
-
-func test_terrain_cache_scale_caps_big_maps() -> void:
-	eq(TerrainArt.terrainCacheScale({"worldW": 3200.0, "worldH": 3200.0}), 0.5, "normal map at half scale")
-	near(TerrainArt.terrainCacheScale({"worldW": 10240.0, "worldH": 8000.0}), 3072.0 / 10240.0, 1e-12, "a huge map baked coarser")
-
-
-func test_cell_hash_matches_the_ts_build() -> void:
-	# Values from the TS cellHash (render/terrain.ts).
-	near(TerrainArt.cellHash(0, 0, 0), 0.0, 1e-12, "origin")
-	eq(TerrainArt.cellHash(12, 34, 2), 0.45360094914212823, "(12, 34, 2)")
-	eq(TerrainArt.cellHash(3, 5, 7), 0.12984881177544594, "(3, 5, 7)")
-	near(TerrainArt.cellHash(99, 120, 13), 0.005660457536578178, 1e-17, "(99, 120, 13)")
-
-
-func test_ground_detail_meshes_mark_the_same_cells() -> void:
-	# The prebuilt meshes carry one quad per blade or disc (and a triangle per
-	# rock), at the cells drawGroundDetail would mark.
-	var map := MapGen.generateMap("open_plains", 7, 2)
-	var d := TerrainArt.DetailMesh.new()
-	d.build(map, 0, 0, 11, 11)
-	var blades := 0
-	var discs := 0
-	var tris := 0
-	var terr: PackedByteArray = map.terrain
-	for cy in 12:
-		for cx in 12:
-			match int(terr[cy * map.cols + cx]):
-				TerrainKinds.Terrain.Grass, TerrainKinds.Terrain.GrassDark: blades += 4
-				TerrainKinds.Terrain.Hill, TerrainKinds.Terrain.Marsh: blades += 3
-				TerrainKinds.Terrain.Forest: discs += 9
-				TerrainKinds.Terrain.Dirt, TerrainKinds.Terrain.Sand, TerrainKinds.Terrain.Snow: discs += 2
-				TerrainKinds.Terrain.Rock: tris += 3
-	eq(d.blades.idx.size(), blades * 6, "a quad per blade")
-	eq(d.discs.idx.size(), discs * 6 + tris * 3, "a quad per disc, a triangle per rock")
-	var tips := 0
-	for uv in d.blades.uvs:
-		if uv.y > 0.0:
-			tips += 1
-	eq(tips, blades * 2, "two tip vertices per blade carry how far up they are")

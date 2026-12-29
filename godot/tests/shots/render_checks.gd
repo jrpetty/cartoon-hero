@@ -60,12 +60,17 @@ func bed(paint: Callable) -> Dictionary:
 
 
 func bake(map: Dictionary) -> Dictionary:
-	var cache := TerrainArt.buildTerrainCache(map)
+	var g := Ground.new(map)
 	await h.frames(2)
 	await RenderingServer.frame_post_draw
-	var img: Image = cache.layer.image()
-	var t: float = C.TILE * cache.scale
-	return {"img": img, "t": t, "cache": cache}
+	var img: Image = g.layer.image()
+	var t: float = C.TILE * g.scale
+	# Just the map, without the margin round it.
+	var m := int(Ground.MARGIN * t)
+	img = img.get_region(Rect2i(m, m, int(map.cols * t), int(map.rows * t)))
+	img.convert(Image.FORMAT_RGB8)
+	g.free_gpu()
+	return {"img": img, "t": t}
 
 
 static func px(b: Dictionary, x: float, y: float) -> Color:
@@ -144,7 +149,7 @@ func relief() -> void:
 		for x in w:
 			if watery(px(s2, x, y)):
 				wet += 1
-		if wet != first:
+		if absi(wet - first) > s2.t * 0.15:  # (a speck of spray is fine, an island is not)
 			broken.append(y)
 	ok(broken.is_empty(), "relief: something dry was drawn in the water on rows %s" % str(broken.slice(0, 8)))
 

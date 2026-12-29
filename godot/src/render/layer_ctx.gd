@@ -13,6 +13,8 @@
 class_name LayerCtx
 extends Ctx
 
+const ENDLESS := Rect2(-1.0e7, -1.0e7, 2.0e7, 2.0e7)
+
 var _externals: Array = []  ## items placed this frame
 var _prev_externals: Array = []
 
@@ -28,8 +30,9 @@ func begin(target, width: int = -1, height: int = -1) -> void:
 
 ## Composite `item` here: after everything drawn so far this frame, before
 ## everything drawn after. Its own commands are in user space (the current
-## transform is applied to it); the current clip rect applies too.
-func external(item: RID, modulate: Color = Color.WHITE) -> void:
+## transform is applied to it); the current clip rect applies too. `placed`
+## items work out canvas pixels themselves (the instanced world layers).
+func external(item: RID, modulate: Color = Color.WHITE, placed: bool = false) -> void:
 	if measure_only or not item.is_valid():
 		return
 	_seg_i += 1
@@ -42,9 +45,12 @@ func external(item: RID, modulate: Color = Color.WHITE) -> void:
 	RenderingServer.canvas_item_clear(_segs[_seg_i])
 	RenderingServer.canvas_item_set_parent(item, _root)
 	RenderingServer.canvas_item_set_draw_index(item, _seg_i)
-	RenderingServer.canvas_item_set_transform(item, _xf)
-	RenderingServer.canvas_item_set_clip(item, _clip_on)
-	RenderingServer.canvas_item_set_custom_rect(item, _clip_on, _clip_rect if _clip_on else Rect2())
+	RenderingServer.canvas_item_set_transform(item, Transform2D.IDENTITY if placed else _xf)
+	if not placed:
+		RenderingServer.canvas_item_set_clip(item, _clip_on)
+		# (Turning a custom rect off leaves an empty one behind, and the item
+		# is culled: an unclipped item gets an endless one instead.)
+		RenderingServer.canvas_item_set_custom_rect(item, true, _clip_rect if _clip_on else ENDLESS)
 	RenderingServer.canvas_item_set_modulate(item, Color(modulate.r, modulate.g, modulate.b, modulate.a * globalAlpha))
 	RenderingServer.canvas_item_set_visible(item, true)
 	_externals.append(item)

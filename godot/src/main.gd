@@ -235,8 +235,6 @@ var logFrames := false
 var _frameTicks := 0
 var _frameWorstTick := 0.0
 var _lastProcUs := 0
-var _lastMisses := 0
-var _lastFallbacks := 0
 
 
 # ================================================================== setup ==
@@ -257,9 +255,6 @@ func _ready() -> void:
 	add_child(uiLayer)
 	ctx = LayerCtx.new()
 	renderer = Renderer.new(LayerCtx.new(), LayerCtx.new())
-	# New figures for the art cache get at most this much of a frame (ms);
-	# past it they stand in neutral or as blobs for a frame (see ArtCache).
-	ArtCache.frame_budget_ms = 5.0
 	for i in 10:
 		controlGroups.append([])
 	if ResourceLoader.exists("res://src/ai/skirmish_ai.gd"):
@@ -269,11 +264,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(resize)
 	wireInput()
 	applySettings()
-	# Load any baked sprites (no-op if none generated yet); procedural art fills
-	# in until each image is ready, so we don't block startup on it.
-	var n := Sprites.loadSprites()
-	if n > 0:
-		print("[sprites] loaded %d baked models" % n)
+	SpriteArt.begin_load()  # on a worker thread, while the menu comes up
 
 
 ## The other screens, each if it exists in this build (see the header).
@@ -344,15 +335,17 @@ func _exit_tree() -> void:
 	Draw.setTeamColorResolver(null)
 	renderer.free_gpu()
 	hud.free_gpu()
-	ArtCache.clear()
 	# Static textures and shaders, released now rather than at script unload.
-	Renderer._disc = null
-	Renderer._glow = null
+	SpriteArt.free_all()
+	WorldSprites._quad = null
+	WorldSprites._shaders.clear()
+	Ground._bake = null
+	Ground._show = null
+	Ground._noise = null
+	Ground._means.clear()
 	Nightlight.NightLayer._blob = null
 	Nightlight.NightLayer._warm = null
 	Nightlight.NightLayer._hole_mat = null
-	TerrainArt._relief = null
-	TerrainArt._shaders = {}
 
 
 func resize() -> void:
@@ -971,18 +964,11 @@ func _prepareMatchView(map: Dictionary) -> void:
 func _prewarm() -> void:
 	if world == null:
 		return
-	var teams: Array = []
-	for t in world.numTeams:
-		teams.append(t)
 	renderer.snap.factions.resize(world.numTeams)
 	renderer.snap.numTeams = world.numTeams
 	for t in world.numTeams:
 		renderer.snap.factions[t] = world.player(t).faction
 	Draw.setFactionResolver(renderer._factionResolver)
-	# Every realm's villagers (all of them are on the field from the start),
-	# and the first soldiers of your own.
-	ArtCache.prewarmUnits(["villager"], teams, camera.zoom)
-	ArtCache.prewarmUnits(["militia", "spearman", "archer", "scout"], [me], camera.zoom)
 
 
 ## Write the match out: its setup, every order given, and a hash of where the
@@ -1881,6 +1867,13 @@ func issueContextCommand(wx: float, wy: float, screen) -> void:
 
 # ============================================================ world events ==
 
+## Shake the screen for something that hits hard — less the further off it is.
+func shakeAt(x: float, y: float, amount: float) -> void:
+	var far := Vector2(x - camera.x, y - camera.y).length() * camera.zoom / 700.0
+	if far < 1.0:
+		renderer.addShake(amount * (1.0 - far * 0.8))
+
+
 func handleEvents(events: Array) -> void:
 	var PAL: Dictionary = C.PAL
 	var sfx := func(name: String, key: String, cd: float = 0.08) -> void:
@@ -1889,7 +1882,10 @@ func handleEvents(events: Array) -> void:
 			sfxCooldown[key] = time
 			audio.play(name)
 	var heat := {"sword": 0.06, "bow": 0.03, "siege": 0.12, "death": 0.1, "collapse": 0.15}
+	var fx := renderer.fx
 	for ev in events:
+		# What the fog hides shows no sparks.
+		var seen: bool = fx != null and (world == null or world.revealAll or world.fogAt(me, ev.x, ev.y) == World.FOG_VISIBLE)
 		var kind: String = ev.kind
 		var data = ev.get("data")
 		if heat.has(kind):
@@ -1897,41 +1893,43 @@ func handleEvents(events: Array) -> void:
 		match kind:
 			"sword":
 				sfx.call("sword", "sword")
-				# dust puff + a couple of bright metallic glints for a punchy clash
-				particles.burst(ev.x, ev.y, 5, "#ffd9a0", 95, {"maxLife": 0.22, "size": 1.8})
-				particles.burst(ev.x, ev.y, 3, "#fff6e0", 150, {"maxLife": 0.16, "size": 1.4, "glow": true})
+				if seen:
+					fx.clash(ev.x, ev.y)
 			"bow":
 				sfx.call("bow", "bow")
 			"arrowHit":
 				sfx.call("arrowHit", "arrowHit")
-				particles.burst(ev.x, ev.y, 3, "#d9cfb4", 70, {"maxLife": 0.2, "size": 1.5})
-				particles.burst(ev.x, ev.y, 2, "#fff6e0", 130, {"maxLife": 0.14, "size": 1.2, "glow": true})
-				if randf() < 0.6:
-					renderer.addStuckArrow(ev.x, ev.y, randf() * PI * 2)
+				if seen:
+					fx.arrow_hit(ev.x, ev.y)
 			"hit":
 				if showDamageNumbers and data != null and str(data) != "":
 					var friendly: bool = ev.team == me
 					renderer.addFloater(ev.x, ev.y, str(data), "#fff0c0" if friendly else "#ff9a8a", 13)
 			"siege":
 				sfx.call("siege", "siege", 0.2)
-				particles.burst(ev.x, ev.y, 22, PAL.dust, 170, {"maxLife": 0.7, "size": 3.4, "gravity": 60})
-				particles.burst(ev.x, ev.y, 10, PAL.fire, 220, {"maxLife": 0.35, "size": 2.6, "glow": true})
-				renderer.addShake(4)
+				if seen:
+					fx.blast(ev.x, ev.y)
+					shakeAt(ev.x, ev.y, 4)
 			"death":
 				sfx.call("death", "death", 0.14)
-				particles.burst(ev.x, ev.y, 9, PAL.blood, 110, {"maxLife": 0.5, "size": 2.2, "gravity": 140})
-				particles.burst(ev.x, ev.y, 5, "#ffffff", 80, {"maxLife": 0.18, "size": 2.4, "glow": true})
-				renderer.addCorpse(ev.x, ev.y, ev.team, false)
+				if seen:
+					var look := renderer.lookOf(ev.team)
+					var ut := str(data) if data != null else "militia"
+					fx.death(ev.x, ev.y, SpriteArt.unit(ut, look[0]), look[1], WorldSprites.MOUNTED.has(ut), WorldSprites.MACHINE.has(ut))
 			"collapse":
 				sfx.call("collapse", "collapse", 0.3)
-				particles.burst(ev.x, ev.y, 36, PAL.dust, 200, {"maxLife": 1.1, "size": 4.2, "gravity": 50})
-				particles.burst(ev.x, ev.y, 16, PAL.smoke, 90, {"maxLife": 1.6, "size": 5, "gravity": -30})
-				particles.burst(ev.x, ev.y, 12, PAL.fire, 140, {"maxLife": 0.6, "size": 3, "glow": true})
-				renderer.addScorch(ev.x, ev.y, 30)
-				renderer.addShake(7)
+				if seen:
+					var look := renderer.lookOf(ev.team)
+					var bt := str(data) if data != null else "house"
+					var tiles := float(C.BUILDINGS[bt].tiles) if C.BUILDINGS.has(bt) else 2.0
+					fx.collapse(ev.x, ev.y, SpriteArt.building(bt, look[0]), look[1], tiles * C.TILE / 2.0)
+					shakeAt(ev.x, ev.y, 3.0 * tiles)
 			"build":
 				sfx.call("build", "build", 0.4)
 			"complete":
+				if seen:
+					var done = C.BUILDINGS.get(str(data)) if data != null else null
+					fx.fanfare(ev.x, ev.y, (float(done.tiles) if done != null else 2.0) * C.TILE / 2.0)
 				if ev.team == me and not spectating:
 					sfx.call("complete", "complete", 0.5)
 					var bd = C.BUILDINGS.get(str(data)) if data != null else null
@@ -1983,7 +1981,8 @@ func handleEvents(events: Array) -> void:
 					if C.ABILITIES[k].id == data:
 						col = C.ABILITIES[k].get("color", col)
 						break
-				particles.burst(ev.x, ev.y, 14, col, 130, {"maxLife": 0.5, "size": 2.4, "glow": true, "gravity": -40})
+				if seen:
+					fx.power(ev.x, ev.y, Color(col))
 				if ev.team == me:
 					sfx.call("command", "ability", 0.1)
 			"deposit":
@@ -2023,10 +2022,7 @@ func _logFrame(dt: float, t0: int, skipped: bool) -> void:
 	if logFrames:
 		frameLog.append({"dt": interval, "cpu": cpu, "render": renderer.lastRenderMs, "snapshot": renderer.lastSnapshotMs,
 			"ui": perf.uiMs, "events": perf.eventsMs, "input": perf.inputMs, "skipped": skipped, "tick": perf.tickMs, "worstTick": _taskWorstMs,
-			"ticks": _frameTicks, "frameWorstTick": _frameWorstTick, "phases": renderer.phaseMs.duplicate(),
-			"misses": ArtCache.misses - _lastMisses, "fallbacks": ArtCache.fallbacks - _lastFallbacks})
-		_lastMisses = ArtCache.misses
-		_lastFallbacks = ArtCache.fallbacks
+			"ticks": _frameTicks, "frameWorstTick": _frameWorstTick, "phases": renderer.phaseMs.duplicate()})
 	_frameTicks = 0
 	_frameWorstTick = 0.0
 
@@ -2474,22 +2470,25 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 	# Day/night cycle (deterministic off sim time; drives sky tint + vision).
 	renderer.dayPhase = DayNight.dayPhase(w.time)
 
-	# Damaged buildings smoke and burn.
+	# Damaged buildings smoke and burn; sites being built kick up dust.
 	smokeTimer -= dt
-	if smokeTimer <= 0:
-		smokeTimer = 0.09
-		var PAL: Dictionary = C.PAL
-		for e: Entity in w.entities:
-			if not e.alive or e.kind != T.Kind.Building or e.buildState != T.BuildState.Done:
+	if smokeTimer <= 0 and renderer.figures != null:
+		smokeTimer = 0.12
+		for e in renderer.figures.picked:
+			if not e.alive or e.kind != T.Kind.Building or e.type == "farm" or e.type == "bridge" or not w.visibleTo(me, e):
+				continue
+			var ex := e.x + (randf() - 0.5) * e.radius * 1.1
+			if e.buildState == T.BuildState.UnderConstruction:
+				if e.buildProgress > 0.0 and randf() < 0.10:
+					renderer.fx.puff(ex, e.y + e.radius * 0.7, 0.3, 0.9, Color(0.92, 0.86, 0.74, 0.5), 9)
 				continue
 			var frac := e.hp / e.maxHp
-			if frac >= 0.5:
-				continue
-			var sx := e.x + (randf() - 0.5) * e.radius
-			var sy := e.y - e.radius * 0.3 + (randf() - 0.5) * e.radius * 0.4
-			particles.spawn({"x": sx, "y": sy, "vx": (randf() - 0.5) * 8, "vy": -22 - randf() * 14, "color": PAL.smoke, "maxLife": 1.4 + randf(), "size": 3 + randf() * 2.5, "gravity": -8, "drag": 0.96})
-			if frac < 0.28 and randf() < 0.5:
-				particles.spawn({"x": sx, "y": sy, "vx": (randf() - 0.5) * 10, "vy": -30 - randf() * 14, "color": PAL.fire if randf() < 0.5 else PAL.fireBright, "maxLife": 0.45, "size": 2.4 + randf() * 2, "gravity": -30, "glow": true})
+			if e.type == "watchfire" or (e.type == "blacksmith" and randf() < 0.25) or (e.type == "house" and randf() < 0.05):
+				renderer.fx.smoke(e.x + e.radius * 0.2, e.y - e.radius * 1.1, false, 0.22)
+			if frac < 0.6 and randf() < 0.9 - frac:
+				renderer.fx.smoke(ex, e.y - e.radius * 0.5, true, 0.34 + (0.6 - frac) * 0.5)
+			if frac < 0.35 and randf() < 0.5:
+				renderer.fx.ember(ex, e.y - e.radius * 0.4)
 
 	_moveCamera(dt, W, H)
 
@@ -2603,7 +2602,7 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 			hoveredId = he.id
 	_lastGhost = ghost
 	_lastDrag = {"active": false, "x0": 0.0, "y0": 0.0, "x1": 0.0, "y1": 0.0} if suppressDragBox or hud.minimapDragging else input.drag
-	renderer.snapshot(w, camera, me, W, H)
+	renderer.snapshot(w, camera, me, W, H, hoveredId)
 	renderHovered = hoveredId
 	_renderWorld(dt, W, H, _alpha())
 

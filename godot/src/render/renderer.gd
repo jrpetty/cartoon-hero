@@ -37,20 +37,8 @@ const FOG_SEEN_ALPHA := 88
 const SNAPSHOT_MARGIN := 240.0
 
 
-## Battlefield decals: corpses, stuck arrows and scorch marks linger after the
-## action and fade. Presentation-only (kept out of the deterministic sim).
-class FxDecal extends RefCounted:
-	var kind := "corpse"  ## "corpse" | "arrow" | "scorch"
-	var x := 0.0
-	var y := 0.0
-	var angle := 0.0
-	var team := 0
-	var size := 0.0
-	var age := 0.0
-	var life := 0.0
-
-
 class Floater extends RefCounted:
+	var y0 := 0.0  ## where it started
 	var x := 0.0
 	var y := 0.0
 	var vy := 0.0
@@ -62,16 +50,14 @@ class Floater extends RefCounted:
 
 
 ## What render() reads: the World's fields it needs, copied at a tick
-## boundary. Entities are proxies (Entity objects holding the drawing fields
-## of the real ones), y-sorted as the TS sorts its drawables.
+## boundary. The figures themselves go straight to the GPU (WorldSprites).
 class Snapshot extends RefCounted:
 	var valid := false
-	var entities: Array = []  ## proxies, sorted by (y, id)
-	var curX := PackedFloat64Array()  ## sim positions (proxy x/y get the interpolated ones)
-	var curY := PackedFloat64Array()
-	var ghosted := PackedByteArray()  ## a remembered enemy building (drawn faded)
-	var farmIdle := PackedByteArray()  ## your finished farm with nobody working it
+	var tick := -1
+	var time := 0.0
 	var banners: Array = []  ## {x, y, radius, color}
+	var idleFarms := PackedVector2Array()  ## your finished farms with nobody working them
+	var lights: Array = []  ## [from, to, radius, strength] of everything lit at night
 	var mode := "conquest"
 	var hillX := 0.0
 	var hillY := 0.0
@@ -85,16 +71,19 @@ class Snapshot extends RefCounted:
 	var factions: Array = []
 	var colors: Array = []  ## per team: the drawing colours (relation-based in team games), or null
 	var map: Dictionary = {}
-	## Pool of proxy objects, reused between snapshots.
-	var pool: Array = []
 
 
 var ctx: LayerCtx  ## the world layer
 var octx: LayerCtx  ## screen-space overlays over the world
-var terrainCache: TerrainArt.TerrainCache = null
-## The scale this map's cache was baked at — large maps are baked coarser.
-var terrainScale := 0.5
-var detail: TerrainArt.GroundDetail = null
+var ground: Ground = null
+var growth: Array = []  ## grass, flowers and ferns, laid once a map: [rect, layer] a square
+var figures: WorldSprites = null
+var fx: BattleFx = null
+var hide := {}  ## layers left out, for measuring what each costs (tests/shots gpuprobe)
+var clock := 0.0  ## seconds of play shown, for everything that sways or flows
+var _built := Rect2()  ## the part of the world the last build covered
+var _builtKey := []
+var forceBuild := true
 var fogLayer: GpuLayer = null
 var fogItem := RID()
 var fogTex: ImageTexture = null
@@ -104,14 +93,10 @@ var fogTeam := -1
 var shakeX := 0.0
 var shakeY := 0.0
 var shakeAmp := 0.0
-var decals: Array = []
 var floaters: Array = []
 var dayPhase := 0.18 ## 0..1 around the day/night cycle
 var aggressiveLod := false ## "Reduce effects" → simplify units sooner
-var waterCells := PackedFloat64Array() ## [x0,y0,x1,y1,...] water cell centres
 var vignetteItem := RID()
-var fxItem := RID()  ## particles, batched
-var decalItem := RID()  ## decals, batched
 var vignetteMat: ShaderMaterial = null
 var vignetteSize := Vector2i.ZERO
 var nightLayer := Nightlight.NightLayer.new()
@@ -147,47 +132,18 @@ var isNight: bool:
 		return dayPhase > 0.55 and dayPhase < 0.95
 
 
-func addCorpse(x: float, y: float, team: int, big: bool = false) -> void:
-	var d := FxDecal.new()
-	d.kind = "corpse"
-	d.x = x
-	d.y = y
-	d.angle = randf() * PI * 2
-	d.team = team
-	d.size = 16 if big else 9
-	d.life = 14 if big else 9
-	decals.append(d)
-	if decals.size() > 240:
-		decals.pop_front()
-
-
-func addStuckArrow(x: float, y: float, angle: float) -> void:
-	var d := FxDecal.new()
-	d.kind = "arrow"
-	d.x = x
-	d.y = y
-	d.angle = angle
-	d.size = 6
-	d.life = 6
-	decals.append(d)
-	if decals.size() > 240:
-		decals.pop_front()
-
-
-func addScorch(x: float, y: float, size: float) -> void:
-	var d := FxDecal.new()
-	d.kind = "scorch"
-	d.x = x
-	d.y = y
-	d.size = size
-	d.life = 22
-	decals.append(d)
-	if decals.size() > 240:
-		decals.pop_front()
-
-
 func addFloater(x: float, y: float, text: String, color: String, size: float = 13) -> void:
+	# Blows raining on one spot add up in one number instead of piling up.
+	if text.is_valid_int():
+		for i in range(floaters.size() - 1, maxi(-1, floaters.size() - 24), -1):
+			var o: Floater = floaters[i]
+			if o.age < 0.4 and o.color == color and absf(o.x - x) < 16 and absf(o.y0 - y) < 16 and o.text.is_valid_int():
+				o.text = str(o.text.to_int() + text.to_int())
+				o.age = maxf(0.0, o.age - 0.15)
+				o.size = minf(19, o.size + 0.7)
+				return
 	var f := Floater.new()
+	f.y0 = y
 	f.x = x + (randf() - 0.5) * 10
 	f.y = y
 	f.vy = -26
@@ -201,7 +157,8 @@ func addFloater(x: float, y: float, text: String, color: String, size: float = 1
 
 
 func clearFx() -> void:
-	decals.clear()
+	if fx != null:
+		fx.clear()
 	floaters.clear()
 
 
@@ -210,39 +167,37 @@ func addShake(amp: float) -> void:
 
 
 func prepare(map: Dictionary) -> void:
-	terrainCache = TerrainArt.buildTerrainCache(map)
-	terrainScale = TerrainArt.terrainCacheScale(map)
-	if detail != null:
-		ctx.forget(detail.root)
-	detail = TerrainArt.GroundDetail.new(map)
+	if figures == null:
+		figures = WorldSprites.new()
+		fx = BattleFx.new()
+	if ground != null:
+		ctx.forget(ground.item)
+		ground.free_gpu()
+	ground = Ground.new(map)
+	figures.prepare(map)
+	_freeGrowth()
+	growth = Scenery.growth(map)
 	fogLayer = null
 	fogTex = null
 	fogTeam = -1
 	fogDirtyTimer = 0
+	forceBuild = true
 	snap = Snapshot.new()
 	snap.map = map
-	# Water cell centres (world coords) for the animated glint pass.
-	var TILE: float = C.TILE
-	waterCells = PackedFloat64Array()
-	var cols: int = map.cols
-	var rows: int = map.rows
-	var terr: PackedByteArray = map.terrain
-	for cy in rows:
-		for cx in cols:
-			if terr[cy * cols + cx] == TerrainKinds.Terrain.Water:
-				waterCells.append(cx * TILE + TILE / 2)
-				waterCells.append(cy * TILE + TILE / 2)
 
 
 # --------------------------------------------------------------- snapshot --
 
 ## Copy what the next frames draw out of the world. Call at a tick boundary
 ## (the simulation not running): the world isn't touched again until the next
-## snapshot. `W`/`H` is the canvas size the camera views.
-func snapshot(world: World, cam: Camera, viewTeam: int, W: float, H: float) -> void:
+## snapshot. `W`/`H` is the canvas size the camera views. The figures are only
+## laid out again when the world has moved on, or the view has moved past what
+## was laid out.
+func snapshot(world: World, cam: Camera, viewTeam: int, W: float, H: float, hoveredId: int = -1) -> void:
 	var t0 := Time.get_ticks_usec()
 	var s := snap
 	s.valid = true
+	s.time = world.time
 	s.mode = world.mode
 	s.hillX = world.hillX
 	s.hillY = world.hillY
@@ -254,58 +209,25 @@ func snapshot(world: World, cam: Camera, viewTeam: int, W: float, H: float) -> v
 	s.fogCols = world.fogCols
 	s.fogRows = world.fogRows
 	s.map = world.map
-	# Each team is drawn in its faction's style.
-	s.factions.resize(world.numTeams)
-	s.colors.resize(world.numTeams)
-	var diplo := not world.revealAll and world.hasTeamAlliances()
-	var PAL: Dictionary = C.PAL
-	for team in world.numTeams:
-		s.factions[team] = world.player(team).faction
-		# Spectators see absolute per-realm colours (every side distinct);
-		# players see units coloured by relation to themselves (you/ally/enemy).
-		if diplo:
-			var rel := world.relationTo(viewTeam, team)
-			s.colors[team] = PAL.diplomacy.self if rel == "self" else (PAL.diplomacy.ally if rel == "ally" \
-				else PAL.diplomacy.enemies[world.enemyIndexOf(viewTeam, team) % PAL.diplomacy.enemies.size()])
-		else:
-			s.colors[team] = null
-	s.banners.clear()
-	for b in world.banners:
-		s.banners.append({"x": b.x, "y": b.y, "radius": float(b.power.radius), "color": b.power.color})
 
-	# The entities in (and a margin around) the view, visible to the viewer.
-	var m := SNAPSHOT_MARGIN / cam.zoom + 80
-	var vx0 := cam.x - W / 2 / cam.zoom - m
-	var vy0 := cam.y - H / 2 / cam.zoom - m
-	var vx1 := cam.x + W / 2 / cam.zoom + m
-	var vy1 := cam.y + H / 2 / cam.zoom + m
-	var picked: Array = []
-	for e: Entity in world.entities:
-		if not e.alive:
-			continue
-		if e.x < vx0 or e.x > vx1 or e.y < vy0 or e.y > vy1:
-			continue
-		if not world.visibleTo(viewTeam, e):
-			continue
-		picked.append(e)
-	picked.sort_custom(func(a: Entity, b: Entity) -> bool: return a.y < b.y or (a.y == b.y and a.id < b.id))
-	var n := picked.size()
-	while s.pool.size() < n:
-		s.pool.append(Entity.new())
-	s.entities.resize(n)
-	s.curX.resize(n)
-	s.curY.resize(n)
-	s.ghosted.resize(n)
-	s.farmIdle.resize(n)
-	for i in n:
-		var e: Entity = picked[i]
-		var p: Entity = s.pool[i]
-		_copy(e, p)
-		s.entities[i] = p
-		s.curX[i] = e.x
-		s.curY[i] = e.y
-		s.ghosted[i] = 1 if e.team != viewTeam and e.kind == T.Kind.Building and world.fogAt(viewTeam, e.x, e.y) != World.FOG_VISIBLE else 0
-		s.farmIdle[i] = 1 if e.type == "farm" and e.team == viewTeam and e.buildState == T.BuildState.Done and not world.farmWorked(e) else 0
+	var view := Rect2(cam.x - W / 2 / cam.zoom, cam.y - H / 2 / cam.zoom, W / cam.zoom, H / cam.zoom)
+	var key := [world.tickCount, viewTeam, world.revealAll, hoveredId, world.get_instance_id()]
+	if forceBuild or key != _builtKey or not _built.encloses(view):
+		forceBuild = false
+		_builtKey = key
+		_built = view.grow(SNAPSHOT_MARGIN / cam.zoom)
+		_teams(world, viewTeam)
+		s.banners.clear()
+		for b in world.banners:
+			s.banners.append({"x": b.x, "y": b.y, "radius": float(b.power.radius), "color": b.power.color})
+		# A margin below the view for the tall things standing there.
+		figures.build(world, viewTeam, s.colors, _built.position.x - 70, _built.position.y - 20, _built.end.x + 70, _built.end.y + 130, hoveredId)
+		_lightsAndFarms(world, viewTeam)
+		# What was worked or cut down since the last look.
+		for w in figures.worked:
+			fx.chips(w[0], w[1], w[2])
+		for f in figures.felled:
+			fx.timber(f[0], f[1], f[2], f[3])
 
 	# The fog, when it is due (TS: re-read every 0.12s), straight to the GPU.
 	if not world.revealAll and (fogDirtyTimer <= 0 or fogTeam != viewTeam):
@@ -315,57 +237,56 @@ func snapshot(world: World, cam: Camera, viewTeam: int, W: float, H: float) -> v
 	lastSnapshotMs = (Time.get_ticks_usec() - t0) / 1000.0
 
 
-## The drawing fields of an entity (everything Draw, the health bars, the
-## selection rings and the lights read).
-static func _copy(e: Entity, p: Entity) -> void:
-	p.id = e.id
-	p.kind = e.kind
-	p.team = e.team
-	p.type = e.type
-	p.alive = e.alive
-	p.x = e.x
-	p.y = e.y
-	p.prevX = e.prevX
-	p.prevY = e.prevY
-	p.radius = e.radius
-	p.facing = e.facing
-	p.hp = e.hp
-	p.maxHp = e.maxHp
-	p.vx = e.vx
-	p.vy = e.vy
-	p.attackCooldown = e.attackCooldown
-	p.attackInterval = e.attackInterval
-	p.carry = e.carry
-	p.carryKind = e.carryKind
-	p.amount = e.amount
-	p.buildState = e.buildState
-	p.buildProgress = e.buildProgress
-	p.gateOpen = e.gateOpen
-	p.projElapsed = e.projElapsed
-	p.projDuration = e.projDuration
-	p.abilityActive = e.abilityActive
-	p.slowTimer = e.slowTimer
-	p.rallyTimer = e.rallyTimer
-	p.heroLevel = e.heroLevel
-	p.veterancy = e.veterancy
-	p.variantRarity = e.variantRarity
-	p.animPhase = e.animPhase
-	p.hitFlash = e.hitFlash
-	p.chargeRun = e.chargeRun
-	p.lastDamageTime = e.lastDamageTime
-	p.selected = e.selected
-	p.rallyX = e.rallyX
-	p.rallyY = e.rallyY
-	p.tier = e.tier
+## Each team is drawn in its faction's style, and in colours by relation to
+## the viewer (you/ally/enemy) when there are alliances. Spectators see
+## absolute per-realm colours, every side distinct.
+func _teams(world: World, viewTeam: int) -> void:
+	var s := snap
+	s.factions.resize(world.numTeams)
+	s.colors.resize(world.numTeams)
+	var diplo := not world.revealAll and world.hasTeamAlliances()
+	var PAL: Dictionary = C.PAL
+	for team in world.numTeams:
+		s.factions[team] = world.player(team).faction
+		if diplo:
+			var rel := world.relationTo(viewTeam, team)
+			s.colors[team] = PAL.diplomacy.self if rel == "self" else (PAL.diplomacy.ally if rel == "ally" \
+				else PAL.diplomacy.enemies[world.enemyIndexOf(viewTeam, team) % PAL.diplomacy.enemies.size()])
+		else:
+			s.colors[team] = null
 
 
-## Mark the snapshot's selection flags again (selection changes between
-## snapshots, and the rings should follow the click at once).
-func refreshSelection(world: World) -> void:
-	for p: Entity in snap.entities:
-		var e = world.byId.get(p.id)
-		if e != null:
-			p.selected = e.selected
+## What glows after dark, and which of your farms lie idle.
+func _lightsAndFarms(world: World, viewTeam: int) -> void:
+	var s := snap
+	s.idleFarms.clear()
+	s.lights.clear()
+	var lighting := DayNight.nightAmount(dayPhase) > 0.01
+	var lanterns := lighting and not aggressiveLod and not world.revealAll
+	for e in figures.picked:
+		if e.kind == T.Kind.Building:
+			if e.type == "farm" and e.team == viewTeam and not world.revealAll and e.buildState == T.BuildState.Done and not world.farmWorked(e):
+				s.idleFarms.append(Vector2(e.x, e.y))
+			# A remembered enemy building is a memory, not a light source.
+			if lighting and (e.team == viewTeam or world.revealAll or world.fogAt(viewTeam, e.x, e.y) == World.FOG_VISIBLE):
+				var li := Nightlight.lightFor(e, world.time, false)
+				if li != null:
+					s.lights.append([Vector2(li.x, li.y), Vector2(li.x, li.y), li.r, li.s])
+		elif lanterns and e.kind == T.Kind.Unit and e.team == viewTeam:
+			var li := Nightlight.lightFor(e, world.time, true)
+			if li != null:
+				s.lights.append([Vector2(e.prevX, e.prevY), Vector2(e.x, e.y), li.r, li.s])
+
+
+## Take a selection made since the last snapshot now rather than next tick.
+func refreshSelection(_world: World) -> void:
+	forceBuild = true
+
+
+## A figure's sprite and colour, for the effects its end sets off.
+func lookOf(team: int) -> Array:
+	var f = snap.factions[team] if team >= 0 and team < snap.factions.size() else null
+	return [f, Color(_colorResolver.call(team).main)]
 
 
 func _uploadFog(fog: PackedByteArray, cols: int, rows: int) -> void:
@@ -521,129 +442,6 @@ func drawGhost(ctx: Ctx, ghost, time: float) -> void:
 
 # ------------------------------------------------------------ decals, text --
 
-## The decals, each shape as one textured quad on a retained item (`ctx`
-## must be a LayerCtx; with a plain Ctx they draw as the TS does, shape by
-## shape). Same shapes, colours and fades as the TS: a corpse is three
-## ellipses, an arrow a stroke, a scorch an ellipse.
-func drawDecals(ctx: Ctx, dt: float, vx0: float, vy0: float, vx1: float, vy1: float) -> void:
-	var PAL: Dictionary = C.PAL
-	var batch := ctx is LayerCtx
-	if batch:
-		if not decalItem.is_valid():
-			decalItem = _fxItem()
-		RenderingServer.canvas_item_clear(decalItem)
-	var disc := _discTex().get_rid()
-	var i := decals.size() - 1
-	while i >= 0:
-		var d: FxDecal = decals[i]
-		d.age += dt
-		if d.age >= d.life:
-			decals.remove_at(i)
-			i -= 1
-			continue
-		i -= 1
-		if d.x < vx0 or d.x > vx1 or d.y < vy0 or d.y > vy1:
-			continue
-		var fade := minf(1, (d.life - d.age) / 2.5)
-		if not batch:
-			_drawDecalShapes(ctx, d, fade)
-			continue
-		if d.kind == "corpse":
-			var tc := Palette.teamColor(d.team)
-			_ellipse(disc, d.x, d.y + 2, d.size, d.size * 0.45, 0, Color(26 / 255.0, 18 / 255.0, 12 / 255.0, 0.5 * fade))
-			_ellipse(disc, d.x, d.y, d.size * 0.7, d.size * 0.42, d.angle, Palette.withAlpha(tc.dark, 0.8 * fade))
-			_ellipse(disc, d.x + cos(d.angle) * d.size * 0.5, d.y + sin(d.angle) * d.size * 0.3, d.size * 0.9, d.size * 0.4, d.angle, Palette.withAlpha(PAL.blood, 0.35 * fade))
-		elif d.kind == "arrow":
-			RenderingServer.canvas_item_add_set_transform(decalItem, Transform2D.IDENTITY)
-			RenderingServer.canvas_item_add_line(decalItem, Vector2(d.x, d.y),
-				Vector2(d.x + cos(d.angle) * d.size, d.y + sin(d.angle) * d.size - 5), Color(90 / 255.0, 70 / 255.0, 45 / 255.0, 0.9 * fade), 1.4, true)
-		else:
-			_ellipse(disc, d.x, d.y, d.size, d.size * 0.6, 0, Color(18 / 255.0, 14 / 255.0, 10 / 255.0, 0.5 * fade))
-	if batch:
-		(ctx as LayerCtx).external(decalItem)
-
-
-## One decal, through the Ctx, exactly as the TS draws it.
-func _drawDecalShapes(ctx: Ctx, d: FxDecal, fade: float) -> void:
-	var PAL: Dictionary = C.PAL
-	ctx.globalAlpha = fade
-	if d.kind == "corpse":
-		ctx.fillStyle = "rgba(26, 18, 12, 0.5)"
-		ctx.beginPath()
-		ctx.ellipse(d.x, d.y + 2, d.size, d.size * 0.45, 0, 0, PI * 2)
-		ctx.fill()
-		var tc := Palette.teamColor(d.team)
-		ctx.fillStyle = Palette.withAlpha(tc.dark, 0.8)
-		ctx.beginPath()
-		ctx.ellipse(d.x, d.y, d.size * 0.7, d.size * 0.42, d.angle, 0, PI * 2)
-		ctx.fill()
-		ctx.fillStyle = Palette.withAlpha(PAL.blood, 0.35)
-		ctx.beginPath()
-		ctx.ellipse(d.x + cos(d.angle) * d.size * 0.5, d.y + sin(d.angle) * d.size * 0.3, d.size * 0.9, d.size * 0.4, d.angle, 0, PI * 2)
-		ctx.fill()
-	elif d.kind == "arrow":
-		ctx.strokeStyle = "rgba(90, 70, 45, 0.9)"
-		ctx.lineWidth = 1.4
-		ctx.beginPath()
-		ctx.moveTo(d.x, d.y)
-		ctx.lineTo(d.x + cos(d.angle) * d.size, d.y + sin(d.angle) * d.size - 5)
-		ctx.stroke()
-	else:
-		ctx.fillStyle = "rgba(18, 14, 10, 0.5)"
-		ctx.beginPath()
-		ctx.ellipse(d.x, d.y, d.size, d.size * 0.6, 0, 0, PI * 2)
-		ctx.fill()
-	ctx.globalAlpha = 1
-
-
-func _ellipse(disc: RID, x: float, y: float, rx: float, ry: float, rot: float, col: Color) -> void:
-	RenderingServer.canvas_item_add_set_transform(decalItem, Transform2D(rot, Vector2(rx, ry), 0.0, Vector2(x, y)))
-	RenderingServer.canvas_item_add_texture_rect(decalItem, Rect2(-1, -1, 2, 2), disc, false, col)
-
-
-## A retained item for batched effects: textures filtered with mipmaps, so a
-## disc shrunk to a few pixels stays a soft disc.
-func _fxItem() -> RID:
-	var it := RenderingServer.canvas_item_create()
-	RenderingServer.canvas_item_set_default_texture_filter(it, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	return it
-
-
-static var _disc: ImageTexture = null
-static var _glow: ImageTexture = null
-
-
-## A white antialiased disc filling its square (with mipmaps).
-static func _discTex() -> ImageTexture:
-	if _disc == null:
-		var n := 64
-		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-		var r := n / 2.0
-		for y in n:
-			for x in n:
-				var d := Vector2(x + 0.5 - r, y + 0.5 - r).length()
-				img.set_pixel(x, y, Color(1, 1, 1, clampf(r - d, 0.0, 1.0)))
-		img.generate_mipmaps()
-		_disc = ImageTexture.create_from_image(img)
-	return _disc
-
-
-## A white gaussian blob (σ = a third of its radius), for glows.
-static func _glowTex() -> ImageTexture:
-	if _glow == null:
-		var n := 64
-		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-		var r := n / 2.0
-		var sig := r / 3.0
-		for y in n:
-			for x in n:
-				var d := Vector2(x + 0.5 - r, y + 0.5 - r).length()
-				img.set_pixel(x, y, Color(1, 1, 1, exp(-d * d / (2 * sig * sig)) if d < r else 0.0))
-		img.generate_mipmaps()
-		_glow = ImageTexture.create_from_image(img)
-	return _glow
-
-
 static var _colorCache := {}
 
 
@@ -695,7 +493,6 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 	var H: float = ctx.canvas.height
 	var PAL: Dictionary = C.PAL
 	var TILE: float = C.TILE
-	Draw.setDrawDayPhase(dayPhase)
 	Draw.setFactionResolver(_factionResolver)
 	Draw.setTeamColorResolver(_colorResolver)
 
@@ -706,28 +503,18 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 	shakeX = (randf() - 0.5) * shakeAmp * 2
 	shakeY = (randf() - 0.5) * shakeAmp * 2
 
-	ctx.fillStyle = "#0d0b08"
-	if not world.valid:
+	ctx.fillStyle = "#07080a"
+	if not world.valid or ground == null:
 		ctx.fillRect(0, 0, W, H)
 		return
-	# The backdrop shows only off the edge of the map: fill just that, not a
-	# whole screen the terrain then covers (a full-screen pass saved).
-	var mx0 := (0.0 - cam.x) * cam.zoom + W / 2 + shakeX
-	var my0 := (0.0 - cam.y) * cam.zoom + H / 2 + shakeY
-	var mx1 := (world.worldW - cam.x) * cam.zoom + W / 2 + shakeX
-	var my1 := (world.worldH - cam.y) * cam.zoom + H / 2 + shakeY
-	if terrainCache == null or mx0 > 0 or my0 > 0 or mx1 < W or my1 < H:
-		if terrainCache == null:
-			ctx.fillRect(0, 0, W, H)
-		else:
-			if my0 > 0:
-				ctx.fillRect(0, 0, W, my0 + 1)
-			if my1 < H:
-				ctx.fillRect(0, my1 - 1, W, H - my1 + 1)
-			if mx0 > 0:
-				ctx.fillRect(0, 0, mx0 + 1, H)
-			if mx1 < W:
-				ctx.fillRect(mx1 - 1, 0, W - mx1 + 1, H)
+	clock += dt
+	fx.clock = clock
+	fx.density = 0.45 if aggressiveLod else 1.0
+	var sx := W / 2 + shakeX - cam.x * cam.zoom
+	var sy := H / 2 + shakeY - cam.y * cam.zoom
+	var edge := Ground.MARGIN * TILE
+	if sx > edge * cam.zoom or sy > edge * cam.zoom or sx + (world.worldW + edge) * cam.zoom < W or sy + (world.worldH + edge) * cam.zoom < H:
+		ctx.fillRect(0, 0, W, H)
 
 	ctx.save()
 	ctx.translate(W / 2 + shakeX, H / 2 + shakeY)
@@ -741,81 +528,26 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 	var vx1 := cam.x + W / 2 / cam.zoom + pad
 	var vy1 := cam.y + H / 2 / cam.zoom + pad
 
-	# Terrain — blit only the slice under the camera, not the whole map.
-	if terrainCache != null:
-		var cx0 := maxf(0, vx0)
-		var cy0 := maxf(0, vy0)
-		var cx1 := minf(world.worldW, vx1)
-		var cy1 := minf(world.worldH, vy1)
-		if cx1 > cx0 and cy1 > cy0:
-			ctx.blit(terrainCache.tex,
-				Rect2(cx0 * terrainScale, cy0 * terrainScale, (cx1 - cx0) * terrainScale, (cy1 - cy0) * terrainScale),
-				Rect2(cx0, cy0, cx1 - cx0, cy1 - cy0))
-
-	# Crisp close-up detail over the blitted cache, which is baked at half
-	# resolution and turns to mush the moment you lean in.
-	#
-	# Skipped whenever detail is already being shed — "Reduce effects", or the
-	# adaptive LOD having decided frames are slipping. Ground detail is the
-	# most expendable thing on screen and the only part of the frame whose cost
-	# scales with how much *map* is visible, so it is the right first thing to
-	# drop and it should never be what makes a weak machine stutter.
-	if not aggressiveLod and detail != null:
-		var strength := minf(1, (cam.zoom - 0.85) / 0.45)
-		var cells := (ceilf(vx1 / TILE) - floorf(vx0 / TILE) + 1) * (ceilf(vy1 / TILE) - floorf(vy0 / TILE) + 1)
-		if strength > 0.02 and cells <= 3000:
-			detail.ensure(vx0, vy0, vx1, vy1)
-			detail.set_time(time)
-			ctx.external(detail.root, Color(1, 1, 1, strength))
-
-	# Ground decals (corpses, arrows, scorch) sit on the terrain, under units.
+	# The ground, what grows on it, and what the fighting has left on it.
+	var base := Vector3(cam.zoom, sx, sy)
+	ground.frame(clock, cam.zoom, aggressiveLod)
+	if not hide.has("ground"):
+		ctx.external(ground.item)
+	if cam.zoom > 0.5 and not aggressiveLod and not hide.has("growth"):
+		var seen := Rect2(cam.x - W / 2 / cam.zoom, cam.y - H / 2 / cam.zoom, W / cam.zoom, H / cam.zoom)
+		for g in growth:
+			if seen.intersects(g[0]):
+				g[1].uniform("cam", base)
+				ctx.external(g[1].items[0], Color(1, 1, 1, clampf((cam.zoom - 0.5) * 6.0, 0, 1)), true)
+	if fx.ground.frame(clock, base):
+		ctx.external(fx.ground.layer.items[0], Color.WHITE, true)
 	_phase("ground")
-	drawDecals(ctx, dt, vx0, vy0, vx1, vy1)
-	_phase("decals")
 
-	# Living water: drifting glints on visible water cells. Each cell twinkles
-	# on its own phase; cheap because it's culled to the viewport.
-	var wc := waterCells
-	for i in range(0, wc.size(), 2):
-		var x := wc[i]
-		var y := wc[i + 1]
-		if x < vx0 or x > vx1 or y < vy0 or y > vy1:
-			continue
-		var phase := x * 0.137 + y * 0.211
-		var s := sin(time * 1.7 + phase)
-		if s <= 0.55:
-			continue
-		var a := (s - 0.55) * 0.8
-		var jx := sin(phase * 3.1) * TILE * 0.3 + sin(time * 0.6 + phase) * 3
-		var jy := cos(phase * 2.3) * TILE * 0.3
-		ctx.strokeStyle = Palette.withAlpha("#eaf7ff", a)
-		ctx.lineWidth = 1.2
-		ctx.beginPath()
-		ctx.arc(x + jx, y + jy, 2.2 + s * 1.6, PI * 0.1, PI * 0.9)
-		ctx.stroke()
-
-	# Commander banners — radius aura on the ground + a waving standard.
+	# Commander banners: a waving standard (its reach is one of the marks).
 	for b in world.banners:
 		if b.x < vx0 - b.radius or b.x > vx1 + b.radius:
 			continue
 		var col = b.color
-		var pulse := 0.5 + sin(time * 2 + b.x) * 0.2
-		# radius ring
-		ctx.strokeStyle = Palette.withAlpha(col, 0.4 * pulse)
-		ctx.lineWidth = 2
-		ctx.setLineDash([8, 8])
-		ctx.beginPath()
-		ctx.arc(b.x, b.y, b.radius, 0, PI * 2)
-		ctx.stroke()
-		ctx.setLineDash([])
-		# soft fill
-		var g := ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.radius)
-		g.addColorStop(0, Palette.withAlpha(col, 0.07))
-		g.addColorStop(1, Palette.withAlpha(col, 0))
-		ctx.fillStyle = g
-		ctx.beginPath()
-		ctx.arc(b.x, b.y, b.radius, 0, PI * 2)
-		ctx.fill()
 		# pole + waving flag
 		ctx.strokeStyle = "#5a4632"
 		ctx.lineWidth = 2.5
@@ -835,70 +567,21 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 		ctx.arc(b.x, b.y - 27, 2, 0, PI * 2)
 		ctx.fill()
 
-	# King of the Hill: the central control zone.
-	if world.mode == "koth":
-		ctx.save()
-		ctx.strokeStyle = Palette.withAlpha("#ffe07a", 0.85)
-		ctx.lineWidth = 3
-		ctx.setLineDash([10, 8])
-		ctx.beginPath()
-		ctx.arc(world.hillX, world.hillY, world.hillR, 0, PI * 2)
-		ctx.stroke()
-		ctx.setLineDash([])
-		ctx.fillStyle = Palette.withAlpha("#ffe07a", 0.07)
-		ctx.fill()
-		ctx.restore()
-
 	_phase("water+banners")
-	# The drawable entities (y-sorted when the snapshot was taken), culled to
-	# this frame's view, and tweened toward this frame's fraction between sim
-	# ticks so motion is smooth at 60fps over the 20Hz sim. The proxies take
-	# the interpolated positions; the simulation's own are untouched.
-	var drawables: Array = []
-	var ghostFlags: Array = []
-	var idleFarm: Array = []
-	var ents := world.entities
-	for i in ents.size():
-		var cx: float = world.curX[i]
-		var cy: float = world.curY[i]
-		if cx < vx0 or cx > vx1 or cy < vy0 or cy > vy1:
-			continue
-		var e: Entity = ents[i]
-		if alpha < 1:
-			e.x = e.prevX + (cx - e.prevX) * alpha
-			e.y = e.prevY + (cy - e.prevY) * alpha
-		else:
-			e.x = cx
-			e.y = cy
-		drawables.append(e)
-		ghostFlags.append(world.ghosted[i] == 1)
-		idleFarm.append(world.farmIdle[i] == 1)
-	# Level-of-detail: when zoomed out or there's a big crowd on screen, draw
-	# units as cheap blobs (skip auras/chevrons/weapons) — the detail is
-	# sub-pixel anyway and this is what keeps a high-pop 8v8 smooth. "Reduce
-	# effects" makes it kick in sooner for weaker machines.
-	var zoomCut := 0.82 if aggressiveLod else 0.62
-	var crowdCut := 160 if aggressiveLod else 340
-	var lod := 1 if cam.zoom < zoomCut or drawables.size() > crowdCut else 0
-
-	_phase("cull")
-	# Selection rings under everything else.
-	for e: Entity in drawables:
-		if e.selected:
-			Draw.drawSelectionRing(ctx, e, e.team == viewTeam)
+	# Rings, contact shadows and auras lie under every figure.
+	figures.frame(world.time, alpha, cam.zoom, sx, sy, _sun(), clock)
+	if not hide.has("marks"):
+		ctx.external(figures.marks.items[0], Color.WHITE, true)
 	# Your finished farms with nobody working them: a small pulsing marker, so
 	# an idle field is as easy to spot as an idle villager.
-	if not world.revealAll:
+	if not world.idleFarms.is_empty():
 		var pulse := 0.55 + 0.45 * sin(time * 3)
-		for i in drawables.size():
-			if not idleFarm[i]:
-				continue
-			var e: Entity = drawables[i]
+		for f in world.idleFarms:
 			ctx.fillStyle = Color(1.0, 200.0 / 255.0, 90.0 / 255.0, 0.75 * pulse)
 			ctx.strokeStyle = "rgba(40, 24, 8, 0.8)"
 			ctx.lineWidth = 1.5
-			ctx.beginPath(); ctx.arc(e.x, e.y - 4, 5, 0, PI * 2); ctx.fill(); ctx.stroke()
-			ctx.beginPath(); ctx.moveTo(e.x - 6, e.y + 8); ctx.quadraticCurveTo(e.x, e.y - 1, e.x + 6, e.y + 8); ctx.fill(); ctx.stroke()
+			ctx.beginPath(); ctx.arc(f.x, f.y - 4, 5, 0, PI * 2); ctx.fill(); ctx.stroke()
+			ctx.beginPath(); ctx.moveTo(f.x - 6, f.y + 8); ctx.quadraticCurveTo(f.x, f.y - 1, f.x + 6, f.y + 8); ctx.fill(); ctx.stroke()
 
 	# Rally line from a selected production building.
 	# Every selected production building's rally, not just the first.
@@ -919,76 +602,21 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 		ctx.fill()
 
 	_phase("rings+rally")
-	# Lights are gathered while the entities are at their drawn (interpolated)
-	# positions, so a lantern never trails the unit carrying it.
+	# The figures: first the shadows they cast, then themselves, then what
+	# flies over them, then their health.
+	if not aggressiveLod and not hide.has("shadows"):
+		ctx.external(figures.sprites.items[0], Color.WHITE, true)
+	if not hide.has("sprites"):
+		ctx.external(figures.sprites.items[1], Color.WHITE, true)
+	if fx.air.frame(clock, base) and not hide.has("fx"):
+		ctx.external(fx.air.layer.items[0], Color.WHITE, true)
+	ctx.external(figures.overs.items[0], Color.WHITE, true)
 	lights.clear()
-	var lighting := DayNight.nightAmount(dayPhase) > 0.01
-	var lanterns := lighting and not aggressiveLod and not world.revealAll
-
-	for i in drawables.size():
-		var e: Entity = drawables[i]
-		var ghosted: bool = ghostFlags[i]
-		if ghosted:
-			ctx.globalAlpha = 0.45
-		match e.kind:
-			T.Kind.Resource: Draw.drawResource(ctx, e, time)
-			T.Kind.Building: Draw.drawBuilding(ctx, e, time, viewTeam)
-			T.Kind.Unit: Draw.drawUnit(ctx, e, time, lod)
-			T.Kind.Projectile: Draw.drawProjectile(ctx, e)
-		if ghosted:
-			ctx.globalAlpha = 1
-		# A remembered enemy building is a memory, not a light source.
-		if lighting and not ghosted and e.kind != T.Kind.Resource and e.kind != T.Kind.Projectile:
-			var li := Nightlight.lightFor(e, time, lanterns and e.team == viewTeam)
-			if li != null:
-				lights.append(li)
-
+	for l in world.lights:
+		var at: Vector2 = l[0].lerp(l[1], alpha)
+		lights.append(Nightlight.Light.new(at.x, at.y, l[2], l[3]))
 	_phase("entities")
-	# Health bars for hovered, selected or recently-damaged entities. Zoomed
-	# out (lod), only the selected get one — the rest are too small to read.
-	for e: Entity in drawables:
-		if e.kind != T.Kind.Unit and e.kind != T.Kind.Building:
-			continue
-		var show := e.selected or e.id == hoveredId or (lod == 0 and e.hp < e.maxHp and time - e.lastDamageTime < 6)
-		if not show:
-			continue
-		if e.kind == T.Kind.Building and e.buildState != T.BuildState.Done:
-			continue
-		Draw.drawHealthBar(ctx, e)
 
-	_phase("healthbars")
-	# Particles. Each a disc, and a glowing one its canvas shadow (blur 8 px:
-	# the disc blurred by a gaussian of σ = 4 px) — one or two textured quads
-	# on a retained item rather than tessellated circles and shadow layers.
-	if not fxItem.is_valid():
-		fxItem = _fxItem()
-	RenderingServer.canvas_item_clear(fxItem)
-	var disc := _discTex().get_rid()
-	var glow := _glowTex().get_rid()
-	var sigW := 4.0 / cam.zoom  # the shadow's σ, in world units
-	for p: Particles.Particle in particles.pool:
-		if not p.active:
-			continue
-		if p.x < vx0 or p.x > vx1 or p.y < vy0 or p.y > vy1:
-			continue
-		var lifeFrac := p.life / p.maxLife if p.maxLife > 0 else 0.0
-		var a := clampf(lifeFrac, 0, 1) if p.fade else 1.0
-		var rawSize := p.size * lifeFrac if p.shrink else p.size
-		var size := maxf(0.4, rawSize) if is_finite(rawSize) else 0.4
-		var col := _color(p.color)
-		col.a *= a
-		if p.glow:
-			# A blurred disc is close to a gaussian of σ' = √(σ² + r²/4),
-			# peaking at 1 − e^(−r²/2σ²).
-			var sg := sqrt(sigW * sigW + size * size / 4.0)
-			var ext := sg * 3.0
-			var g := col
-			g.a *= 1.0 - exp(-size * size / (2.0 * sigW * sigW))
-			RenderingServer.canvas_item_add_texture_rect(fxItem, Rect2(p.x - ext, p.y - ext, ext * 2, ext * 2), glow, false, g)
-		RenderingServer.canvas_item_add_texture_rect(fxItem, Rect2(p.x - size, p.y - size, size * 2, size * 2), disc, false, col)
-	ctx.external(fxItem)
-
-	_phase("particles")
 	# Floating combat numbers above the fray.
 	drawFloaters(ctx, dt)
 
@@ -1112,24 +740,43 @@ void fragment() {
 """
 
 
+func _freeGrowth() -> void:
+	for g in growth:
+		for it in g[1].items:
+			ctx.forget(it)
+		g[1].free_layer()
+	growth = []
+
+
+## Where the sun stands: how far a shadow falls per unit of height, and how
+## dark it is. Long and soft at dawn and dusk, short at noon, faint by moonlight.
+func _sun() -> Vector3:
+	var night := DayNight.nightAmount(dayPhase)
+	var noon := clampf(1.0 - absf(fposmod(dayPhase + 0.02, 1.0) - 0.27) / 0.30, 0.0, 1.0)
+	return Vector3(lerpf(1.05, 0.5, noon), lerpf(-0.42, -0.26, noon), lerpf(lerpf(0.26, 0.40, noon), 0.13, night))
+
+
 ## Free everything this renderer holds on the RenderingServer, now (the
 ## game calls it on the way out, while the server is still up).
 func free_gpu() -> void:
-	for it in [vignetteItem, fxItem, decalItem]:
+	for it in [vignetteItem]:
 		if (it as RID).is_valid():
 			ctx.forget(it)
 			octx.forget(it)
 			RenderingServer.free_rid(it)
 	vignetteItem = RID()
-	fxItem = RID()
-	decalItem = RID()
-	if terrainCache != null and terrainCache.layer != null:
-		terrainCache.layer.free_layer()
-	terrainCache = null
-	if detail != null:
-		ctx.forget(detail.root)
-		detail.free_all()
-	detail = null
+	if figures != null:
+		for l: WorldSprites.Layer in [figures.marks, figures.sprites, figures.overs, fx.ground.layer, fx.air.layer]:
+			for it in l.items:
+				ctx.forget(it)
+			l.free_layer()
+	_freeGrowth()
+	figures = null
+	fx = null
+	if ground != null:
+		ctx.forget(ground.item)
+		ground.free_gpu()
+	ground = null
 	if fogLayer != null:
 		fogLayer.free_layer()
 	fogLayer = null

@@ -20,12 +20,9 @@ var battle_us: Array = []
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var use_cache := false
 	for i in args.size():
 		match args[i]:
-			"--cache": use_cache = true
 			"--frames": per_phase = int(args[i + 1])
-	ArtCache.enabled = use_cache
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	get_window().size = Vector2i(1600, 900)

@@ -16,8 +16,6 @@ func _bench(label: String, n: int, fn: Callable) -> void:
 
 
 func _ready() -> void:
-	ArtCache.enabled = not OS.get_cmdline_user_args().has("--nocache")
-	ArtCache.unlimited = true
 	Storage.use_memory_only()
 	audio.muted = true
 	rid = RenderingServer.canvas_item_create()

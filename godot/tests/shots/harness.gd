@@ -129,6 +129,6 @@ func smoke() -> void:
 	app.startMatch(cfg)
 	await frames(60)
 	print("canvas ", app.canvasW, "x", app.canvasH, " cam ", app.camera.x, ",", app.camera.y, " z ", app.camera.zoom, " world ", app.world.worldW, "x", app.world.worldH)
-	print("snap ents ", app.renderer.snap.entities.size(), " valid ", app.renderer.snap.valid, " terrain ", app.renderer.terrainCache.width, "x", app.renderer.terrainCache.height)
+	print("instances ", app.renderer.figures.count, " valid ", app.renderer.snap.valid)
 	print("start ", app.world.map.starts[0], " tick ", app.world.tickCount)
 	await shot("smoke_match")

@@ -21,6 +21,8 @@ func run(name: String, args: Array) -> void:
 		"thread": await threadCheck()
 		"gpuprobe": await gpuprobe()
 		"render": await load("res://tests/shots/render_checks.gd").new(h).run()
+		"art": await art(args)
+		"menus": await menus(args)
 		"flow": await flow()
 		"realflow": await realflow()
 		_: push_error("unknown scenario " + name)
@@ -89,6 +91,130 @@ func battle() -> void:
 	for t in 2:
 		var ids: Array = w.entitiesOf(t, T.Kind.Unit).filter(func(e): return e.type != "villager").map(func(e): return e.id)
 		w.issueFormationMove(ids, mx, my, false, true)
+
+
+## Every screen outside a match: `menus [name …]` (all of them by default).
+func menus(args: Array) -> void:
+	var want: Array = args.slice(1).filter(func(a): return not a.begins_with("--"))
+	if want.is_empty():
+		want = ["menu", "setup", "factions", "codex", "career", "nemesis", "armory", "warband", "wardraft"]
+	for name in want:
+		app.world = null
+		if name == "factions" or name == "nemesis" or name == "warband" or name == "wardraft":
+			app.state = "menu"
+			await settle(4)
+		match name:
+			"nemesis":
+				app.rivalScreen.open("kingdom")
+				app.state = name
+			"warband", "wardraft":
+				app.warband = Warband.WarbandRun.new(21, "marshal")
+				var guard := 0
+				while name == "warband" and guard < 100 and not (app.warband.round >= 6 and app.warband.phase == "shop"):
+					guard += 1
+					var run = app.warband
+					match run.phase:
+						"augment": run.pickAugment(0)
+						"carousel": run.takeCarousel(0)
+						"commander": run.pickCommander(0)
+						"shop":
+							for i in 5:
+								run.buy(i)
+							run.readyUp()
+						"battle": run.finishBattle()
+						_: break
+				app.state = "warband"
+			_: app.state = name
+		await settle(40)
+		await h.shot("menu_" + name)
+
+
+## Let `n` frames pass and draw only the last few (software rendering is slow).
+## Needs --fixed-fps 60 so an undrawn frame still lasts a sixtieth; would have
+## to go if the game ever used Godot's own GPU particles.
+func settle(n: int) -> void:
+	RenderingServer.render_loop_enabled = false
+	await h.frames(maxi(0, n - 4))
+	RenderingServer.render_loop_enabled = true
+	await h.frames(4)
+
+
+## The painted look, up close: `art [base|battle|town|night|<biome>] …`.
+func art(args: Array) -> void:
+	var want: Array = args.slice(1).filter(func(a): return not a.begins_with("--"))
+	if want.is_empty():
+		want = ["base", "battle", "town", "night", "arid", "alpine", "wetland"]
+	var biomes := ["arid", "alpine", "wetland"]
+	for name in want:
+		var cfg := baseConfig()
+		startPaused(cfg)
+		var w: World = app.world
+		if biomes.has(name):
+			w.map.biome = name
+			app.renderer.prepare(w.map)
+		var st = w.map.starts[0]
+		w.revealAll = true
+		match name:
+			"base", "arid", "alpine", "wetland":
+				var vils: Array = w.entitiesOf(0, T.Kind.Unit).map(func(e): return e.id)
+				var near = null
+				for e: Entity in w.entities:
+					if e.type == "tree" and (near == null or JS.hypot(e.x - st.x, e.y - st.y) < JS.hypot(near.x - st.x, near.y - st.y)):
+						near = e
+				w.issueGather(vils, near.id)
+				ticks(150)
+				app.camera.centerOn(st.x, st.y)
+				app.camera.zoom = 1.25
+				await settle(12)
+				await h.shot("art_" + name)
+				app.camera.zoom = 0.55
+				await settle(12)
+				await h.shot("art_%s_wide" % name)
+				continue
+			"battle":
+				battle()
+				app.camera.centerOn((st.x + w.map.starts[1].x) / 2, (st.y + w.map.starts[1].y) / 2)
+				app.camera.zoom = 1.4
+				RenderingServer.render_loop_enabled = false
+				for i in 85:
+					ticks(2)
+					if i > 40:
+						app.handleEvents(w.drainEvents())
+					else:
+						w.drainEvents()
+					await h.frames(1)
+				await settle(4)
+				await h.shot("art_battle")
+				continue
+			"town":
+				var x := 0
+				for f in 2:
+					w.player(f).faction = ["shogunate", "norse"][f]
+					var types := ["barracks", "archery_range", "stable", "market", "blacksmith", "siege_workshop", "castle", "house", "house", "watch_tower", "farm", "farm", "mill", "lumber_camp", "stone_wall", "gate", "palisade", "watchfire"]
+					for i in types.size():
+						if C.BUILDINGS.has(types[i]):
+							var b: Entity = w.spawnBuilding(f, types[i], w.worldW / 2 - 480 + (i % 9) * 118, w.worldH / 2 - 200 + (i / 9) * 118 + f * 250, i % 6 != 5)
+							if i % 6 == 5:
+								b.buildProgress = 0.55
+							if i % 5 == 1:
+								b.hp = b.maxHp * 0.3
+						x += 1
+				ticks(3)
+				app.camera.centerOn(w.worldW / 2, w.worldH / 2)
+				app.camera.zoom = 1.2
+				await settle(40)
+				await h.shot("art_town")
+				continue
+			"night":
+				battle()
+				ticks(140)
+				w.time = 1000.0
+				while DayNight.nightAmount(DayNight.dayPhase(w.time)) < 0.98 and w.time < 4000.0:
+					w.time += 5.0
+				ticks(20)
+				app.camera.centerOn(st.x + 120, st.y)
+				await settle(20)
+				await h.shot("art_night")
 
 
 func shots() -> void:
@@ -261,17 +387,18 @@ func gpuprobe() -> void:
 	app.camera.centerOn(center.x, center.y)
 	await h.frames(40)
 	var measure := func(label: String) -> void:
-		await h.frames(5)
+		await h.frames(3)
 		var t0 := Time.get_ticks_usec()
-		var m0: int = ArtCache.misses
-		var p0: int = ArtCache.stats().pages
-		for i in 20:
+		for i in 10:
 			await h.frames(1)
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 20.0
-		print("   art cache: %d misses in 20 frames, %d pages" % [ArtCache.misses - m0, ArtCache.stats().pages])
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 10.0
 		print("gpuprobe %-28s %7.1f ms/frame   (main-thread CPU %.1f ms; segments world %d, overlay %d, ui %d)" % [label, ms, app.perf.cpuMs,
 			app.renderer.ctx._seg_i + 1, app.renderer.octx._seg_i + 1, app.ctx._seg_i + 1])
 	await measure.call("full")
+	for part in ["ground", "growth", "marks", "shadows", "sprites", "fx"]:
+		app.renderer.hide = {part: true}
+		await measure.call("without " + part)
+	app.renderer.hide = {}
 	app.visible = false
 	await measure.call("nothing drawn (app hidden)")
 	app.visible = true
@@ -296,7 +423,7 @@ func gpuprobe() -> void:
 	app.spectating = false
 	app.caster.clean = false
 	app.camera.zoom = 0.4
-	await measure.call("zoomed out (LOD blobs)")
+	await measure.call("zoomed out")
 	app.camera.zoom = 1.0
 	await h.shot("godot_gpuprobe")
 
@@ -345,7 +472,7 @@ func _report(log: Array, w: World) -> void:
 		for k in ph:
 			if ph[k] >= 1.0:
 				parts.append("%s %.1f" % [k, ph[k]])
-		print("perf     render phases: %s  (cache misses %d, fallbacks %d)" % [", ".join(parts), f.get("misses", 0), f.get("fallbacks", 0)])
+		print("perf     render phases: %s" % ", ".join(parts))
 
 
 static func _mean(a: Array) -> float:
