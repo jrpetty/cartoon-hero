@@ -303,8 +303,7 @@ public final class ClientTour {
         step("bridge-horde-is-real").act(mc -> horde = 0).every(5, mc -> countHorde())
                 .until(() -> horde > 0
                         && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 60);
-        boss("devourer", com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get(), "27_devourer");
-        step("bridge-art [tour flies]").every(2, mc -> server("hold-the-heart", sp -> alone(sp))).act(mc -> {
+        step("bridge-art [tour flies]").every(3, mc -> closeBlessing(mc)).act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.renderDistance().set(12);
                     server("art", sp -> {
@@ -317,10 +316,13 @@ public final class ClientTour {
                     mc.options.renderDistance().set(6);
                     server("art-done", sp -> {
                         sp.setGameMode(GameType.SURVIVAL);
-                        var a = com.jrpetty.aztecabyss.worldgen.ArenaMap.BRIDGE.arrival();
-                        look(sp, a.getX() + 0.5, a.getY(), a.getZ() - 0.5, 180.0F, 0.0F);
                     });
                 }).hold(20);
+        boss("devourer", com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get(), "27_devourer");
+        step("bridge-back").act(mc -> server("bridge-back", sp -> {
+                    var a = com.jrpetty.aztecabyss.worldgen.ArenaMap.BRIDGE.arrival();
+                    look(sp, a.getX() + 0.5, a.getY(), a.getZ() - 0.5, 180.0F, 0.0F);
+                })).hold(20);
         step("bridge-death [tour dies on purpose]").act(mc -> {
                     guard = false;
                     server("die", sp -> {

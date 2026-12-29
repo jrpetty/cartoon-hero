@@ -76,6 +76,9 @@ the place a sky, a voice and monsters of its own.
 - **feat** **The portal's cards show the places**, photographed in the game.
 - **change** Grievers have their own calls, and their footsteps are timed to
   their legs. They smoke much less, now that there is something to see.
+- **change** The Devourer no longer keeps you in the dark. The warden it is built
+  on blinds everybody near it, over and over, so the last fight of the run was
+  against something you could not see.
 - **change** The red flash when you are hurt is a third as strong.
 - **fix** **The Bridge could win itself.** The horde comes in 132 blocks from the
   door you arrive at. With a view distance of eight chunks or less that end was

@@ -110,6 +110,24 @@ public final class AbyssEventHandler {
                 || block == Blocks.CHEST;
     }
 
+    /**
+     * The Devourer is a warden underneath, and a warden puts everybody near it
+     * in the dark for thirteen seconds, every six. It is the last fight of the
+     * run against the best thing in the arena, and nobody could see it. The
+     * moment of dark it arrives in is the mod's own, and that stays.
+     */
+    @SubscribeEvent
+    public void onEffectApplicable(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable event) {
+        var effect = event.getEffectInstance();
+        if (effect == null || !(event.getEntity() instanceof ServerPlayer player) || !inAbyss(player.serverLevel())
+                || effect.getEffect().value() != net.minecraft.world.effect.MobEffects.DARKNESS.value()) {
+            return;
+        }
+        if (effect.getDuration() > 100 && RoundManager.game().isBossRound() && RoundManager.game().isBossActive()) {
+            event.setResult(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
+    }
+
     @SubscribeEvent
     public void onLivingDeath(LivingDeathEvent event) {
         LivingEntity dying = event.getEntity();

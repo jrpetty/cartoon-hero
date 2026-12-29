@@ -10,7 +10,7 @@ is light on black: black is "nothing there".
 import os
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                    'src/main/resources/assets/aztecabyss/textures/environment')
@@ -26,8 +26,14 @@ def wrap_noise(h, w, scales, seed):
     for i, s in enumerate(scales):
         gh, gw = max(2, h // s + 2), max(2, w // s)
         g = r.random((gh, gw))
-        g = np.concatenate([g, g[:, :1]], axis=1)
-        z = zoom(g, (h / (gh - 1), w / gw), order=1)[:h, :w]
+        # Sampled by hand and not with zoom(), which stops a cell short of the
+        # full turn and left a hard edge down the sky where the ends met.
+        yy, xx = np.arange(h) * (gh - 1) / h, np.arange(w) * gw / w
+        y0, x0 = yy.astype(int), xx.astype(int)
+        fy, fx = (yy - y0)[:, None], (xx - x0)[None, :]
+        y1, x1 = np.minimum(y0 + 1, gh - 1), (x0 + 1) % gw
+        z = (g[y0][:, x0] * (1 - fx) + g[y0][:, x1] * fx) * (1 - fy) \
+            + (g[y1][:, x0] * (1 - fx) + g[y1][:, x1] * fx) * fy
         a = 0.55 ** i
         out += z * a
         amp_total += a

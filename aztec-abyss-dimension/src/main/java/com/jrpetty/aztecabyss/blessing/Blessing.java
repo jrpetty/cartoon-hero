@@ -36,7 +36,7 @@ public enum Blessing {
     RAINSTEP(God.STORM, Rarity.COMMON, 2, "Rainstep", Items.NAUTILUS_SHELL,
             r -> "Every kill sends you running: Speed " + (r == 1 ? "I" : "II") + " for three seconds."),
     WRATH(God.STORM, Rarity.LEGENDARY, 1, "Wrath of Tlaloc", Items.TRIDENT,
-            r -> "Every eight seconds, lightning takes a quarter of the strongest thing near you. Bosses lose 4%."),
+            r -> "Every eight seconds your strongest foe loses a quarter to lightning. Bosses: 4%."),
 
     // ---- Quetzalcoatl: faster
     SANDALS(God.WIND, Rarity.COMMON, 3, "Feathered Sandals", Items.RABBIT_FOOT,

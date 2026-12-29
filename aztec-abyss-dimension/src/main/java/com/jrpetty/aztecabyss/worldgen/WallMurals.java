@@ -57,7 +57,7 @@ public final class WallMurals {
     };
 
     /** Enough to see that something is there. */
-    private static final int ASLEEP = 4;
+    private static final int ASLEEP = 6;
     private static final int AWAKE = 15;
     private static final int LAMP_SPACING = 5;
 
