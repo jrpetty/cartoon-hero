@@ -135,3 +135,14 @@ jobs:
             Real in-game screenshots of every Voxelia screen, captured in CI by the
             dev-only UiShowcase harness. File names start with the commit they came from.
           files: mc-mod/shots/*
+
+      # The showcase ends with a live fair-play self-test inside the running world
+      # (placement, pistons, explosions, brewing, damage...). Screenshots are published
+      # first either way; then a failed or unfinished self-test fails the job.
+      - name: Check the live fair-play self-test
+        working-directory: mc-mod
+        run: |
+          log=run-showcase/logs/latest.log
+          grep -h "\[selftest\]" "$log" | sed 's/.*\[selftest\]/[selftest]/' || true
+          if grep -q "\[selftest\] FAIL" "$log"; then echo "::error::live self-test failed"; exit 1; fi
+          grep -q "\[selftest\] ALL PASSED" "$log" || { echo "::error::live self-test didn't finish"; exit 1; }
