@@ -1,6 +1,7 @@
 package com.jrpetty.aztecabyss.maze;
 
 import com.jrpetty.aztecabyss.network.ModNetworking;
+import com.jrpetty.aztecabyss.worldgen.Bulk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -9,89 +10,78 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
- * Two places in the Glade you walk up to instead of two commands you remember.
+ * Everything in the Glade you walk up to instead of a command you remember.
  *
- * <p>The trade sheet and the requisition slate were the two most important
- * screens in the mode and both of them lived behind a slash command. That is
- * fine for an operator and wrong for everybody else: a player who has not been
- * told {@code /maze skills} exists will never find it, and the trade board in
- * the middle of the clearing said nothing about where to spend what it was
- * telling you you had earned.
+ * <p>The trade sheet, the requisition slate, rolling a bandage and drawing a
+ * ration all used to live behind a slash command. That is fine for an operator
+ * and wrong for everybody else: somebody who has not been told the word will
+ * never find the thing, and two of the four trades had their main ability behind
+ * one.
  *
- * <p>So they are furniture now. A lectern on a stone plinth for your trade, a
- * desk beside the Box for the Glade's order. Both stand where the thing they are
- * about already is, both are lit, and both are signed. The commands still work -
- * they are how an operator checks somebody's sheet without walking over - but
+ * <p>So they are furniture, in a row along the back wall of the Longhouse, each
+ * with a sign over it that says what it does. The commands still answer, but
  * nobody needs them.
  */
 public final class MazeStations {
 
     private static final int Y = MazeData.FLOOR_Y;
-
-    /**
-     * Beside the trade board, west of it.
-     *
-     * <p>Sited by checking every other structure in the clearing rather than by
-     * eye - the bell tower's first position was silently erased by the Chart
-     * Floor's clear square, and once is enough.
-     */
-    private static final int SKILLS_X = MazeData.SPAWN_X - 12;
-    private static final int SKILLS_Z = MazeData.SPAWN_Z + 6;
-
-    /** South-west of the Box, on the way out of the cage. */
-    private static final int ORDER_X = MazeData.SPAWN_X - 12;
-    private static final int ORDER_Z = MazeData.SPAWN_Z + 10;
-
-    /** Between the other two desks, completing the little civic row. */
-    private static final int CHART_X = MazeData.SPAWN_X - 16;
-    private static final int CHART_Z = MazeData.SPAWN_Z + 8;
+    private static final int X = GladeBuilder.HALL_X + 1;
+    private static final int Z = GladeBuilder.HALL_Z;
 
     private MazeStations() {
     }
 
     public static BlockPos skillsDesk() {
-        return new BlockPos(SKILLS_X, Y + 1, SKILLS_Z);
+        return new BlockPos(X, Y + 1, Z + 2);
     }
 
-    public static BlockPos orderDesk() {
-        return new BlockPos(ORDER_X, Y + 1, ORDER_Z);
+    /** Where bandages are rolled, and where a Med-jack sees to somebody. */
+    public static BlockPos medicalBench() {
+        return new BlockPos(X, Y + 1, Z + 4);
     }
 
     public static BlockPos chartTable() {
-        return new BlockPos(CHART_X, Y + 1, CHART_Z);
+        return new BlockPos(X, Y + 1, Z + 6);
     }
 
-    public static void build(ServerLevel level) {
-        plinth(level, SKILLS_X, SKILLS_Z, Blocks.DEEPSLATE_BRICKS.defaultBlockState().getBlock());
-        level.setBlock(skillsDesk(), Blocks.LECTERN.defaultBlockState()
-                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), 2);
-        sign(level, new BlockPos(SKILLS_X, Y + 2, SKILLS_Z + 1), Direction.SOUTH,
-                "§6YOUR TRADE", "§0What you", "§0have learned.", "§8Right-click");
-
-        plinth(level, ORDER_X, ORDER_Z, Blocks.POLISHED_DEEPSLATE.defaultBlockState().getBlock());
-        level.setBlock(orderDesk(), Blocks.SMITHING_TABLE.defaultBlockState(), 2);
-        sign(level, new BlockPos(ORDER_X, Y + 2, ORDER_Z + 1), Direction.SOUTH,
-                "§6THE SLATE", "§0What the Box", "§0brings up.", "§8Right-click");
-
-        plinth(level, CHART_X, CHART_Z, Blocks.DEEPSLATE_TILES.defaultBlockState().getBlock());
-        level.setBlock(chartTable(), Blocks.CARTOGRAPHY_TABLE.defaultBlockState(), 2);
-        sign(level, new BlockPos(CHART_X, Y + 2, CHART_Z + 1), Direction.SOUTH,
-                "§6THE CHART TABLE", "§0Pin what you", "§0have walked.", "§8Chartwrights only");
+    /** Where the Track-hoes' harvest comes back out. */
+    public static BlockPos larder() {
+        return new BlockPos(X, Y + 1, Z + 8);
     }
 
-    /** A lit two-block base, so a desk in a field reads as somewhere to go. */
-    private static void plinth(ServerLevel level, int x, int z, net.minecraft.world.level.block.Block stone) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                level.setBlock(new BlockPos(x + dx, Y, z + dz), stone.defaultBlockState(), 2);
-            }
-        }
-        level.setBlock(new BlockPos(x - 1, Y + 1, z), Blocks.LANTERN.defaultBlockState(), 2);
-        level.setBlock(new BlockPos(x + 1, Y + 1, z), Blocks.LANTERN.defaultBlockState(), 2);
+    public static BlockPos orderDesk() {
+        return new BlockPos(X, Y + 1, Z + 10);
+    }
+
+    static boolean isStation(BlockPos at) {
+        // The sign is part of it, and so is the wall the sign is on: take that
+        // down and the sign goes with it.
+        return at.getX() >= X - 1 && at.getX() <= X && at.getZ() >= Z + 1 && at.getZ() <= Z + 11
+                && at.getY() >= Y && at.getY() <= Y + 4;
+    }
+
+    static void build(ServerLevel level, Bulk.Writer w) {
+        w.set(skillsDesk(), Blocks.LECTERN.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        w.set(medicalBench(), Blocks.LOOM.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        w.set(chartTable(), Blocks.CARTOGRAPHY_TABLE.defaultBlockState());
+        w.set(larder(), Blocks.BARREL.defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.EAST));
+        w.set(orderDesk(), Blocks.SMITHING_TABLE.defaultBlockState());
+        label(level, skillsDesk(), "§6§lYOUR TRADE", "§0What you have", "§0learned.");
+        label(level, medicalBench(), "§4§lBANDAGES", "§0" + MazeBandage.STRING_COST + " string and",
+                "§0" + MazeBandage.PAPER_COST + " paper.");
+        label(level, chartTable(), "§1§lCHART TABLE", "§0Pin what you", "§0have walked.");
+        label(level, larder(), "§2§lTHE LARDER", "§0Bread, while", "§0it lasts.");
+        label(level, orderDesk(), "§6§lTHE SLATE", "§0What the Box", "§0brings up.");
+    }
+
+    private static void label(ServerLevel level, BlockPos desk, String... lines) {
+        MazeSigns.wall(level, desk.above(2), Direction.EAST, lines[0], lines[1], lines[2], "§8right-click");
     }
 
     /**
@@ -99,7 +89,9 @@ public final class MazeStations {
      *
      * @return true if this was a station, and the click has been handled
      */
-    public static boolean onUse(ServerLevel level, ServerPlayer who, BlockPos at) {
+    public static boolean onUse(ServerLevel level, ServerPlayer who, BlockPos clicked) {
+        // Whichever part of it was clicked: the desk, or the sign over it.
+        BlockPos at = clicked.getX() == X && clicked.getY() == Y + 3 ? clicked.below(2) : clicked;
         if (at.equals(skillsDesk())) {
             ModNetworking.sendSkills(who);
             level.playSound(null, at, SoundEvents.BOOK_PAGE_TURN,
@@ -120,6 +112,20 @@ public final class MazeStations {
         }
         if (at.equals(chartTable())) {
             pinChart(level, who);
+            return true;
+        }
+        if (at.equals(medicalBench())) {
+            MazeEvents.useBench(level, who);
+            return true;
+        }
+        if (at.equals(larder())) {
+            MazeEvents.drawRations(level, who);
+            return true;
+        }
+        if (at.equals(GladeBuilder.mapTable())) {
+            ModNetworking.sendMazeHub(who);
+            level.playSound(null, at, SoundEvents.BOOK_PAGE_TURN,
+                    SoundSource.BLOCKS, 0.9F, 1.0F);
             return true;
         }
         return false;
@@ -170,18 +176,6 @@ public final class MazeStations {
             p.displayClientMessage(Component.literal("§b✦ "
                     + who.getGameProfile().getName()
                     + " pinned their chart to the table."), false);
-        }
-    }
-
-    private static void sign(ServerLevel level, BlockPos pos, Direction facing,
-                             String a, String b, String c, String d) {
-        level.setBlock(pos, Blocks.OAK_WALL_SIGN.defaultBlockState()
-                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing), 2);
-        if (level.getBlockEntity(pos) instanceof SignBlockEntity be) {
-            be.updateText(t -> t.setMessage(0, Component.literal(a))
-                    .setMessage(1, Component.literal(b))
-                    .setMessage(2, Component.literal(c))
-                    .setMessage(3, Component.literal(d)), true);
         }
     }
 }

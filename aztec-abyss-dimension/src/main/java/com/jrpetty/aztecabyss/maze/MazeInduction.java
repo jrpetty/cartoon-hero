@@ -59,8 +59,8 @@ public final class MazeInduction {
      * <p>Handles both halves: holding anybody who has not chosen, and kitting
      * anybody who has and has not been kitted this game. Kitting on arrival
      * rather than at the moment of choosing means it works identically whether
-     * you picked your trade standing in the Box or typed it from the overworld
-     * an hour ago.
+     * you picked your trade standing in the Box or have kept the one you had in
+     * the last game.
      */
     public static void tick(ServerLevel level, ServerPlayer p) {
         if (p.isCreative() || p.isSpectator()) {
@@ -80,6 +80,8 @@ public final class MazeInduction {
         release(p);
         outfit(p, job);
         announce(level, p, job);
+        MazeRuntime.brief(p);
+        TheBox.arrived(level, p, job);
     }
 
     /**

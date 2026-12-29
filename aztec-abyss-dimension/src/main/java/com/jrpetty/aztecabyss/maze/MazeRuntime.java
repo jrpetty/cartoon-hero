@@ -55,15 +55,6 @@ public final class MazeRuntime {
     // midnight is halfway through the night, and all three are derived from two
     // numbers in the config. See MazeClock.
 
-    /** The four Glade doors, as ring cells read from the dataset's meta. */
-    private static final int[][] DOOR_CELLS = {
-            {48, 39}, // north
-            {56, 48}, // east
-            {47, 56}, // south
-            {39, 47}, // west
-    };
-    private static final String[] DOOR_NAMES = {"NORTH", "EAST", "SOUTH", "WEST"};
-
     /**
      * The name of the layout whose walls are actually standing in the world.
      *
@@ -75,20 +66,12 @@ public final class MazeRuntime {
     private static String appliedLayoutName = null;
     /** The toggle set physically standing, for the reshape diff. Null = unknown. */
     private static java.util.Set<String> appliedOpen = null;
-    /** The day the annex horde was last raised, so it happens once a day. */
-    private static int hordeDay = -1;
+    /** The calendar day whose walls are standing: today, or after midnight, tomorrow. */
+    private static int appliedDay = -1;
     /** Marks the annex horde, so last night's can be swept when the exit moves. */
     private static final String LAST_STAND_TAG = "aztecabyss_laststand";
     private static boolean doorsOpen = false;
     private static boolean warnedDusk = false;
-
-    /**
-     * When the way out closes, as a game-time tick. Zero means nobody has found
-     * it yet.
-     */
-    private static long escapeUntil = 0L;
-    /** Who got through, in the order they did, for the summary. */
-    private static final List<String> escapees = new ArrayList<>();
 
     /** How long the midnight reshape goes on making noise, in ticks. */
     private static final int RESHAPE_DRAMA_TICKS = 160;
@@ -106,6 +89,8 @@ public final class MazeRuntime {
     private static final Map<UUID, Double> walked = new HashMap<>();
     /** The day each Runner last caught their second wind. */
     private static final Map<UUID, Integer> secondWind = new HashMap<>();
+    /** Who was in the Glade a second ago: a run starts at the door, not wherever you happen to be. */
+    private static final java.util.Set<UUID> HOME = new java.util.HashSet<>();
 
     private MazeRuntime() {
     }
@@ -117,13 +102,23 @@ public final class MazeRuntime {
         doorStep = -1;
         warnedDusk = false;
         reshapeDrama = 0;
-        hordeDay = -1;
-        escapeUntil = 0L;
-        escapees.clear();
+        appliedDay = -1;
         MazeJobs.clearCarried();
+        forgetPlayers();
+        MazeRace.forget();
+        MazeNotes.clearAll();
+        Griever.forgetStalker();
+        MazeNight.clearWeather();
+    }
+
+    /** Everything kept about people rather than about the maze. */
+    private static void forgetPlayers() {
         lastSeen.clear();
         walked.clear();
         secondWind.clear();
+        HOME.clear();
+        NIGHT_OUT.clear();
+        BRIEFED.clear();
         for (ServerBossEvent bar : BARS.values()) {
             bar.removeAllPlayers();
         }
@@ -150,10 +145,8 @@ public final class MazeRuntime {
      * to be visible on the screen of everybody racing it.
      */
     public static int escapeSecondsLeft(ServerLevel level) {
-        if (escapeUntil <= 0L) {
-            return -1;
-        }
-        return (int) Math.max(0L, (escapeUntil - level.getGameTime()) / 20L);
+        long until = MazeClock.get(level).escapeUntil();
+        return until <= 0L ? -1 : (int) Math.max(0L, (until - level.getGameTime()) / 20L);
     }
 
     public static boolean doorsOpen() {
@@ -171,9 +164,35 @@ public final class MazeRuntime {
      */
     public static MazeData.Layout todaysLayout(ServerLevel level) {
         MazeClock c = MazeClock.get(level);
-        int mid = MazeClock.dayTicks() + MazeClock.nightTicks() / 2;
-        return MazeDoors.get(level).ensure(c.session(),
-                c.phase() >= mid ? c.day() + 1 : c.day());
+        return MazeDoors.get(level).ensure(c.session(), standingDay(level, c));
+    }
+
+    /**
+     * Which day's walls should be up.
+     *
+     * <p>Two things hold them still. Once somebody is out, the way they went has
+     * to stay the way until the time is up, whatever the clock says: midnight used
+     * to move the exit in the middle of everybody else's run for it. And the walls
+     * do not move on somebody who is already in the lane and fighting their way to
+     * the ring, until dawn makes them.
+     */
+    private static int standingDay(ServerLevel level, MazeClock c) {
+        if (c.escapeUntil() > 0L) {
+            return c.escapeDay();
+        }
+        if (c.phase() < MazeClock.dayTicks() + MazeClock.nightTicks() / 2) {
+            return c.day();
+        }
+        if (appliedDay != c.day() + 1) {
+            MazeData.Exit tonight = MazeData.exit(MazeDoors.exitOn(MazeDoors.page(c.session(), c.day())));
+            for (ServerPlayer p : level.players()) {
+                if (tonight != null && p.isAlive() && !p.isSpectator()
+                        && PortalAnnex.inLane(tonight, p.blockPosition())) {
+                    return c.day();
+                }
+            }
+        }
+        return c.day() + 1;
     }
 
     /**
@@ -191,7 +210,10 @@ public final class MazeRuntime {
     public static void rerollAfterWipe(ServerLevel level) {
         MazeClock clock = MazeClock.get(level);
         if (clock.played() && level.players().isEmpty()) {
-            endGame(level, clock);
+            clock.rollCall(level);
+            if (!clock.expecting()) {
+                endGame(level, clock);
+            }
         }
     }
 
@@ -208,18 +230,16 @@ public final class MazeRuntime {
         // them, which on a quiet server is indefinitely.
         MazeNight.lift(level);
         Griever.clearRising();
+        Griever.forgetStalker();
         clearLastStand(level);
-        MazeRuns.clearAll();
-        MazeSting.clearAll();
-        NIGHT_OUT.clear();
+        forgetPlayers();
+        MazeRace.forget();
         warnedDusk = false;
         // Null so the next tick stamps the new opening layout without needing to
         // know whether it differs from the old one.
         appliedLayoutName = null;
         appliedOpen = null;
-        hordeDay = -1;
-        escapeUntil = 0L;
-        escapees.clear();
+        appliedDay = -1;
         MazeDayWork.get(level).clearAll();
         // The whole ledger, not just the head count: unfilled slates and
         // unspent bounty are per-game, and both used to leak into the next.
@@ -265,22 +285,27 @@ public final class MazeRuntime {
         // back to false - so on the very next tick "empty and never played"
         // read as "carry on" and the whole loop ran again. It was only ever one
         // tick away from idling correctly and never got there.
+        //
+        // Nor does it end the game, unless nobody is coming back. Somebody who
+        // logged out in here, or was in here when the server went down, is still
+        // in here as far as the game is concerned; the clock waits for them.
         if (level.players().isEmpty()) {
-            if (clock.played()) {
-                endGame(level, clock);
+            if (clock.played() && level.getGameTime() % 20L == 0L) {
+                clock.rollCall(level);
+                if (!clock.expecting()) {
+                    endGame(level, clock);
+                }
             }
             return;
         }
-        // Day one's delivery. TheBox.deliver only ever ran from newDay, and
-        // newDay only runs on a rollover - so day zero, the one day the crate
-        // is meant to contain two cures, never got one at all.
+        // The first crate waits until somebody has said what they are, because
+        // half of what is in it is for a trade. See MazeInduction.
         if (clock.markPlayed()) {
-            TheBox.deliver(level, clock.day());
             MazeNight.lift(level);
+            DeadGlade.restock(level);
         }
 
         boolean dawn = clock.advance(1);
-        boolean midnight = clock.crossedMidnight(1);
         clock.pushSky(level);
         // Full rate: the Changing is a two-and-a-half second beat and a beat
         // sampled once a second is not a beat.
@@ -293,17 +318,18 @@ public final class MazeRuntime {
         String wantName = want == null ? null : want.name();
         if (!java.util.Objects.equals(appliedLayoutName, wantName)) {
             boolean first = appliedLayoutName == null;
+            appliedDay = standingDay(level, clock);
             applyLayout(level, want);
             appliedLayoutName = wantName;
             // Fresh caches with the fresh walls: yesterday's map of where things
             // were should be worth nothing.
-            MazeChests.reshuffle(level, clock.day());
+            MazeChests.get(level).reshuffle(level, want, clock.session(), appliedDay);
             // Doors stamped to match the clock in the same breath, instantly and
             // silently. This is the convergence point after a boot, a new game or
             // the midnight reshape - a server that stopped mid-grind must not
             // wake up with a half-closed door and no driver behind it.
-            stampDoors(level, !clock.isNight());
-            if (!first && midnight) {
+            stampDoors(level, !clock.isNight() || clock.escapeUntil() > 0L);
+            if (!first) {
                 reshapeHeard(level);
             }
         }
@@ -314,14 +340,16 @@ public final class MazeRuntime {
 
         tickReshapeDrama(level);
 
-        boolean shouldBeOpen = !clock.isNight();
+        // Open for as long as the way out is, whatever the hour: a race to the
+        // exit that begins behind a shut door is not a race.
+        boolean shouldBeOpen = !clock.isNight() || clock.escapeUntil() > 0L;
         if (shouldBeOpen != doorsOpen) {
             setDoors(level, shouldBeOpen);
-            if (!shouldBeOpen) {
-                // The doors have just sealed. Whatever else lives here comes out
-                // now, which is what makes the night a place rather than a wait.
-                MazeNight.fall(level, clock.day());
-            }
+        }
+        if (clock.nightfall()) {
+            // Dusk. Whatever else lives here comes out now, which is what makes
+            // the night a place rather than a wait.
+            MazeNight.fall(level, clock.day());
         }
         if (!warnedDusk && clock.inDuskWarning()) {
             warnedDusk = true;
@@ -339,11 +367,11 @@ public final class MazeRuntime {
                         // not personally clicked anything.
                         p.displayClientMessage(Component.literal(
                                 "§e✦ The Glade has filed nothing. §7Nothing comes up at dawn. "
-                                        + "§fThe Slate is by the Box."), false);
+                                        + "§fThe Slate is in the Longhouse."), false);
                     } else if (orders.slate(p.getUUID()).isEmpty()) {
                         p.displayClientMessage(Component.literal(
                                 "§7Others have ordered; you have not. §f"
-                                        + MazeOrders.remaining(level) + "§7 left in the pot — the Slate is by the Box."),
+                                        + MazeOrders.remaining(level) + "§7 left in the pot. The Slate is in the Longhouse."),
                                 false);
                     }
                 }
@@ -355,6 +383,7 @@ public final class MazeRuntime {
             return;
         }
         long t = clock.phase();
+        clock.rollCall(level);
         // Before anything else in the second: the doors closing is the deadline
         // that actually kills people, so it gets said first.
         MazeBell.tick(level, clock);
@@ -372,8 +401,9 @@ public final class MazeRuntime {
         // comes early - through the same rollover every dawn takes, so the
         // reshape and the Box behave identically to a night waited out. A
         // raid night cannot be slept through while the raid is running; the
-        // wall does not care that you are tired.
-        if (clock.isNight() && !MazeRaid.active()) {
+        // wall does not care that you are tired. Nor can a night when the way
+        // out is open: nobody lies down for that one.
+        if (clock.isNight() && !MazeRaid.active() && clock.escapeUntil() <= 0L) {
             var everyone = level.players();
             if (!everyone.isEmpty()) {
                 boolean allAsleep = true;
@@ -494,14 +524,13 @@ public final class MazeRuntime {
         // thing that beat you, and an open-ended run lets a competent group live
         // in it forever, which is a settlement simulator rather than this.
         int limit = AbyssConfig.MAZE_DAY_LIMIT.get();
-        if (limit > 0 && day >= limit) {
+        // Unless the way out is standing open. Then that clock is the deadline.
+        if (limit > 0 && day >= limit && MazeClock.get(level).escapeUntil() <= 0L) {
             theEnd(level, "§4§lTHE MAZE TOOK YOU ALL",
                     "§7" + limit + " days was all there was.");
             return;
         }
-        MazeRuns.clearAll();
         MazeSting.clearAll();
-        NIGHT_OUT.clear();
         // A fresh day, so the bell forgets which second it last rang on.
         MazeBell.reset();
         MazeNight.lift(level);
@@ -532,7 +561,7 @@ public final class MazeRuntime {
             p.displayClientMessage(Component.literal(
                     "§6§lDAY " + (day + 1)), false);
             p.displayClientMessage(Component.literal(
-                    "§7The walls moved in the night. §8Clocks and tallies are clear."), false);
+                    "§7The walls moved in the night. §8Sting counts are back to nothing."), false);
             p.displayClientMessage(Component.literal(
                     "§8Tonight is §c" + String.format("%.1f", Griever.dayScale(level))
                             + "x §8what the first night was."), false);
@@ -584,10 +613,13 @@ public final class MazeRuntime {
         java.util.List<ServerPlayer> escaped = new ArrayList<>();
         java.util.List<Integer> escapedSeconds = new ArrayList<>();
         for (ServerPlayer p : new ArrayList<>(level.players())) {
-            brief(p);
+            if (!p.isAlive()) {
+                continue;
+            }
             // Nobody moves until they have said what they are, and nobody is
             // sent out into that with an empty inventory.
             MazeInduction.tick(level, p);
+            freeFromWall(level, p, layout);
             BlockPos at = p.blockPosition();
             int cellX = at.getX() / MazeData.CELL;
             int cellZ = at.getZ() / MazeData.CELL;
@@ -596,16 +628,13 @@ public final class MazeRuntime {
             // Charting: every corridor cell you stand in is knowledge the Glade
             // keeps. The base graph never moves, so this is durable rather than
             // a note about tonight.
-            if (!inGlade && level.getServer() != null) {
+            if (!inGlade && inMaze(cellX, cellZ) && level.getServer() != null) {
                 MazeCharts charts = MazeCharts.get(level.getServer());
                 MazeJobs jobs = MazeJobs.get(level);
                 // A Runner is the only job paid for walking the corridors, and
                 // only for ground they had not already walked - otherwise the
                 // fastest way to level is to pace one junction all afternoon.
-                if (!charts.chartedBy(p.getUUID(), cellX, cellZ)
-                        && jobs.is(p.getUUID(), MazeJobs.RUNNER)) {
-                    jobs.award(p, MazeJobs.RUNNER, jobs.level(p.getUUID()) >= 2 ? 3 : 2);
-                }
+                boolean unwalked = !charts.chartedBy(p.getUUID(), cellX, cellZ);
                 // Cartographer: a Runner with an eye for it takes in the cells
                 // around them rather than only the one under their feet. This is
                 // the skill the Chart Floor exists to display, so it is the one
@@ -626,7 +655,10 @@ public final class MazeRuntime {
                 // and the "the Glade has charted N%" milestone are both paid at
                 // that same moment, for the same reason: a survey nobody brought
                 // home did not happen.
-                MazeNotes.record(level, p, cellX, cellZ);
+                if (MazeNotes.record(level, p, cellX, cellZ, unwalked)
+                        && jobs.is(p.getUUID(), MazeJobs.RUNNER)) {
+                    jobs.award(p, MazeJobs.RUNNER, jobs.level(p.getUUID()) >= 2 ? 3 : 2);
+                }
             }
 
             if (inGlade) {
@@ -636,7 +668,20 @@ public final class MazeRuntime {
                 MazeNotes.bank(level, p);
                 MazeNotes.redeemCarried(level, p);
             }
-            if (!inGlade && !MazeRuns.isRunning(p.getUUID())) {
+            // The clock runs from the door to the ring, and only that. It used to
+            // start wherever you were standing when nothing was running, so
+            // somebody who had spent the night beside the exit was timed from
+            // dawn, and it went on ticking through an afternoon in the Glade.
+            boolean leaving = HOME.contains(p.getUUID()) && !inGlade;
+            if (inGlade) {
+                HOME.add(p.getUUID());
+                if (!MazeRace.isRacing(p.getUUID())) {
+                    MazeRuns.abandon(p.getUUID());
+                }
+            } else {
+                HOME.remove(p.getUUID());
+            }
+            if (leaving && !p.isSpectator()) {
                 MazeRuns.begin(level, p);
                 MazeAdvancements.grant(p, MazeAdvancements.ROOT);
                 MazeAdvancements.grant(p, MazeAdvancements.FIRST_RUN);
@@ -649,7 +694,7 @@ public final class MazeRuntime {
                 MazeAdvancements.grant(p, MazeAdvancements.SURVIVE_NIGHT);
             }
             tickLastStand(level, layout, p);
-            if (layout != null && MazeRuns.isRunning(p.getUUID()) && atExit(at, layout)) {
+            if (layout != null && !p.isSpectator() && atExit(at, layout)) {
                 int seconds = MazeRuns.complete(level, p, layout);
                 MazeAdvancements.grant(p, MazeAdvancements.FIRST_ESCAPE);
                 if (isNight(t)) {
@@ -669,7 +714,8 @@ public final class MazeRuntime {
                 MazeJobs.get(level).bank(p);
                 MazeNotes.bank(level, p);
                 MazeNotes.redeemCarried(level, p);
-                escapees.add(p.getGameProfile().getName());
+                MazeClock.get(level).escaped(p.getGameProfile().getName());
+                MazeClock.get(level).gone(p.getUUID());
                 escaped.add(p);
                 escapedSeconds.add(seconds);
                 // No bar for somebody who is on their way out of the dimension.
@@ -680,7 +726,9 @@ public final class MazeRuntime {
         for (int i = 0; i < escaped.size(); i++) {
             ServerPlayer out = escaped.get(i);
             int seconds = Math.max(0, escapedSeconds.get(i));
-            sendHome(level, out, seconds);
+            // The real number, not the one above: a run nobody timed is not a
+            // run done in no time at all.
+            sendHome(level, out, escapedSeconds.get(i));
             // The ceremony. Death gets a red screen and the server door;
             // getting out gets your run read back to you and a permanent line
             // in the hall. Written before the screen is sent, so the list the
@@ -744,7 +792,7 @@ public final class MazeRuntime {
         // Capped at Speed II however you get there. Speed III plus sprinting is
         // faster than a Griever by a margin that makes the night stop mattering,
         // and the maze has to keep being the thing that beats you.
-        int amplifier = Math.min(1, (jobs.level(p.getUUID()) >= 3 ? 1 : 0) + (stride >= 2 ? 1 : 0));
+        int amplifier = Math.min(1, (jobs.level(p.getUUID()) >= 3 ? 1 : 0) + (stride >= 1 ? 1 : 0));
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, amplifier, false, false));
 
         // Second Wind. Once a day, and only when it is genuinely going wrong.
@@ -868,11 +916,9 @@ public final class MazeRuntime {
         if (ex == null) {
             return;
         }
-        String where = section(new BlockPos(
-                ex.cellX() * MazeData.CELL, MazeData.FLOOR_Y + 1, ex.cellZ() * MazeData.CELL));
         p.displayClientMessage(Component.literal(
-                "§b✦ You have run this place long enough. §7Today's way out is in the §f"
-                        + where + "§7."), false);
+                "§b✦ You have run this place long enough. §7Today's way out is in the "
+                        + MazePlan.coloured(MazePlan.sectionOfExit(ex)) + "§7."), false);
     }
 
     /**
@@ -893,45 +939,70 @@ public final class MazeRuntime {
         if (ex == null) {
             return;
         }
-        int[] p = MazeData.exitPortal(ex);
-        boolean alongX = "north".equals(ex.facing()) || "south".equals(ex.facing());
-        // Built once rather than per player: the doorway does not move while the
-        // loop that is looking for somebody near it is running. Named for the
-        // doorway rather than the portal because the real one is a separate
-        // position at the far end of the annex, further down.
-        BlockPos doorway = new BlockPos(p[0], p[1], p[2]);
-        boolean anyoneNear = false;
+        BlockPos doorway = PortalAnnex.gatePos(ex);
+        BlockPos portal = PortalAnnex.portalPos(ex);
+        boolean atDoor = false;
+        boolean atRing = false;
         for (ServerPlayer pl : level.players()) {
-            if (pl.blockPosition().distSqr(doorway) < 64.0 * 64.0) {
-                anyoneNear = true;
-                break;
-            }
+            atDoor |= pl.blockPosition().distSqr(doorway) < 64.0 * 64.0;
+            atRing |= pl.blockPosition().distSqr(portal) < 64.0 * 64.0;
         }
-        if (!anyoneNear) {
+        if (atDoor) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                    doorway.getX() + 0.5, doorway.getY() + 2.0, doorway.getZ() + 0.5, 40, 1.0, 1.6, 1.0, 0.35);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    doorway.getX() + 0.5, doorway.getY() + 2.5, doorway.getZ() + 0.5, 6, 1.0, 1.4, 1.0, 0.005);
+            level.playSound(null, doorway, SoundEvents.PORTAL_AMBIENT, SoundSource.BLOCKS, 0.6F, 1.1F);
+        }
+        if (atRing) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                    portal.getX() + 0.5, portal.getY() + 4.0, portal.getZ() + 0.5, 120, 2.2, 2.6, 2.2, 0.5);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    portal.getX() + 0.5, portal.getY() + 4.0, portal.getZ() + 0.5, 14, 2.0, 2.4, 2.0, 0.01);
+            level.playSound(null, portal, SoundEvents.PORTAL_AMBIENT, SoundSource.BLOCKS, 1.2F, 0.9F);
+        }
+    }
+
+    /** Whether this is a cell of the maze, rather than a lane or somewhere off the edge. */
+    private static boolean inMaze(int cellX, int cellZ) {
+        return cellX >= 0 && cellZ >= 0 && cellX < MazeData.GRID && cellZ < MazeData.GRID;
+    }
+
+    /**
+     * Nobody stays inside a wall, or in a lane that has shut.
+     *
+     * <p>The walls move while people are standing where they are going to be, and
+     * somebody can log out in a corridor that is not there when they come back.
+     * Each cell has a middle that is always floor, so that is where they are put.
+     */
+    private static void freeFromWall(ServerLevel level, ServerPlayer p, MazeData.Layout layout) {
+        if (p.isSpectator() || p.isCreative()) {
             return;
         }
-        for (int w = 0; w < 2; w++) {
-            double x = p[0] + (alongX ? w : 0) + 0.5;
-            double z = p[2] + (alongX ? 0 : w) + 0.5;
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
-                    x, MazeData.WALL_BASE_Y + 1.5, z, 24, 0.35, 1.4, 0.35, 0.35);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                    x, MazeData.WALL_BASE_Y + 2.0, z, 3, 0.25, 1.0, 0.25, 0.005);
+        BlockPos at = p.blockPosition();
+        for (String id : PortalAnnex.EXIT_IDS) {
+            MazeData.Exit ex = MazeData.exit(id);
+            if (ex != null && (layout == null || !id.equals(layout.exit())) && PortalAnnex.inLane(ex, at)) {
+                p.teleportTo(ex.cellX() * MazeData.CELL + 3.0, MazeData.FLOOR_Y + 1, ex.cellZ() * MazeData.CELL + 3.0);
+                p.displayClientMessage(Component.literal(
+                        "§c✖ The gate has shut. §7You are back in the maze, and the way out is somewhere else."), false);
+                return;
+            }
         }
-        level.playSound(null, doorway,
-                SoundEvents.PORTAL_AMBIENT, SoundSource.BLOCKS, 0.6F, 1.1F);
-
-        // And the real thing, at the far end of the annex. The doorway now means
-        // "through here" rather than "you win", so it needs something visible at
-        // the other end of the lane for it to be pointing at.
-        BlockPos portal = PortalAnnex.portalPos(ex);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
-                portal.getX() + 0.5, portal.getY() + 1.5, portal.getZ() + 0.5,
-                60, 0.5, 1.8, 0.5, 0.4);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                portal.getX() + 0.5, portal.getY() + 2.0, portal.getZ() + 0.5,
-                8, 0.3, 1.4, 0.3, 0.01);
-        level.playSound(null, portal, SoundEvents.PORTAL_AMBIENT, SoundSource.BLOCKS, 1.2F, 0.9F);
+        int cx = Math.floorDiv(at.getX(), MazeData.CELL);
+        int cz = Math.floorDiv(at.getZ(), MazeData.CELL);
+        if (!inMaze(cx, cz) || MazeData.inGlade(cx, cz)
+                || !level.getBlockState(at).isSuffocating(level, at)
+                || !level.getBlockState(at.above()).isSuffocating(level, at.above())) {
+            return;
+        }
+        for (int i = 0; i < MazeBuilder.DOOR_CELLS.length; i++) {
+            if (MazeBuilder.DOOR_CELLS[i][0] == cx && MazeBuilder.DOOR_CELLS[i][1] == cz) {
+                pushOut(p, i);
+                return;
+            }
+        }
+        p.teleportTo(cx * MazeData.CELL + 3.0, MazeData.FLOOR_Y + 1, cz * MazeData.CELL + 3.0);
     }
 
     /**
@@ -947,9 +1018,7 @@ public final class MazeRuntime {
         if (ex == null) {
             return false;
         }
-        BlockPos p = PortalAnnex.portalPos(ex);
-        return Math.abs(at.getX() - p.getX()) <= 2 && Math.abs(at.getZ() - p.getZ()) <= 2
-                && Math.abs(at.getY() - p.getY()) <= 3;
+        return PortalAnnex.atPortal(ex, at);
     }
 
     /**
@@ -989,6 +1058,7 @@ public final class MazeRuntime {
         MazeClock clock = MazeClock.get(level);
         MazeCharts charts = MazeCharts.get(level.getServer());
         MazeJobs jobs = MazeJobs.get(level);
+        List<String> escapees = clock.escapees();
 
         // Collected first, killed after. Hurting a player inside a loop over
         // level.players() is the bug this codebase has produced three times.
@@ -1016,8 +1086,9 @@ public final class MazeRuntime {
         for (ServerPlayer p : caught) {
             p.hurt(level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
         }
-        escapeUntil = 0L;
-        escapees.clear();
+        clock.endEscape();
+        // Including anybody who logged out in here. The game they were in is over.
+        clock.everybodyGone();
     }
 
     /**
@@ -1034,13 +1105,14 @@ public final class MazeRuntime {
      * the part anybody remembers.
      */
     private static void tickEscape(ServerLevel level) {
-        if (escapeUntil <= 0L) {
+        MazeClock clock = MazeClock.get(level);
+        if (clock.escapeUntil() <= 0L) {
             return;
         }
-        long left = escapeUntil - level.getGameTime();
+        long left = clock.escapeUntil() - level.getGameTime();
         if (left <= 0) {
             theEnd(level, "§4§lTHE WAY OUT CLOSED",
-                    escapees.isEmpty() ? "§7Nobody made it." : "§7You were not fast enough.");
+                    clock.escapees().isEmpty() ? "§7Nobody made it." : "§7You were not fast enough.");
             return;
         }
         if (level.getGameTime() % 20L != 0L) {
@@ -1062,11 +1134,12 @@ public final class MazeRuntime {
 
     /** Somebody has found it. Starts the clock, once. */
     private static void openTheWayOut(ServerLevel level, ServerPlayer first) {
-        if (escapeUntil > 0L) {
+        MazeClock clock = MazeClock.get(level);
+        if (clock.escapeUntil() > 0L) {
             return;
         }
         int seconds = AbyssConfig.MAZE_ESCAPE_SECONDS.get();
-        escapeUntil = level.getGameTime() + seconds * 20L;
+        clock.openEscape(level.getGameTime() + seconds * 20L, standingDay(level, clock));
         for (ServerPlayer p : level.players()) {
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
                     Component.literal("§6§lTHE WAY OUT IS OPEN")));
@@ -1090,27 +1163,34 @@ public final class MazeRuntime {
     }
 
     private static void tickLastStand(ServerLevel level, MazeData.Layout layout, ServerPlayer p) {
-        if (layout == null || hordeDay == MazeClock.get(level).day()) {
+        if (layout == null || p.isSpectator()) {
             return;
         }
         MazeData.Exit ex = MazeData.exit(layout.exit());
-        if (ex == null || !PortalAnnex.inLane(ex, p.blockPosition())) {
+        // Once for each exit, not once for each day: after midnight it is another
+        // lane, and that one has not been stood in yet.
+        if (ex == null || !PortalAnnex.inLane(ex, p.blockPosition())
+                || !MazeClock.get(level).raiseHorde(layout.name())) {
             return;
         }
-        hordeDay = MazeClock.get(level).day();
-        int count = AbyssConfig.MAZE_LAST_STAND.get();
+        // Sized to who is here. Sixty is a fight for four people and a wall for
+        // one, and the way out has to be a way out whoever finds it.
+        int count = Math.min(AbyssConfig.MAZE_LAST_STAND.get(), 15 + 12 * Math.max(1, level.players().size()));
         double scale = Griever.dayScale(level);
         RandomSource rng = RandomSource.create();
         for (int i = 0; i < count; i++) {
             BlockPos spot = PortalAnnex.laneSpot(ex, i, count);
+            // Husks, because the sun is up when most people get here and the
+            // lane is open to it. Zombies were on fire before anybody reached them.
             net.minecraft.world.entity.monster.Zombie z =
-                    net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                    net.minecraft.world.entity.EntityType.HUSK.create(level);
             if (z == null) {
                 continue;
             }
             z.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, rng.nextFloat() * 360.0F, 0.0F);
             z.finalizeSpawn(level, level.getCurrentDifficultyAt(spot),
                     net.minecraft.world.entity.MobSpawnType.EVENT, null);
+            z.setBaby(false);
             z.setPersistenceRequired();
             var hp = z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
             if (hp != null) {
@@ -1129,79 +1209,9 @@ public final class MazeRuntime {
             who.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
                     Component.literal("§4§lTHE LAST STAND")));
             who.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
-                    Component.literal("§7Forty blocks. §f" + count + "§7 of them. One way through.")));
+                    Component.literal("§7Forty yards. §f" + count + "§7 of them. One way through.")));
             level.playSound(null, who.blockPosition(), SoundEvents.WARDEN_ROAR,
                     SoundSource.HOSTILE, 3.0F, 0.4F);
-        }
-    }
-
-    /**
-     * Dresses the live exit as a portal you can pick out at a distance.
-     *
-     * <p>It was a gap in a wall with a lantern over it, which at the end of a long
-     * corridor looks like every other gap in every other wall. A framed, lit
-     * doorway is the one thing in the maze that says <em>this is the way out</em>
-     * without a marker on your screen telling you so.
-     */
-    private static void portalFrame(ServerLevel level, MazeData.Exit ex, BlockPos centre) {
-        boolean alongX = "north".equals(ex.facing()) || "south".equals(ex.facing());
-        int baseY = centre.getY() - 1;
-        for (int side = -2; side <= 2; side++) {
-            for (int dy = 0; dy <= 6; dy++) {
-                boolean jamb = side == -2 || side == 2;
-                boolean head = dy == 0 || dy == 6;
-                if (!jamb && !head) {
-                    continue;
-                }
-                BlockPos at = new BlockPos(
-                        centre.getX() + (alongX ? side : 0),
-                        baseY + dy,
-                        centre.getZ() + (alongX ? 0 : side));
-                level.setBlock(at, jamb && head
-                        ? Blocks.CHISELED_DEEPSLATE.defaultBlockState()
-                        : jamb ? Blocks.CRYING_OBSIDIAN.defaultBlockState()
-                        : Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
-            }
-        }
-        // Lit from both jambs, and standing on a dais, so it reads as the thing
-        // the whole room was built around rather than as a gap in a wall.
-        for (int side : new int[]{-2, 2}) {
-            level.setBlock(new BlockPos(
-                    centre.getX() + (alongX ? side : 0),
-                    baseY + 3,
-                    centre.getZ() + (alongX ? 0 : side)), Blocks.SEA_LANTERN.defaultBlockState(), 2);
-        }
-        for (int a = -1; a <= 1; a++) {
-            level.setBlock(new BlockPos(
-                    centre.getX() + (alongX ? a : 0),
-                    baseY,
-                    centre.getZ() + (alongX ? 0 : a)),
-                    Blocks.CHISELED_DEEPSLATE.defaultBlockState(), 2);
-        }
-    }
-
-    /**
-     * The doorway out of the maze: an arch, not a prize.
-     *
-     * <p>Plain trim and a light. Whatever stands here has to read as "the maze
-     * ends and something else begins", and emphatically not as the way out -
-     * the way out is at the far end of the room beyond it.
-     */
-    private static void doorwayArch(ServerLevel level, MazeData.Exit ex, int[] p) {
-        boolean alongX = "north".equals(ex.facing()) || "south".equals(ex.facing());
-        for (int side = -1; side <= 2; side++) {
-            for (int dy = -1; dy <= 5; dy++) {
-                boolean jamb = side == -1 || side == 2;
-                boolean head = dy == -1 || dy == 5;
-                if (!jamb && !head) {
-                    continue;
-                }
-                level.setBlock(new BlockPos(
-                        p[0] + (alongX ? side : 0),
-                        MazeData.WALL_BASE_Y + dy,
-                        p[2] + (alongX ? 0 : side)),
-                        Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
-            }
         }
     }
 
@@ -1266,7 +1276,8 @@ public final class MazeRuntime {
                         + (tier == 3 ? " §8— you ran it clean." : "")), false);
     }
 
-    private static void brief(ServerPlayer p) {
+    /** The rules, once somebody has picked a trade and there is no screen in front of them. */
+    static void brief(ServerPlayer p) {
         if (!AbyssConfig.MAZE_SHOW_BRIEFING.get() || !BRIEFED.add(p.getUUID())) {
             return;
         }
@@ -1305,7 +1316,8 @@ public final class MazeRuntime {
         // off, so it carries what a run is steered by and nothing else - not
         // the layout's internal name, which no player ever needed to read.
         String clockText = (left / 60) + ":" + String.format("%02d", left % 60);
-        String title = "§fDay §e" + (clock.day() + 1)
+        int limit = AbyssConfig.MAZE_DAY_LIMIT.get();
+        String title = "§fDay §e" + (clock.day() + 1) + (limit > 0 ? "§7/" + limit : "")
                 + " §7· " + (doorsOpen
                         ? "§aDoors seal in §f" + clockText
                         : "§cSealed §7· dawn in §f" + clockText)
@@ -1331,12 +1343,26 @@ public final class MazeRuntime {
     private static void tickGrievers(ServerLevel level, long t) {
         List<Mob> loaded = Griever.loaded(level);
         // The day-stalker walks the corridors in daylight by design - the dawn
-        // sweep that clears the night pack must not clear it with them.
+        // sweep that clears the night pack must not clear it with them. Nor must
+        // it clear somebody who turned: that one is put down or it stays.
+        List<Mob> risen = new ArrayList<>(loaded);
+        risen.removeIf(g -> !g.getPersistentData().getBoolean(Griever.RISEN));
         loaded.removeIf(g -> g.getPersistentData().getBoolean(Griever.STALKER));
         // Restart insurance for the Changing: a Risen frozen mid-scene with
         // nobody driving it is released on sight. Costs nothing - this list was
         // already in hand.
         Griever.releaseOrphans(level, loaded);
+        if (!isNight(t)) {
+            loaded.removeAll(risen);
+            Griever.hauntRisen(level, risen);
+            Griever.shepherd(level, risen);
+        }
+        if (!isNight(t)) {
+            // Every second of the day rather than once at dawn. Only what is
+            // loaded can be cleared, and whatever was out in the far corners at
+            // sunrise used to be waiting there the next time anybody came by.
+            MazeNight.sweep(level);
+        }
         if (!isNight(t) || !AbyssConfig.GRIEVERS_ENABLED.get()) {
             // Dawn: whatever is left walks back to the corners it came out of,
             // and is cleared once it is there and out of everybody's way.
@@ -1372,7 +1398,18 @@ public final class MazeRuntime {
             }
         }
         int cap = Griever.capFor(level, runners.size());
-        if (loaded.size() < cap && rng.nextInt(Griever.spawnChanceFor(level)) == 0) {
+        // Only the ones that are anybody's problem count towards it. A night's
+        // worth left behind at the far side of the map used to fill the cap, and
+        // whoever got away from them had the rest of the maze to themselves.
+        int about = 0;
+        for (Mob g : loaded) {
+            boolean near = g.getTarget() != null;
+            for (ServerPlayer p : runners) {
+                near |= g.distanceToSqr(p) < 72 * 72;
+            }
+            about += near ? 1 : 0;
+        }
+        if (about < cap && loaded.size() < cap * 2 + 8 && rng.nextInt(Griever.spawnChanceFor(level)) == 0) {
             Griever.spawnNear(level, runners.get(rng.nextInt(runners.size())), rng);
         }
         // What they can hear. Deliberately after targeting and before ambience,
@@ -1384,55 +1421,20 @@ public final class MazeRuntime {
         Griever.ambience(level, loaded, rng);
     }
 
-    /** Whether a toggle point stands on ground the Dead Glade has cleared. */
-    private static boolean touchesDeadGlade(MazeData.TogglePoint tp) {
-        String[] ends = tp.edge().split(">");
-        for (String end : ends) {
-            String[] parts = end.split(",");
-            if (parts.length != 2) {
-                continue;
-            }
-            try {
-                if (DeadGlade.coversCell(Integer.parseInt(parts[0].trim()),
-                        Integer.parseInt(parts[1].trim()))) {
-                    return true;
-                }
-            } catch (NumberFormatException ignored) {
-                // A malformed edge key is the dataset's problem, not the
-                // reshape's; leave it to the toggle itself to fall over loudly.
-            }
-        }
-        return false;
-    }
-
     public static void applyLayout(ServerLevel level, MazeData.Layout layout) {
         if (layout == null) {
             return;
         }
-        RandomSource rng = RandomSource.create();
-        // The diff. With a fixed calendar only about eight doors move a night,
-        // so writing all two hundred toggles - roughly fourteen thousand block
-        // updates - was buying nothing with most of them. Three kinds of door
-        // still get written: ones whose state changed, ones the route carve
-        // physically forced open since last time (the state never knew), and
-        // everything, when there is no known previous state to diff against.
+        // The diff. Only about eight doors move a night, so writing all two
+        // hundred was buying nothing with most of them. Everything is written
+        // only when there is no known previous state to diff against.
         java.util.Set<String> want = new java.util.HashSet<>(layout.open());
-        java.util.Set<String> carved = MazeBuilder.drainCarvedToggles();
-        boolean full = appliedOpen == null;
         for (MazeData.TogglePoint tp : MazeData.togglePoints().values()) {
-            if (touchesDeadGlade(tp)) {
-                // The camp is a clearing. Its walls came down long before you
-                // got here and the reshape does not put them back.
-                continue;
-            }
             boolean desired = want.contains(tp.id());
-            if (!full && appliedOpen.contains(tp.id()) == desired
-                    && !carved.contains(tp.id())) {
-                continue;
+            if (appliedOpen == null || appliedOpen.contains(tp.id()) != desired) {
+                MazeBuilder.setToggle(level, tp, desired);
             }
-            MazeBuilder.setToggle(level, tp, desired, rng);
         }
-        appliedOpen = want;
         // The camp does not move; the way into it does. Seals its wall and cuts
         // tonight's breaches, chosen from the ones that actually open onto
         // corridor a runner can reach.
@@ -1442,127 +1444,18 @@ public final class MazeRuntime {
         // the world - sixty more every day, in an annex nobody will ever visit
         // again. They belong to a day, so they go when the day does.
         clearLastStand(level);
-        openExit(level, layout);
-        // Every day, from all four doors, a route is cut to that day's exit.
-        // Not decoration: the toggles are drawn from a dataset and nothing in
-        // that file promises the way out is reachable, so this is the guarantee.
-        guaranteeRoutes(level, layout);
-    }
-
-    /**
-     * Guarantees every door can reach today's exit, by separate routes.
-     *
-     * <p>Nothing else in the maze checks that the exit is reachable. The dataset's
-     * connectivity plus a night's toggles could perfectly well leave a runner in a
-     * maze with no solution at all, and there would be no symptom other than
-     * somebody wandering until the clock ran out.
-     *
-     * <h2>Ask before cutting</h2>
-     *
-     * <p>This used to carve unconditionally, four routes from four doors, every
-     * single day. Two things were wrong with that and they hid each other.
-     *
-     * <p>The first: the carve never once arrived. Every exit sits on the rim -
-     * at cell 0 or cell 95 - and the walk refused to step onto {@code GRID - 1}
-     * or below {@code 1}, so it stopped a cell short of its destination on all
-     * twenty-eight door-and-preset combinations. The promise in this method's
-     * name had never been kept, and nothing noticed because the dataset happened
-     * to connect anyway.
-     *
-     * <p>The second, and the expensive one: on its way to not arriving it cut a
-     * near-direct corridor most of the way across the maze. Four of them. That
-     * turned a 1,600 to 2,700 block journey into a 250 to 550 block one - the
-     * maze was between three and six times smaller than it was drawn to be, and
-     * the reason it felt crossable in a single day was a bug.
-     *
-     * <p>So: check first, carve only if the check fails. All seven presets
-     * connect on their own, so in practice this now cuts nothing at all and the
-     * maze is the size it was authored to be. A fallback that never fires is the
-     * only kind worth having - but it is still here, and it will still fire, if
-     * somebody ever writes a preset that strands a door.
-     */
-    private static void guaranteeRoutes(ServerLevel level, MazeData.Layout layout) {
-        MazeData.Exit ex = MazeData.exit(layout.exit());
-        if (ex == null) {
-            return;
-        }
-        int salt = 1;
-        for (int[] door : MazeBuilder.DOOR_CELLS) {
-            // Seventy per cent of the way, always. This is the beaten path the
-            // Runners have worn out of the Glade over the weeks they have been
-            // here - not a road to the exit, which moves every night.
-            //
-            // Without it the shortest route to the portal is 1,700 to 2,700
-            // blocks: fifty-one to eighty-one per cent of a ten-minute day at a
-            // perfect sprint, one way, on a route you would have to already
-            // know. That is not a hard maze, it is an unwinnable one, and it is
-            // what removing this left behind. With it the run is 400 to 1,050
-            // blocks and a round trip fits inside two thirds of a day.
-            MazeBuilder.carveRoute(level, door[0], door[1], ex.cellX(), ex.cellZ(),
-                    layout.name().hashCode() + salt * 7919, 0.70);
-            // And if the last stretch still does not join up, cut the rest.
-            if (!MazeData.exitReachable(layout, door[0], door[1])) {
-                // Say so. A preset that cannot be solved from one of its own
-                // doors is an authoring mistake, and silently papering over it
-                // is how it would survive to the next seven presets.
-                for (ServerPlayer p : level.players()) {
-                    if (p.hasPermissions(2)) {
-                        p.displayClientMessage(Component.literal(
-                                "§e⚠ " + layout.name() + ": door " + salt
-                                        + " could not reach " + layout.exit()
-                                        + " — a route was cut for it."), false);
-                    }
-                }
-                MazeBuilder.carveRoute(level, door[0], door[1], ex.cellX(), ex.cellZ(),
-                        layout.name().hashCode() + salt * 7919);
-            }
-            salt++;
-        }
-    }
-
-    /** Cuts today's exit through the outer rim, and seals the other six. */
-    private static void openExit(ServerLevel level, MazeData.Layout layout) {
-        for (String id : new String[]{"exit_0", "exit_1", "exit_2", "exit_3", "exit_4", "exit_5", "exit_6"}) {
+        for (String id : PortalAnnex.EXIT_IDS) {
             MazeData.Exit ex = MazeData.exit(id);
             if (ex == null) {
                 continue;
             }
             boolean live = id.equals(layout.exit());
-            int[] p = MazeData.exitPortal(ex);
-            for (int w = 0; w < 2; w++) {
-                for (int y = MazeData.WALL_BASE_Y; y <= MazeData.WALL_BASE_Y + 3; y++) {
-                    boolean alongX = "north".equals(ex.facing()) || "south".equals(ex.facing());
-                    BlockPos at = new BlockPos(p[0] + (alongX ? w : 0), y, p[2] + (alongX ? 0 : w));
-                    level.setBlock(at, live ? Blocks.AIR.defaultBlockState()
-                            : Blocks.BEDROCK.defaultBlockState(), 2);
-                }
-            }
-            if (live) {
-                // The way out should be visible from a long way down a corridor.
-                level.setBlock(new BlockPos(p[0], MazeData.FLOOR_Y, p[2]),
-                        Blocks.SEA_LANTERN.defaultBlockState(), 2);
-                for (int dy = 1; dy <= 4; dy++) {
-                    level.setBlock(new BlockPos(p[0], MazeData.WALL_BASE_Y + dy, p[2] + 1),
-                            Blocks.AIR.defaultBlockState(), 2);
-                }
-                level.setBlock(new BlockPos(p[0], MazeData.WALL_BASE_Y + 5, p[2]),
-                        Blocks.CHISELED_DEEPSLATE.defaultBlockState(), 2);
-                level.setBlock(new BlockPos(p[0], MazeData.WALL_BASE_Y + 4, p[2]),
-                        Blocks.LANTERN.defaultBlockState()
-                                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HANGING, true), 2);
-                // A doorway here, and the portal fifty-four blocks further on at
-                // the back of the chamber.
-                //
-                // The dressed frame used to stand right here, in the maze wall.
-                // It looked exactly like the way out, so people walked up to it,
-                // stopped, and never went down the lane at all - which is also
-                // why nobody ever saw the sixty standing in it. Two symptoms,
-                // one cause: the prize was drawn at the entrance to the room it
-                // is supposed to be at the back of.
-                doorwayArch(level, ex, p);
-                portalFrame(level, ex, PortalAnnex.portalPos(ex));
+            if (appliedOpen == null || live || PortalAnnex.open(level, ex)) {
+                PortalAnnex.gate(level, ex, live);
+                PortalAnnex.ring(level, ex, live);
             }
         }
+        appliedOpen = want;
     }
 
     /**
@@ -1612,10 +1505,9 @@ public final class MazeRuntime {
         // Closing walks the order forward; opening walks it backward, so the
         // slit that vanished last is the slit that appears first.
         int col = DOOR_SLIDE_ORDER[opening ? 3 - doorStep : doorStep];
-        boolean firstMove = doorStep == 0;
         boolean lastMove = doorStep == 3;
-        for (int i = 0; i < DOOR_CELLS.length; i++) {
-            moveDoorColumn(level, i, col, opening, firstMove, lastMove);
+        for (int i = 0; i < MazeBuilder.DOOR_CELLS.length; i++) {
+            moveDoorColumn(level, i, col, opening);
         }
         doorGrindFx(level, lastMove);
         if (lastMove) {
@@ -1634,51 +1526,68 @@ public final class MazeRuntime {
     /**
      * One column of one door, written or cleared.
      *
-     * <p>North and south doors pass along z, so their slab crosses in x; east
-     * and west pass along x and cross in z. The two edge rows of a crossing-z
-     * door sit against the wall bands and were never passable, so they ride
-     * with the first closing move and the last opening one - which keeps the
-     * finished slab identical, block for block, to what {@link #stampDoors}
-     * writes. The two must never drift: one of them always finishes what the
-     * other started.
+     * <p>Whoever is standing in the way is moved over into the gap that is left,
+     * and on the last move, when there is none, out of whichever side they are
+     * nearer. Being caught in the door is how the story goes; being sealed inside
+     * it for ten minutes is only a bug.
      */
-    private static void moveDoorColumn(ServerLevel level, int door, int col,
-                                       boolean opening, boolean firstMove, boolean lastMove) {
-        int cx = DOOR_CELLS[door][0];
-        int cz = DOOR_CELLS[door][1];
+    private static void moveDoorColumn(ServerLevel level, int door, int col, boolean opening) {
+        int cx = MazeBuilder.DOOR_CELLS[door][0] * MazeData.CELL;
+        int cz = MazeBuilder.DOOR_CELLS[door][1] * MazeData.CELL;
         boolean widthX = door % 2 == 0;
-        java.util.List<Integer> lanes = new java.util.ArrayList<>();
-        lanes.add(col);
-        if (!widthX && ((!opening && firstMove) || (opening && lastMove))) {
-            lanes.add(0);
-            lanes.add(5);
-        }
-        for (int lane : lanes) {
-            for (int d = widthX ? 0 : MazeData.CORRIDOR_MIN;
-                    d <= (widthX ? MazeData.CELL - 1 : MazeData.CORRIDOR_MAX); d++) {
-                int x = cx * MazeData.CELL + (widthX ? lane : d);
-                int z = cz * MazeData.CELL + (widthX ? d : lane);
-                for (int y = MazeData.WALL_BASE_Y; y <= MazeData.WALL_TOP_Y; y++) {
-                    boolean band = ((y - MazeData.WALL_BASE_Y) % 4) == 0;
-                    level.setBlock(new BlockPos(x, y, z), opening
-                            ? Blocks.AIR.defaultBlockState()
-                            : (band ? Blocks.CHISELED_DEEPSLATE.defaultBlockState()
-                            : Blocks.POLISHED_DEEPSLATE.defaultBlockState()), 2);
+        if (!opening) {
+            int over = switch (col) {
+                case 1 -> 2;
+                case 4, 2 -> 3;
+                default -> -1;
+            };
+            double lo = (widthX ? cx : cz) + col;
+            net.minecraft.world.phys.AABB slab = widthX
+                    ? new net.minecraft.world.phys.AABB(lo, MazeData.FLOOR_Y, cz, lo + 1, MazeData.WALL_TOP_Y, cz + MazeData.CELL)
+                    : new net.minecraft.world.phys.AABB(cx, MazeData.FLOOR_Y, lo, cx + MazeData.CELL, MazeData.WALL_TOP_Y, lo + 1);
+            for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(
+                    net.minecraft.world.entity.LivingEntity.class, slab, e -> !e.isSpectator())) {
+                if (over < 0) {
+                    pushOut(e, door);
+                } else {
+                    double to = (widthX ? cx : cz) + over + 0.5;
+                    e.teleportTo(widthX ? to : e.getX(), e.getY(), widthX ? e.getZ() : to);
                 }
             }
         }
+        MazeStone.doorColumn(com.jrpetty.aztecabyss.worldgen.Bulk.writer(level), door, col, !opening);
         // Stone dust off the moving face, low, where the grinding would be.
-        double px = cx * MazeData.CELL + (widthX ? col : 2.5) + 0.5;
-        double pz = cz * MazeData.CELL + (widthX ? 2.5 : col) + 0.5;
+        double px = cx + (widthX ? col : 2.5) + 0.5;
+        double pz = cz + (widthX ? 2.5 : col) + 0.5;
         level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                         net.minecraft.core.particles.ParticleTypes.BLOCK,
                         Blocks.POLISHED_DEEPSLATE.defaultBlockState()),
-                px, MazeData.WALL_BASE_Y + 1.2, pz, 14, 0.4, 1.0, 0.4, 0.08);
+                px, MazeData.WALL_BASE_Y + 1.2, pz, 40, widthX ? 0.4 : 1.8, 2.4, widthX ? 1.8 : 0.4, 0.08);
+    }
+
+    /**
+     * Out of a doorway, to whichever side is nearer. Nothing that hunts is ever
+     * put on the Glade's side of it.
+     */
+    private static void pushOut(net.minecraft.world.entity.LivingEntity e, int door) {
+        int x0 = MazeBuilder.DOOR_CELLS[door][0] * MazeData.CELL;
+        int z0 = MazeBuilder.DOOR_CELLS[door][1] * MazeData.CELL;
+        boolean alongZ = door % 2 == 0;
+        // The Glade is past the high end of the north and west doors.
+        boolean homeHigh = door == 0 || door == 3;
+        double in = alongZ ? e.getZ() - z0 : e.getX() - x0;
+        boolean high = in > MazeData.CELL / 2.0;
+        if (!(e instanceof ServerPlayer)) {
+            high = !homeHigh;
+        }
+        double along = high ? MazeData.CELL + 1.0 : -1.0;
+        double across = Math.max(1.8, Math.min(4.2, alongZ ? e.getX() - x0 : e.getZ() - z0));
+        e.teleportTo(x0 + (alongZ ? across : along), MazeData.FLOOR_Y + 1, z0 + (alongZ ? along : across));
     }
 
     /** The grind everyone hears, and the boom when the slab lands. */
     private static void doorGrindFx(ServerLevel level, boolean boom) {
-        for (int[] cell : DOOR_CELLS) {
+        for (int[] cell : MazeBuilder.DOOR_CELLS) {
             BlockPos at = new BlockPos(cell[0] * MazeData.CELL + 3,
                     MazeData.WALL_BASE_Y + 2, cell[1] * MazeData.CELL + 3);
             level.playSound(null, at, SoundEvents.GRINDSTONE_USE,
@@ -1692,30 +1601,40 @@ public final class MazeRuntime {
 
     /**
      * Every door written whole, this instant, no ceremony. The convergence
-     * write for boots, new games and the reshape - see the caller. Must place
-     * exactly what the four moves of {@link #moveDoorColumn} place together.
+     * write for boots, new games and the reshape - see the caller.
      */
     private static void stampDoors(ServerLevel level, boolean open) {
         doorsOpen = open;
         doorStep = -1;
-        for (int[] cell : DOOR_CELLS) {
-            for (int lx = MazeData.CORRIDOR_MIN; lx <= MazeData.CORRIDOR_MAX; lx++) {
-                for (int lz = 0; lz < MazeData.CELL; lz++) {
-                    int x = cell[0] * MazeData.CELL + lx;
-                    int z = cell[1] * MazeData.CELL + lz;
-                    for (int y = MazeData.WALL_BASE_Y; y <= MazeData.WALL_TOP_Y; y++) {
-                        boolean band = ((y - MazeData.WALL_BASE_Y) % 4) == 0;
-                        level.setBlock(new BlockPos(x, y, z), open
-                                ? Blocks.AIR.defaultBlockState()
-                                : (band ? Blocks.CHISELED_DEEPSLATE.defaultBlockState()
-                                : Blocks.POLISHED_DEEPSLATE.defaultBlockState()), 2);
-                    }
+        for (int door = 0; door < MazeBuilder.DOOR_CELLS.length; door++) {
+            for (int col : DOOR_SLIDE_ORDER) {
+                if (open) {
+                    MazeStone.doorColumn(com.jrpetty.aztecabyss.worldgen.Bulk.writer(level), door, col, false);
+                } else {
+                    moveDoorColumn(level, door, col, false);
                 }
             }
         }
     }
 
-    /** A one-line status readable from a command or a HUD. */
+    /**
+     * What somebody is told as they come up.
+     *
+     * <p>This used to be the operator's status line, which has the name of the
+     * day's exit in it.
+     */
+    public static String welcome(ServerLevel level) {
+        MazeClock c = MazeClock.get(level);
+        int limit = AbyssConfig.MAZE_DAY_LIMIT.get();
+        int left = c.secondsLeftInPhase();
+        String time = left / 60 + ":" + String.format("%02d", left % 60);
+        return "Day " + (c.day() + 1) + (limit > 0 ? " of " + limit : "") + ". "
+                + (c.escapeUntil() > 0L ? "§6The way out is open. Run."
+                        : c.isNight() ? "§cIt is night, and the doors are shut. §7Dawn in " + time + "."
+                        : "§aThe doors are open. §7They shut in " + time + ".");
+    }
+
+    /** The operator's one-line status. Gives the exit away: never show it to a player. */
     public static String status(ServerLevel level) {
         MazeData.Layout l = todaysLayout(level);
         MazeClock c = MazeClock.get(level);
@@ -1731,6 +1650,8 @@ public final class MazeRuntime {
 
     /** Tears down everything the maze was showing a player who has left it. */
     public static void onPlayerLeft(java.util.UUID id) {
+        HOME.remove(id);
+        lastSeen.remove(id);
         ServerBossEvent bar = BARS.remove(id);
         if (bar != null) {
             bar.removeAllPlayers();
@@ -1738,14 +1659,11 @@ public final class MazeRuntime {
         NIGHT_OUT.remove(id);
     }
 
-    /** Which of the eight compass sections a position falls in. */
+    /** What this part of the maze is called. */
     public static String section(BlockPos pos) {
-        int mid = MazeData.SPAN / 2;
-        int dx = pos.getX() - mid;
-        int dz = pos.getZ() - mid;
-        String ns = Math.abs(dz) < MazeData.SPAN / 8 ? "" : (dz < 0 ? "NORTH" : "SOUTH");
-        String ew = Math.abs(dx) < MazeData.SPAN / 8 ? "" : (dx < 0 ? "WEST" : "EAST");
-        String s = ns + ew;
-        return s.isEmpty() ? "GLADE" : s;
+        int cx = Math.floorDiv(pos.getX(), MazeData.CELL);
+        int cz = Math.floorDiv(pos.getZ(), MazeData.CELL);
+        return MazeData.inGlade(cx, cz) ? "THE GLADE"
+                : inMaze(cx, cz) ? MazePlan.name(MazePlan.sectionAt(pos)) : "THE WAY OUT";
     }
 }

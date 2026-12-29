@@ -9,10 +9,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The Maze Runner dataset: the authored topology of the maze, loaded once from
@@ -62,8 +60,12 @@ public final class MazeData {
 
     public static final int FLOOR_Y = 60;
     public static final int WALL_BASE_Y = 61;
-    /** Walls stop below the dimension's build limit so they cannot be climbed over. */
-    public static final int WALL_TOP_Y = 78;
+    /**
+     * Forty courses. Eighteen was a garden maze: from the floor of a corridor
+     * four wide you could see the top without lifting your head. Kept below the
+     * dimension's build limit (112) so the lid above it is really there.
+     */
+    public static final int WALL_TOP_Y = 100;
 
     /** The Glade: cells 40-55 inclusive, i.e. blocks 240-335. */
     public static final int GLADE_MIN_CELL = 40;
@@ -86,7 +88,14 @@ public final class MazeData {
     public record Layout(String name, String exit, int perfectRouteBlocks, List<String> open) {
     }
 
-    private static Set<String> baseOpenEdges = Set.of();
+    /**
+     * The walls that are never there, by {@link #edgeId}. The dataset's own
+     * list, finished by {@link MazePlan}: this is the maze as it is built, and
+     * there is no other copy of it to disagree with.
+     */
+    private static java.util.BitSet baseOpen = new java.util.BitSet();
+    /** Which moving wall stands on an edge, by {@link #edgeId}. */
+    private static Map<Integer, String> toggleOn = Map.of();
     private static Map<String, TogglePoint> togglePoints = Map.of();
     private static Map<String, Exit> exits = Map.of();
     private static List<Layout> layouts = List.of();
@@ -123,20 +132,18 @@ public final class MazeData {
             JsonObject root = JsonParser.parseReader(
                     new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
 
-            Set<String> edges = new HashSet<>();
+            java.util.BitSet open = new java.util.BitSet();
             for (var e : root.getAsJsonArray("baseOpenEdges")) {
-                edges.add(e.getAsString());
+                open.set(edgeId(e.getAsString()));
             }
-            baseOpenEdges = Set.copyOf(edges);
 
-            Map<String, TogglePoint> tps = new HashMap<>();
+            Map<String, TogglePoint> tps = new java.util.TreeMap<>();
             JsonObject tpObj = root.getAsJsonObject("togglePoints");
             for (String id : tpObj.keySet()) {
                 JsonObject t = tpObj.getAsJsonObject(id);
                 tps.put(id, new TogglePoint(id, t.get("edge").getAsString(),
                         "route".equals(t.get("kind").getAsString())));
             }
-            togglePoints = Map.copyOf(tps);
 
             Map<String, Exit> ex = new HashMap<>();
             JsonObject exObj = root.getAsJsonObject("exits");
@@ -148,15 +155,35 @@ public final class MazeData {
             }
             exits = Map.copyOf(ex);
 
+            // Finish the graph before anything can read it. Any moving wall that
+            // a road or a join needs open for good stops being a moving wall.
+            java.util.BitSet moving = new java.util.BitSet();
+            for (TogglePoint tp : tps.values()) {
+                moving.set(edgeId(tp.edge()));
+            }
+            List<Exit> inOrder = new ArrayList<>(exits.values());
+            inOrder.sort(java.util.Comparator.comparing(Exit::id));
+            MazePlan.finish(open, moving, inOrder);
+            tps.values().removeIf(tp -> !moving.get(edgeId(tp.edge())));
+            Map<Integer, String> on = new HashMap<>();
+            for (TogglePoint tp : tps.values()) {
+                on.put(edgeId(tp.edge()), tp.id());
+            }
+            togglePoints = Map.copyOf(tps);
+            toggleOn = Map.copyOf(on);
+            baseOpen = open;
+
             List<Layout> lay = new ArrayList<>();
             for (var e : root.getAsJsonArray("layouts")) {
                 JsonObject l = e.getAsJsonObject();
-                List<String> open = new ArrayList<>();
+                List<String> ids = new ArrayList<>();
                 for (var o : l.getAsJsonArray("open")) {
-                    open.add(o.getAsString());
+                    if (togglePoints.containsKey(o.getAsString())) {
+                        ids.add(o.getAsString());
+                    }
                 }
                 lay.add(new Layout(l.get("name").getAsString(), l.get("exit").getAsString(),
-                        l.get("perfectRouteBlocks").getAsInt(), List.copyOf(open)));
+                        l.get("perfectRouteBlocks").getAsInt(), List.copyOf(ids)));
             }
             layouts = List.copyOf(lay);
         } catch (Exception e) {
@@ -177,44 +204,55 @@ public final class MazeData {
         return ax + "," + az + ">" + bx + "," + bz;
     }
 
+    /** One number for the wall between two neighbouring cells, whichever way round they are given. */
+    static int edgeId(int ax, int az, int bx, int bz) {
+        return (Math.min(az, bz) * GRID + Math.min(ax, bx)) * 2 + (ax == bx ? 1 : 0);
+    }
+
+    private static int edgeId(String edge) {
+        int[] c = MazeBuilder.parseEdge(edge);
+        if (c == null) {
+            throw new IllegalStateException("bad edge in the maze dataset: " + edge);
+        }
+        return edgeId(c[0], c[1], c[2], c[3]);
+    }
+
+    /** The moving wall between two cells, or null if that wall never moves. */
+    public static String toggleBetween(int ax, int az, int bx, int bz) {
+        return toggleOn.get(edgeId(ax, az, bx, bz));
+    }
+
     /**
      * Whether the wall between two adjacent cells stands open for a given day.
      *
      * <p>An edge is open if the base maze has it open, or if the day's layout
-     * lists a toggle point sitting on it. That is the whole trick of the nightly
-     * reshape: the base graph never changes, only which of the 200 toggles are
-     * pulled, so every layout is guaranteed solvable to its own fixed exit.
+     * lists the moving wall standing on it. That is the whole trick of the
+     * nightly reshape: the base graph never changes, only which of the moving
+     * walls are drawn back - and the base graph joins up on its own, so there is
+     * no night that can strand anybody.
      */
     public static boolean isOpen(int ax, int az, int bx, int bz, Layout layout) {
-        String a = edgeKey(ax, az, bx, bz);
-        String b = edgeKey(bx, bz, ax, az);
-        if (baseOpenEdges.contains(a) || baseOpenEdges.contains(b)) {
+        if (ax < 0 || az < 0 || bx < 0 || bz < 0
+                || ax >= GRID || az >= GRID || bx >= GRID || bz >= GRID) {
+            return false;
+        }
+        int id = edgeId(ax, az, bx, bz);
+        if (baseOpen.get(id)) {
             return true;
         }
         if (layout == null) {
             return false;
         }
-        for (String id : layout.open()) {
-            TogglePoint tp = togglePoints.get(id);
-            if (tp != null && (tp.edge().equals(a) || tp.edge().equals(b))) {
-                return true;
-            }
-        }
-        return false;
+        String toggle = toggleOn.get(id);
+        return toggle != null && layout.open().contains(toggle);
     }
 
     /**
      * Can you get from this cell to today's exit, walking only what is open?
      *
-     * <p>Nothing ever asked this question. The maze promised a way out and then
-     * carved one by brute force rather than checking whether it already had one,
-     * which meant two things were true at once and neither was noticed: the
-     * carve never actually reached an exit, and it was cutting a motorway
-     * through the middle of the maze on the way to not reaching one.
-     *
-     * <p>So ask first. All seven datasets connect on their own, which makes the
-     * carve a fallback that never fires - and a fallback that never fires is the
-     * only kind worth having.
+     * <p>Always, now: {@link MazePlan} joins the whole base maze up before
+     * anything is built. This is still asked of every day before it is adopted,
+     * because it costs nothing and it is the one promise the mode cannot break.
      *
      * <p>The Glade is excluded on purpose: a route that crosses the clearing is
      * not a route through the maze.

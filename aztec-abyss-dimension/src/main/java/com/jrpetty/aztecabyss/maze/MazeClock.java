@@ -71,6 +71,27 @@ public final class MazeClock extends SavedData {
     /** True once somebody has actually been inside during this game. */
     private boolean played;
 
+    /**
+     * Everybody who is in the maze, including anybody who logged out standing
+     * in it.
+     *
+     * <p>A game used to be over the moment the last player disappeared from the
+     * dimension, and logging out looks exactly like that. So does restarting the
+     * server. Four days of work ended because somebody's connection dropped, and
+     * they came back to a different maze on day one.
+     */
+    private final java.util.Set<java.util.UUID> inside = new java.util.LinkedHashSet<>();
+    /** When the way out closes, as a game-time tick. Zero until somebody has found it. */
+    private long escapeUntil;
+    /** The day whose walls are held still while it is open. */
+    private int escapeDay;
+    /** Who got through, in the order they did, for the summary. */
+    private final java.util.List<String> escapees = new java.util.ArrayList<>();
+    /** The layout whose last stand has already been raised, so it happens once. */
+    private String horde = "";
+    /** The last day whose night has been filled. */
+    private int fellOn = -1;
+
     // ------------------------------------------------------------------
     // Lengths, all derived from two config numbers
     // ------------------------------------------------------------------
@@ -208,7 +229,107 @@ public final class MazeClock extends SavedData {
         day = 0;
         phase = 0;
         played = false;
+        inside.clear();
+        endEscape();
+        horde = "";
+        fellOn = -1;
         setDirty();
+    }
+
+    // ------------------------------------------------------------------
+    // Who is in it
+    // ------------------------------------------------------------------
+
+    /** Once a second: who is in here, who has gone, and who is only offline. */
+    void rollCall(ServerLevel level) {
+        boolean changed = inside.removeIf(id -> {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+            return p != null && (p.serverLevel() != level || !p.isAlive());
+        });
+        for (ServerPlayer p : level.players()) {
+            if (p.isAlive()) {
+                changed |= inside.add(p.getUUID());
+            }
+        }
+        if (changed) {
+            setDirty();
+        }
+    }
+
+    /** Whether somebody who is not here right now will be here when they log back in. */
+    boolean expecting() {
+        return !inside.isEmpty();
+    }
+
+    /** Whether this player's game is the one still running. */
+    boolean holdsPlaceFor(java.util.UUID id) {
+        return inside.contains(id);
+    }
+
+    /** They are not coming back: dead, or out. */
+    void gone(java.util.UUID id) {
+        if (inside.remove(id)) {
+            setDirty();
+        }
+    }
+
+    /** The game is over for everybody, here or not. */
+    void everybodyGone() {
+        inside.clear();
+        setDirty();
+    }
+
+    // ------------------------------------------------------------------
+    // The way out
+    // ------------------------------------------------------------------
+
+    public long escapeUntil() {
+        return escapeUntil;
+    }
+
+    int escapeDay() {
+        return escapeDay;
+    }
+
+    java.util.List<String> escapees() {
+        return escapees;
+    }
+
+    void openEscape(long until, int standing) {
+        escapeUntil = until;
+        escapeDay = standing;
+        setDirty();
+    }
+
+    void escaped(String name) {
+        escapees.add(name);
+        setDirty();
+    }
+
+    void endEscape() {
+        escapeUntil = 0L;
+        escapees.clear();
+        setDirty();
+    }
+
+    /** True once for each night, however the clock got there and however often the server has been restarted since. */
+    boolean nightfall() {
+        if (!isNight() || fellOn == day) {
+            return false;
+        }
+        fellOn = day;
+        setDirty();
+        return true;
+    }
+
+    /** True the first time it is asked about a given day's exit. */
+    boolean raiseHorde(String layout) {
+        if (horde.equals(layout)) {
+            return false;
+        }
+        horde = layout;
+        setDirty();
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -277,6 +398,20 @@ public final class MazeClock extends SavedData {
         tag.putInt("Day", day);
         tag.putInt("Session", session);
         tag.putBoolean("Played", played);
+        net.minecraft.nbt.ListTag here = new net.minecraft.nbt.ListTag();
+        for (java.util.UUID id : inside) {
+            here.add(net.minecraft.nbt.StringTag.valueOf(id.toString()));
+        }
+        tag.put("Inside", here);
+        tag.putLong("EscapeUntil", escapeUntil);
+        tag.putInt("EscapeDay", escapeDay);
+        net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
+        for (String name : escapees) {
+            out.add(net.minecraft.nbt.StringTag.valueOf(name));
+        }
+        tag.put("Escapees", out);
+        tag.putString("Horde", horde);
+        tag.putInt("FellOn", fellOn);
         return tag;
     }
 
@@ -286,6 +421,21 @@ public final class MazeClock extends SavedData {
         c.day = tag.getInt("Day");
         c.session = tag.getInt("Session");
         c.played = tag.getBoolean("Played");
+        for (net.minecraft.nbt.Tag id : tag.getList("Inside", net.minecraft.nbt.Tag.TAG_STRING)) {
+            try {
+                c.inside.add(java.util.UUID.fromString(id.getAsString()));
+            } catch (IllegalArgumentException ignored) {
+                // One unreadable name is one player who starts again, not a
+                // world that will not load.
+            }
+        }
+        c.escapeUntil = tag.getLong("EscapeUntil");
+        c.escapeDay = tag.getInt("EscapeDay");
+        for (net.minecraft.nbt.Tag name : tag.getList("Escapees", net.minecraft.nbt.Tag.TAG_STRING)) {
+            c.escapees.add(name.getAsString());
+        }
+        c.horde = tag.getString("Horde");
+        c.fellOn = tag.contains("FellOn") ? tag.getInt("FellOn") : -1;
         return c;
     }
 

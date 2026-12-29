@@ -26,15 +26,18 @@ import java.util.Set;
  * bones never move, and yesterday's map is almost entirely true: worth keeping,
  * worth trusting nearly everywhere, wrong in exactly the places that kill you.
  *
- * <h2>The calendar is fixed</h2>
+ * <h2>One calendar, entered anywhere</h2>
  *
- * <p>The schedule depends on the day number and nothing else - not the session,
- * not the world seed. Day three of this game is day three of every game: the
- * same doors standing, the same portal live, the same breaches into the Dead
- * Glade. Veterans genuinely get to learn "on day three you go north", the way
- * you learn a place with weekdays - and because the whole calendar is one fixed
- * sequence, every day of it has been verified offline before it ever ships
- * (tools/verify_maze_presets.py walks the identical arithmetic).
+ * <p>The order is fixed: which doors move, and which portal is live, follow one
+ * after another in the same sequence for ever. What differs is where a game
+ * comes in. It used to be day one, every time, which meant the way out on the
+ * first morning of your second game was the way out on the first morning of your
+ * first - a maze you solve once. Now each game opens on its own page, so what
+ * you learned about the place is still true and what you learned about the
+ * answer is not.
+ *
+ * <p>And because it is one sequence, every day of it can be checked before it
+ * ever ships (tools/verify_maze_presets.py walks the identical arithmetic).
  *
  * <h2>The guarantee</h2>
  *
@@ -43,13 +46,10 @@ import java.util.Set;
  * Dead Glade's footprint counted as solid, because its wall ring is), and the
  * camp must keep at least one breach opening onto live corridor. A flip set
  * that seals either is re-rolled; if every roll fails, the doors simply do not
- * move tonight; and if even that fails, the state reshapes from the atlas - an
- * authored layout verified to reach all seven portals. The verified calendar
- * never needs the atlas, so nights stay small; the rung exists so the promise
- * survives even a dataset edit. Underneath all of it the physical carve still
- * cuts seventy per cent of a route and warns an operator if it ever has to cut
- * the rest - "always a route" is the one promise this mode cannot break even
- * once.
+ * move tonight; and if even that fails, the state reshapes from the atlas. The
+ * roads in {@link MazePlan} never move and join every door to every exit, so in
+ * practice the first roll is always the one that is taken; the rungs exist so
+ * the promise survives even a dataset edit.
  *
  * <h2>The portal moves too</h2>
  *
@@ -66,18 +66,16 @@ public final class MazeDoors extends SavedData {
 
     public static final String NAME = "aztecabyss_maze_doors";
 
+    /** How many pages of the calendar a game may open on. */
+    private static final int OPENINGS = 40;
     /** How many doors move each midnight: a handful, out of two hundred. */
     private static final int FLIP_COUNT = 8;
     /** How many re-rolls a route-sealing flip set gets before we stop flipping. */
     private static final int RETRIES = 24;
     /**
-     * The calendar's seed - standing where the session number used to, so the
-     * schedule is the same in every game. Not arbitrary: chosen by offline
-     * search (tools/verify_maze_presets.py) as a seed whose whole thirty-day
-     * horizon passes on small flips alone - no held nights, no atlas nights -
-     * whose day zero is the authored base itself, and whose first nine days
-     * put every one of the seven portals on duty at least once. Change it and
-     * the verifier must pass again first.
+     * The calendar's seed. Any number would do: the ladder below never adopts a
+     * day that cannot be solved, and tools/verify_maze_presets.py walks the whole
+     * thing, every day of every game, to show it.
      */
     private static final int CAL = 0xCD4;
 
@@ -104,20 +102,8 @@ public final class MazeDoors extends SavedData {
         if (tp == null) {
             return true;
         }
-        for (String end : tp.edge().split(">")) {
-            String[] parts = end.split(",");
-            if (parts.length == 2) {
-                try {
-                    if (DeadGlade.coversCell(Integer.parseInt(parts[0].trim()),
-                            Integer.parseInt(parts[1].trim()))) {
-                        return true;
-                    }
-                } catch (NumberFormatException ignored) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        int[] e = MazeBuilder.parseEdge(tp.edge());
+        return e == null || DeadGlade.coversCell(e[0], e[1]) || DeadGlade.coversCell(e[2], e[3]);
     }
 
     /** The authored opening state: the first layout in the dataset. */
@@ -305,17 +291,23 @@ public final class MazeDoors extends SavedData {
         return exitFor(day);
     }
 
+    /** Which page of the calendar this day of this game is. */
+    public static int page(int session, int day) {
+        // The first game a world ever plays starts at the beginning.
+        return day + (session <= 0 ? 0 : (Deco.hash(CAL, session, 0x0A6E, 0x57A7) & 0x7FFFFFFF) % OPENINGS);
+    }
+
     public synchronized MazeData.Layout ensure(int forSession, int forDay) {
         if (cached == null || day != forDay || session != forSession) {
             session = forSession;
             day = forDay;
-            exitId = exitFor(forDay);
+            int page = page(forSession, forDay);
+            exitId = exitFor(page);
             open.clear();
-            open.addAll(dayState(forDay));
-            // Named by day alone: the calendar is the same in every game, so
-            // everything keyed off the name (breach picks, reshape detection)
-            // repeats with it.
-            cached = new MazeData.Layout("doors_day_" + forDay, exitId, 0,
+            open.addAll(dayState(page));
+            // Named for the page: everything keyed off the name (breach picks,
+            // reshape detection) repeats when the page does.
+            cached = new MazeData.Layout("doors_day_" + page, exitId, 0,
                     List.copyOf(open));
             setDirty();
         }

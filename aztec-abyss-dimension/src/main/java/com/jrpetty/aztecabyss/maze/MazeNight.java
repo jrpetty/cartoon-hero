@@ -56,7 +56,7 @@ public final class MazeNight {
     /** A bad one. */
     private static final int SWARM = 80;
     /** One night in this many is a bad one. */
-    private static final int SWARM_ODDS = 9;
+    private static final int SWARM_ODDS = 6;
 
     private static final String TAG = "aztecabyss_nightlife";
 
@@ -110,18 +110,24 @@ public final class MazeNight {
     /**
      * Dusk. Fills the maze.
      *
-     * <p>Seeded off the day so the same night is the same night for everybody,
-     * and so a restart at dusk does not roll a second, worse one on top of the
-     * first.
+     * <p>Seeded off the game and the day, so a restart at dusk does not roll a
+     * second, worse one on top of the first. It was seeded off the day alone, and
+     * that seed happened to have neither weather nor a bad night anywhere in its
+     * first eight days - so nobody had ever seen either.
      */
     public static void fall(ServerLevel level, int day) {
-        RandomSource rng = RandomSource.create(0x9147 + day * 31L);
-        boolean swarm = rng.nextInt(SWARM_ODDS) == 0;
-        // Roughly one night in five has weather in it. Rare on purpose: a maze
+        RandomSource rng = RandomSource.create(
+                com.jrpetty.aztecabyss.worldgen.Deco.hash(MazeClock.get(level).session(), day, 0x9147, 7));
+        // The first few numbers out of neighbouring seeds are neighbours too.
+        for (int i = 0; i < 8; i++) {
+            rng.nextInt();
+        }
+        boolean swarm = day > 0 && rng.nextInt(SWARM_ODDS) == 0;
+        // Roughly one night in three has weather in it. Not more: a maze
         // that is foggy most nights is a dark maze, not a maze that is
         // occasionally foggy, and the whole value is in the exception.
         int roll = rng.nextInt(10);
-        weather = roll == 0 ? Weather.FOG : roll == 1 ? Weather.RAIN : Weather.CLEAR;
+        weather = roll < 2 ? Weather.FOG : roll < 4 ? Weather.RAIN : Weather.CLEAR;
         int count = swarm ? SWARM : NORMAL_MIN + rng.nextInt(NORMAL_MAX - NORMAL_MIN + 1);
         double scale = 1.0 + (Griever.dayScale(level) - 1.0) * 0.5;
 
@@ -140,6 +146,16 @@ public final class MazeNight {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null);
             mob.getPersistentData().putBoolean(TAG, true);
             mob.setPersistenceRequired();
+            if (mob.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()) {
+                // The night in here can fall at noon out there, and it is that sun
+                // they would burn in.
+                net.minecraft.world.item.ItemStack hood =
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET);
+                hood.set(net.minecraft.core.component.DataComponents.UNBREAKABLE,
+                        new net.minecraft.world.item.component.Unbreakable(false));
+                mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, hood);
+                mob.setDropChance(net.minecraft.world.entity.EquipmentSlot.HEAD, 0.0F);
+            }
             // Mildly scaled, and only half as fast as the Grievers scale. These
             // are the loot, and loot that outgrows the players stops being loot.
             bump(mob, Attributes.MAX_HEALTH, scale);
@@ -191,14 +207,15 @@ public final class MazeNight {
     private static BlockPos corridor(ServerLevel level, RandomSource rng) {
         int cellX = rng.nextInt(MazeData.GRID - 4) + 2;
         int cellZ = rng.nextInt(MazeData.GRID - 4) + 2;
-        if (MazeData.inGlade(cellX, cellZ)) {
+        if (!MazePlan.walkable(cellX, cellZ) || GrieverHoles.isHole(cellX, cellZ)) {
             return null;
         }
         BlockPos at = new BlockPos(
                 MazeData.corridorMin(cellX) + rng.nextInt(2),
                 MazeData.FLOOR_Y + 1,
                 MazeData.corridorMin(cellZ) + rng.nextInt(2));
-        return level.getBlockState(at).isAir() && level.getBlockState(at.above()).isAir() ? at : null;
+        return level.getBlockState(at).canBeReplaced() && level.getFluidState(at).isEmpty()
+                && level.getBlockState(at.above()).canBeReplaced() ? at : null;
     }
 
     /**
@@ -255,6 +272,13 @@ public final class MazeNight {
         }
     }
 
+    /** Anything the night left behind that has only just been loaded. */
+    static void sweep(ServerLevel level) {
+        for (Mob m : loaded(level)) {
+            m.discard();
+        }
+    }
+
     /**
      * Dawn. Clears the night off.
      *
@@ -263,6 +287,7 @@ public final class MazeNight {
      * simply accumulate a night's worth of mobs every day forever.
      */
     public static void lift(ServerLevel level) {
+        weather = Weather.CLEAR;
         List<Mob> mobs = loaded(level);
         if (mobs.isEmpty()) {
             return;
@@ -272,7 +297,6 @@ public final class MazeNight {
                     m.getX(), m.getY() + 0.8, m.getZ(), 8, 0.3, 0.5, 0.3, 0.01);
             m.discard();
         }
-        weather = Weather.CLEAR;
         for (ServerPlayer p : level.players()) {
             p.displayClientMessage(Component.literal(
                     "§8The corridors empty out with the light."), true);

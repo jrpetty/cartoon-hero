@@ -46,6 +46,13 @@ public final class MazeRace extends SavedData {
         return active;
     }
 
+    /** The server stopped, or the game did. A race does not outlive either. */
+    static void forget() {
+        active = false;
+        startsAtTick = -1;
+        FIELD.clear();
+    }
+
     /** True once the countdown has run out and the field is away. */
     public static boolean isRunning(ServerLevel level) {
         return active && startsAtTick >= 0 && level.getGameTime() >= startsAtTick;

@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,18 +52,17 @@ public final class TheBox {
     private TheBox() {
     }
 
-    /** Where the crates land inside the cage. */
-    private static BlockPos slot(int index) {
-        int cx = MazeData.SPAWN_X;
-        int cz = MazeData.SPAWN_Z;
-        return switch (index) {
-            case 0 -> new BlockPos(cx, MazeData.FLOOR_Y + 1, cz - 2);
-            case 1 -> new BlockPos(cx - 2, MazeData.FLOOR_Y + 1, cz - 1);
-            case 2 -> new BlockPos(cx + 2, MazeData.FLOOR_Y + 1, cz - 1);
-            case 3 -> new BlockPos(cx - 2, MazeData.FLOOR_Y + 1, cz + 1);
-            case 4 -> new BlockPos(cx + 2, MazeData.FLOOR_Y + 1, cz + 1);
-            default -> new BlockPos(cx, MazeData.FLOOR_Y + 1, cz + 2);
-        };
+    private static final int CX = MazeData.SPAWN_X;
+    private static final int CZ = MazeData.SPAWN_Z;
+    private static final int GROUND = MazeData.FLOOR_Y + 1;
+
+    /** Where the staples land, and what the sign over them faces. */
+    private static final BlockPos STAPLES = new BlockPos(CX, GROUND, CZ - 2);
+
+    /** Where a trade's crate lands inside the cage. The same place every time, whoever else is here. */
+    private static BlockPos slot(String job) {
+        int i = Math.max(0, MazeJobs.ALL.indexOf(job));
+        return new BlockPos(CX + (i % 2 == 0 ? -2 : 2), GROUND, CZ + (i < 2 ? -1 : 1));
     }
 
     /**
@@ -86,7 +85,7 @@ public final class TheBox {
         // being told at dusk to file an order against it.
         MazeOrders.get(level).setHeads(level.players().size());
 
-        // From the second morning the Box stops giving and starts filling
+        // From the third morning the Box stops giving and starts filling
         // orders. Two days of handouts is enough to learn the place; after that
         // the supply line is a decision somebody has to make every evening.
         if (day >= MazeOrders.REQUISITION_FROM_DAY) {
@@ -106,17 +105,16 @@ public final class TheBox {
             staples.add(MazeSerum.create());
             staples.add(MazeSerum.create());
         }
-        stock(level, slot(0), "STAPLES", Blocks.YELLOW_CONCRETE.defaultBlockState(), staples);
+        stock(level, STAPLES, 0, Blocks.YELLOW_CONCRETE.defaultBlockState(), staples,
+                "", "§6§lSTAPLES", "§0for everybody");
 
-        int next = 1;
         StringBuilder manifest = new StringBuilder();
         for (String job : MazeJobs.ALL) {
             int takers = takers(level, jobs, job);
             if (takers == 0) {
                 continue; // nobody does this job; nothing comes up for it
             }
-            stock(level, slot(next++), crateName(job), crateColour(job),
-                    roleCrate(job, rng, takers, day));
+            stockTrade(level, job, roleCrate(job, rng, takers, day));
             manifest.append(manifest.isEmpty() ? "" : "§8, ").append(crateName(job));
         }
         String crates = manifest.toString();
@@ -129,17 +127,60 @@ public final class TheBox {
             level.playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE,
                     SoundSource.BLOCKS, 1.0F, 0.7F);
         }
-        level.playSound(null, new BlockPos(MazeData.SPAWN_X, MazeData.FLOOR_Y + 2, MazeData.SPAWN_Z),
+        clang(level);
+    }
+
+    /**
+     * Somebody has come up and said what they are.
+     *
+     * <p>The very first of a game brings the opening crates with them. There is no
+     * dawn before the first day to bring them, and they cannot come any earlier,
+     * because what is in them depends on who is here. Anybody after that gets their
+     * own trade's share put in with it, so arriving second is not arriving to a
+     * cage somebody else has already emptied.
+     */
+    static void arrived(ServerLevel level, ServerPlayer who, String job) {
+        if (level.getServer() == null) {
+            return;
+        }
+        MazeOrders orders = MazeOrders.get(level);
+        int day = MazeClock.get(level).day();
+        if (orders.heads() == 0) {
+            clearCrates(level);
+            if (day < MazeOrders.REQUISITION_FROM_DAY) {
+                deliver(level, day);
+                return;
+            }
+        }
+        // One more mouth, and one more allowance to feed it on.
+        orders.setHeads(orders.heads() + 1);
+        if (day < MazeOrders.REQUISITION_FROM_DAY) {
+            stockTrade(level, job, roleCrate(job, RandomSource.create(
+                    0xB0E5 + day * 7919L + who.getUUID().getLeastSignificantBits()), 1, day));
+            who.displayClientMessage(Component.literal(
+                    "§6▲ The Box sent something up with you: " + crateName(job) + "§7."), false);
+            clang(level);
+        }
+    }
+
+    private static void stockTrade(ServerLevel level, String job, List<ItemStack> goods) {
+        BlockPos at = slot(job);
+        stock(level, at, at.getX() < CX ? 12 : 4, crateColour(job), goods,
+                "", signName(job), "§0" + (MazeJobs.RUNNER.equals(job) ? "for the corridors"
+                        : MazeJobs.BUILDER.equals(job) ? "for the forge"
+                        : MazeJobs.MEDJACK.equals(job) ? "for the stung" : "for the field"));
+    }
+
+    private static void clang(ServerLevel level) {
+        level.playSound(null, new BlockPos(CX, GROUND + 1, CZ),
                 SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.4F, 0.6F);
     }
 
     /**
      * Filling the slates.
      *
-     * <p>One crate per person, on their own coloured pad, holding exactly what
-     * they asked for. A player who ordered nothing gets a ration of bread rather
-     * than an empty box - forgetting to order should be a bad day, not a fatal
-     * one, and an empty crate teaches nothing except that the system is broken.
+     * <p>One crate per person, with their name on it, holding exactly what they
+     * asked for.
      */
     private static void fillOrders(ServerLevel level, int day) {
         MazeOrders orders = MazeOrders.get(level);
@@ -154,7 +195,6 @@ public final class TheBox {
             everyone.add(p.getUUID());
         }
         everyone.addAll(orders.everyone());
-        int slot = 0;
         for (java.util.UUID who : everyone) {
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(who);
             List<ItemStack> goods = new ArrayList<>();
@@ -177,13 +217,14 @@ public final class TheBox {
             // still yours; it is simply empty, which says what happened far more
             // plainly than no crate at all would. A consolation ration would make
             // the deadline advisory, and an advisory deadline is not one.
-            stock(level, orderSlot(slot++), name,
-                    ordered ? Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState()
-                            : Blocks.RED_CONCRETE.defaultBlockState(), goods);
+            BlockPos at = crate(level, orders, who);
+            stock(level, at, outward(at), ordered ? Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState()
+                            : Blocks.RED_CONCRETE.defaultBlockState(), goods,
+                    "", "§0§l" + name, ordered ? "§0Day " + (day + 1) : "§4nothing ordered");
             if (p != null) {
                 final int paid = spent;
                 p.displayClientMessage(Component.literal(ordered
-                        ? "§6▲ The Box came up. §7Your order is in the cage — §f" + paid + "§7 points spent."
+                        ? "§6▲ The Box came up. §7Your order is beside it, under your name. §f" + paid + "§7 credits spent."
                         : "§c▲ The Box came up empty for you. §7You filed no order last night."), false);
                 level.playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE,
                         SoundSource.BLOCKS, 1.0F, 0.7F);
@@ -208,32 +249,77 @@ public final class TheBox {
                             + orders.heads() + " of you"
                             + (rolled > 0 ? ", §6" + rolled + "§8 carried from bounties" : "")), false);
             p.displayClientMessage(Component.literal(
-                    "§7Earn more by working your trade today. §fFile at the Slate by the Box."), false);
+                    "§7Earn more by working your trade today. §fThe Slate is in the Longhouse."), false);
         }
-        level.playSound(null, new BlockPos(MazeData.SPAWN_X, MazeData.FLOOR_Y + 2, MazeData.SPAWN_Z),
-                SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.4F, 0.6F);
+        clang(level);
     }
 
     /**
-     * Where one person's crate lands.
-     *
-     * <p>Ringed around the outside of the cage rather than inside it, because
-     * eight crates will not fit in a five by five box and a queue to reach your
-     * own supplies is a bad first minute of the day.
+     * Where the orders land, nearest first: round the outside of the cage, and
+     * nowhere in front of its door.
      */
-    private static BlockPos orderSlot(int index) {
-        int cx = MazeData.SPAWN_X;
-        int cz = MazeData.SPAWN_Z;
-        int ring = 5;
-        int side = index / 4;
-        int along = index % 4;
-        int offset = -3 + along * 2;
-        return switch (side) {
-            case 0 -> new BlockPos(cx + offset, MazeData.FLOOR_Y + 1, cz - ring);
-            case 1 -> new BlockPos(cx + ring, MazeData.FLOOR_Y + 1, cz + offset);
-            case 2 -> new BlockPos(cx + offset, MazeData.FLOOR_Y + 1, cz + ring);
-            default -> new BlockPos(cx - ring, MazeData.FLOOR_Y + 1, cz + offset);
-        };
+    private static final List<BlockPos> ORDER_SLOTS = orderSlots();
+
+    private static List<BlockPos> orderSlots() {
+        List<BlockPos> out = new ArrayList<>();
+        for (int ring = 5; ring <= 7; ring += 2) {
+            for (int along = ring - 8; along <= 8 - ring; along += 2) {
+                out.add(new BlockPos(CX - ring, GROUND, CZ + along));
+                out.add(new BlockPos(CX + ring, GROUND, CZ + along));
+                out.add(new BlockPos(CX + along, GROUND, CZ - ring));
+            }
+        }
+        for (int ring = 5; ring <= 7; ring += 2) {
+            out.add(new BlockPos(CX - 3, GROUND, CZ + ring));
+            out.add(new BlockPos(CX + 3, GROUND, CZ + ring));
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * One person's crate, which stays theirs for the whole game.
+     *
+     * <p>Kept, because whatever they left in it yesterday is still in it. If
+     * somebody has built on the spot since, it moves along to the next one.
+     */
+    private static BlockPos crate(ServerLevel level, MazeOrders orders, java.util.UUID who) {
+        for (int tries = 0; tries < ORDER_SLOTS.size(); tries++) {
+            int i = orders.crate(who);
+            if (i >= ORDER_SLOTS.size()) {
+                break;
+            }
+            BlockPos at = ORDER_SLOTS.get(i);
+            var there = level.getBlockState(at);
+            var over = level.getBlockState(at.above());
+            if ((there.is(Blocks.BARREL) || there.canBeReplaced())
+                    && (over.canBeReplaced() || over.is(net.minecraft.tags.BlockTags.SIGNS))) {
+                return at;
+            }
+            orders.moveCrate(who);
+        }
+        return STAPLES;
+    }
+
+    /** Which way a sign on this crate has to be turned to face somebody walking up to it. */
+    private static int outward(BlockPos at) {
+        int dx = at.getX() - CX;
+        int dz = at.getZ() - CZ;
+        return Math.abs(dx) >= Math.abs(dz) ? dx < 0 ? 4 : 12 : dz < 0 ? 8 : 0;
+    }
+
+    /** The last lot's crates. Anything still in one stays where it is, without their name on it. */
+    private static void clearCrates(ServerLevel level) {
+        for (BlockPos at : ORDER_SLOTS) {
+            if (!level.getBlockState(at).is(Blocks.BARREL)
+                    || !level.getBlockState(at.above()).is(net.minecraft.tags.BlockTags.SIGNS)) {
+                continue;
+            }
+            level.setBlock(at.above(), Blocks.AIR.defaultBlockState(), 2);
+            if (level.getBlockEntity(at) instanceof Container box && box.isEmpty()) {
+                level.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+                level.setBlock(at.below(), Blocks.COARSE_DIRT.defaultBlockState(), 2);
+            }
+        }
     }
 
     /** How many people are currently doing a given job. */
@@ -254,6 +340,15 @@ public final class TheBox {
             case MazeJobs.MEDJACK -> "§a§lMED-JACKS§7 on white";
             case MazeJobs.TRACKHOE -> "§2§lTRACK-HOES§7 on green";
             default -> "§7SUPPLIES";
+        };
+    }
+
+    private static String signName(String job) {
+        return switch (job) {
+            case MazeJobs.RUNNER -> "§1§lRUNNERS";
+            case MazeJobs.BUILDER -> "§6§lBUILDERS";
+            case MazeJobs.MEDJACK -> "§4§lMED-JACKS";
+            default -> "§2§lTRACK-HOES";
         };
     }
 
@@ -417,39 +512,50 @@ public final class TheBox {
     // ------------------------------------------------------------------
 
     /**
-     * Places a crate and fills it.
+     * Puts a crate down, writes on it, and fills it.
      *
      * <p>Tops up rather than replacing. Somebody's spare iron left in yesterday's
      * crate is theirs, and a delivery system that quietly eats what you stored in
-     * it is a delivery system nobody stores anything in. If a crate is genuinely
-     * full the surplus is simply not delivered - which is a signal, not a bug.
+     * it is a delivery system nobody stores anything in. What will not go in is
+     * left on top of it: it was paid for.
+     *
+     * @param turn which way the sign on it faces, in sixteenths from south
      */
-    private static void stock(ServerLevel level, BlockPos at, String name,
+    private static void stock(ServerLevel level, BlockPos at, int turn,
                               net.minecraft.world.level.block.state.BlockState pad,
-                              List<ItemStack> goods) {
-        if (!level.getBlockState(at).is(Blocks.CHEST)) {
-            level.setBlock(at, Blocks.CHEST.defaultBlockState(), 2);
+                              List<ItemStack> goods, String... says) {
+        if (!level.getBlockState(at).is(Blocks.BARREL)) {
+            if (level.getBlockEntity(at) instanceof Container old) {
+                // An older maze used chests. What is in them comes along.
+                goods = new ArrayList<>(goods);
+                for (int i = 0; i < old.getContainerSize(); i++) {
+                    goods.add(old.getItem(i).copy());
+                }
+                old.clearContent();
+            }
+            level.setBlock(at, Blocks.BARREL.defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, net.minecraft.core.Direction.UP), 2);
         }
-        // A coloured slab under each crate rather than a name on it. Naming a
-        // container from code is not something 1.21.1 exposes, and a floor you
-        // can read at a glance is better than a tooltip anyway - you know whose
-        // crate you are standing over before you open it.
         level.setBlock(at.below(), pad, 2);
-        BlockEntity be = level.getBlockEntity(at);
-        if (!(be instanceof Container chest)) {
+        MazeSigns.standing(level, at.above(), turn, says);
+        if (!(level.getBlockEntity(at) instanceof Container crate)) {
             return;
         }
         for (ItemStack stack : goods) {
-            if (stack.isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < chest.getContainerSize(); i++) {
-                if (chest.getItem(i).isEmpty()) {
-                    chest.setItem(i, stack);
-                    break;
+            for (int i = 0; i < crate.getContainerSize() && !stack.isEmpty(); i++) {
+                ItemStack there = crate.getItem(i);
+                if (there.isEmpty()) {
+                    crate.setItem(i, stack.split(stack.getMaxStackSize()));
+                } else if (ItemStack.isSameItemSameComponents(there, stack)) {
+                    int move = Math.min(stack.getCount(), there.getMaxStackSize() - there.getCount());
+                    there.grow(move);
+                    stack.shrink(move);
                 }
             }
+            if (!stack.isEmpty()) {
+                net.minecraft.world.level.block.Block.popResource(level, at.above(2), stack);
+            }
         }
-        chest.setChanged();
+        crate.setChanged();
     }
 }

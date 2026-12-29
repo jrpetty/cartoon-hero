@@ -306,6 +306,32 @@ public final class MazeOrders extends SavedData {
      */
     private int heads = 0;
 
+    /** Which of the places round the Box is whose, for the length of a game. */
+    private final Map<UUID, Integer> crates = new LinkedHashMap<>();
+
+    int crate(UUID who) {
+        Integer mine = crates.get(who);
+        if (mine == null) {
+            mine = 0;
+            while (crates.containsValue(mine)) {
+                mine++;
+            }
+            crates.put(who, mine);
+            setDirty();
+        }
+        return mine;
+    }
+
+    /** That place is taken. On to the next one nobody has. */
+    void moveCrate(UUID who) {
+        int next = crates.getOrDefault(who, -1) + 1;
+        while (crates.containsValue(next)) {
+            next++;
+        }
+        crates.put(who, next);
+        setDirty();
+    }
+
     /** Everybody with anything on the slate today. */
     public java.util.Set<UUID> everyone() {
         return java.util.Set.copyOf(slates.keySet());
@@ -417,6 +443,7 @@ public final class MazeOrders extends SavedData {
     public void resetAll() {
         slates.clear();
         bounty.clear();
+        crates.clear();
         heads = 0;
         setDirty();
     }
@@ -486,6 +513,9 @@ public final class MazeOrders extends SavedData {
         // zero, the pool collapsed to bounty-plus-work, and every order the
         // Glade had already filed was suddenly refused as over budget.
         tag.putInt("Heads", heads);
+        CompoundTag places = new CompoundTag();
+        crates.forEach((id, n) -> places.putInt(id.toString(), n));
+        tag.put("Crates", places);
         return tag;
     }
 
@@ -514,6 +544,14 @@ public final class MazeOrders extends SavedData {
             }
         }
         out.heads = Math.max(0, tag.getInt("Heads"));
+        CompoundTag places = tag.getCompound("Crates");
+        for (String id : places.getAllKeys()) {
+            try {
+                out.crates.put(UUID.fromString(id), places.getInt(id));
+            } catch (IllegalArgumentException ignored) {
+                // Same.
+            }
+        }
         return out;
     }
 

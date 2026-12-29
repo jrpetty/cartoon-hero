@@ -122,10 +122,14 @@ public final class AbyssConfig {
                 .defineInRange("grieverMaxCapPerPlayer", 7, 0, 40);
         GRIEVER_HEALTH = b.comment("Griever max health (a vanilla spider is 16). It is meant to be run from, not fought.")
                 .defineInRange("grieverHealth", 150.0, 1.0, 1024.0);
-        GRIEVER_SPEED = b.comment("Griever movement speed (a vanilla spider is 0.3; below ~0.25 a runner outruns one).")
-                .defineInRange("grieverSpeed", 0.33, 0.05, 2.0);
-        GRIEVER_DAMAGE = b.comment("Griever attack damage.")
-                .defineInRange("grieverAttackDamage", 12.0, 0.0, 100.0);
+        GRIEVER_SPEED = b.comment(
+                        "Griever movement speed. At 0.35 one covers ground about as fast as somebody",
+                        "sprinting, so a straight run neither loses it nor loses you.")
+                .defineInRange("grieverPace", 0.35, 0.05, 2.0);
+        GRIEVER_DAMAGE = b.comment(
+                        "Griever attack damage. It is the stings that are meant to end a run, and at",
+                        "twelve a blow nobody lived to be stung four times.")
+                .defineInRange("grieverBlow", 6.5, 0.0, 100.0);
         CREATOR_PASSWORD = b.comment(
                         "Password for Map Creator. Anyone who enters it in the box the portal's",
                         "Map Creator tile opens is remembered and can enter from then on; operators",
@@ -214,9 +218,9 @@ public final class AbyssConfig {
                         "one in every dead end is a corridor with nothing in it.")
                 .defineInRange("mazeAppleCaches", 6, 0, 60);
         MAZE_LAST_STAND = b.comment(
-                        "How many stand between the maze doorway and the portal. They are raised",
-                        "once a day, the first time anybody walks into the lane, and they scale",
-                        "with the day like everything else.")
+                        "The most that ever stand between the gate and the way out. The number is",
+                        "fifteen and twelve more for each person in the maze, up to this. They are",
+                        "raised once for each day's exit, when somebody first walks into its lane.")
                 .defineInRange("mazeLastStandCount", 60, 0, 300);
         MAZE_DAY_SCALING = b.comment(
                         "How much harder each day in a run is than the last, as a percent. At 12",

@@ -77,6 +77,10 @@ public final class AbyssEventHandler {
      */
     @SubscribeEvent
     public void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob
+                && !event.getLevel().isClientSide()) {
+            com.jrpetty.aztecabyss.maze.Griever.entered(mob);
+        }
         if (!inAbyss(event.getLevel()) || !RoundManager.isRunLocked()) {
             return;
         }

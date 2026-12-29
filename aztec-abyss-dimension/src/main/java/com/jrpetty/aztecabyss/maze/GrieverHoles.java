@@ -1,8 +1,13 @@
 package com.jrpetty.aztecabyss.maze;
 
+import com.jrpetty.aztecabyss.worldgen.Bulk;
+import com.jrpetty.aztecabyss.worldgen.Deco;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * Where the Grievers go.
@@ -42,6 +47,8 @@ public final class GrieverHoles {
 
     /** How far below the corridor floor the chamber sits. */
     private static final int DEPTH = 9;
+
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     private GrieverHoles() {
     }
@@ -104,100 +111,88 @@ public final class GrieverHoles {
         return best == null ? nearest(to) : best;
     }
 
-    /**
-     * Stamps one row of one hole.
-     *
-     * <p>The floor is otherwise unbreakable and unbroken, so a hole is the only
-     * hole in it anywhere - which is what makes it read as a thing rather than as
-     * terrain.
-     */
-    public static void stampSlice(ServerLevel level, int slice) {
-        int which = slice / ROWS_PER_HOLE;
-        int row = slice % ROWS_PER_HOLE;
-        if (which >= COUNT) {
-            return;
+    /** Whether a hole goes down through this cell's floor. */
+    static boolean isHole(int cx, int cz) {
+        for (int i = 0; i < COUNT; i++) {
+            BlockPos h = hole(i);
+            if (h.getX() / MazeData.CELL == cx && h.getZ() / MazeData.CELL == cz) {
+                return true;
+            }
         }
-        BlockPos h = hole(which);
+        return false;
+    }
 
-        if (row == 0) {
-            // The rim: a ring of cracked deepslate so the mouth is visible from
-            // the far end of a corridor rather than being a dark square you walk
-            // into at a sprint.
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-                        continue;
-                    }
-                    level.setBlock(h.offset(dx, 0, dz),
-                            Blocks.CRACKED_DEEPSLATE_BRICKS.defaultBlockState(), 2);
-                }
-            }
-            // And the mouth itself. The floor is stamped solid everywhere by the
-            // cell pass, so without this the hole is a shaft with a lid on it.
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    level.setBlock(h.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 2);
-                }
-            }
-            return;
-        }
+    /** One hole, a course at a time from the corridor floor down. */
+    static void stampSlice(ServerLevel level, int slice) {
+        Bulk.Writer w = Bulk.writer(level);
+        BlockPos h = hole(slice / ROWS_PER_HOLE);
+        int row = slice % ROWS_PER_HOLE;
         int y = MazeData.FLOOR_Y - row;
-        if (y <= MazeData.FLOOR_Y - DEPTH) {
-            // The chamber floor, and a light in it that does not reach the top.
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    level.setBlock(new BlockPos(h.getX() + dx, y - 1, h.getZ() + dz),
-                            Blocks.BEDROCK.defaultBlockState(), 2);
-                    level.setBlock(new BlockPos(h.getX() + dx, y, h.getZ() + dz),
-                            Math.abs(dx) == 3 || Math.abs(dz) == 3
-                                    ? Blocks.DEEPSLATE.defaultBlockState()
-                                    : Blocks.AIR.defaultBlockState(), 2);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                int far = Math.max(Math.abs(dx), Math.abs(dz));
+                int x = h.getX() + dx;
+                int z = h.getZ() + dz;
+                float worn = Deco.hashUnit(x, y, z, 0x40);
+                BlockState rock = (worn < 0.5f ? Blocks.DEEPSLATE : worn < 0.8f ? Blocks.COBBLED_DEEPSLATE
+                        : worn < 0.92f ? Blocks.SCULK : Blocks.CRACKED_DEEPSLATE_BRICKS).defaultBlockState();
+                if (row == 0) {
+                    // The rim, so the mouth can be made out from the far end of a
+                    // corridor and not only by the person going into it.
+                    if (far == 2) {
+                        w.set(x, y, z, (worn < 0.6f ? Blocks.CRACKED_DEEPSLATE_BRICKS : worn < 0.85f
+                                ? Blocks.COBBLED_DEEPSLATE : Blocks.SCULK).defaultBlockState());
+                    } else if (far < 2) {
+                        w.set(x, y, z, AIR);
+                        w.set(x, y + 1, z, AIR);
+                        w.set(x, y + 2, z, AIR);
+                    }
+                } else if (row < DEPTH) {
+                    if (far <= 2) {
+                        w.set(x, y, z, far < 2 ? AIR : rock);
+                    }
+                } else if (row < DEPTH + 2) {
+                    // The den: a block wider all round than the shaft, except for
+                    // the bit of wall the ladder is on, which goes to the bottom.
+                    w.set(x, y, z, far == 3 || dx == 2 && dz == 0 ? rock : AIR);
+                } else {
+                    // Water where the shaft comes down. Falling in should cost
+                    // somebody the climb, not the run.
+                    w.set(x, y, z, far < 2 ? Blocks.WATER.defaultBlockState() : rock);
+                    w.set(x, y - 1, z, Blocks.BEDROCK.defaultBlockState());
                 }
             }
-            level.setBlock(new BlockPos(h.getX(), y, h.getZ()),
-                    Blocks.SOUL_LANTERN.defaultBlockState(), 2);
-            return;
         }
-        // The shaft: three by three, walled in deepslate.
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                boolean inside = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-                level.setBlock(new BlockPos(h.getX() + dx, y, h.getZ() + dz),
-                        inside ? Blocks.AIR.defaultBlockState()
-                                : Blocks.DEEPSLATE.defaultBlockState(), 2);
-            }
+        // One ladder, water to daylight, with nothing missing out of it. It used
+        // to stop three blocks short of the floor of the den, and whoever fell in
+        // stayed in.
+        boolean wet = row == DEPTH + 2;
+        w.set(h.getX() + 1, y, h.getZ(), Blocks.LADDER.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST)
+                .setValue(BlockStateProperties.WATERLOGGED, wet));
+        if (wet) {
+            w.set(h.getX() - 2, y + 1, h.getZ() - 2, Blocks.SOUL_LANTERN.defaultBlockState());
+            w.set(h.getX() - 2, y + 1, h.getZ() + 1, Blocks.BONE_BLOCK.defaultBlockState());
         }
-        // A ladder the whole way up. Without one the hole is a pit with an
-        // unbreakable floor and unbreakable walls, which is not a Griever hole,
-        // it is a place a player is deleted for being curious.
-        level.setBlock(new BlockPos(h.getX() + 1, y, h.getZ()),
-                Blocks.LADDER.defaultBlockState().setValue(
-                        net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,
-                        net.minecraft.core.Direction.WEST), 2);
     }
 
     /**
      * Solid ground beside a hole to put something on.
      *
      * <p>Spawning one <em>in</em> the mouth would drop it straight back down the
-     * shaft it was supposed to be climbing out of. Searched rather than hard
-     * coded, because which sides of a hole are corridor and which are wall
-     * depends on the cell it landed in.
+     * shaft it was supposed to be climbing out of. The middle of the next cell
+     * along, because they are nearly as wide as the corridor: anywhere else and
+     * one side of it starts inside the wall.
      */
     public static BlockPos mouthSpawn(ServerLevel level, BlockPos h) {
-        for (int r = 2; r <= 3; r++) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (Math.abs(dx) < 2 && Math.abs(dz) < 2) {
-                        continue;
-                    }
-                    BlockPos foot = new BlockPos(h.getX() + dx, MazeData.FLOOR_Y + 1, h.getZ() + dz);
-                    if (level.getBlockState(foot).isAir()
-                            && level.getBlockState(foot.above()).isAir()
-                            && !level.getBlockState(foot.below()).isAir()) {
-                        return foot;
-                    }
-                }
+        int cx = h.getX() / MazeData.CELL;
+        int cz = h.getZ() / MazeData.CELL;
+        MazeData.Layout layout = MazeRuntime.todaysLayout(level);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            int nx = cx + d.getStepX();
+            int nz = cz + d.getStepZ();
+            if (MazePlan.walkable(nx, nz) && !isHole(nx, nz) && MazeData.isOpen(cx, cz, nx, nz, layout)) {
+                return MazePlan.middle(nx, nz);
             }
         }
         return null;

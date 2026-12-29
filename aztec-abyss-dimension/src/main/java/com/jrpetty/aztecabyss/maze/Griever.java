@@ -47,6 +47,19 @@ public final class Griever {
         return mob.getPersistentData().getBoolean(TAG);
     }
 
+    /** One has come into the world, new or off the disk. */
+    public static void entered(net.minecraft.world.entity.PathfinderMob mob) {
+        // Reading a mob's persistent data creates it, so ask the cheap question first.
+        if (mob instanceof Spider && isGriever(mob)) {
+            GrieverMind.give(mob);
+        }
+    }
+
+    /** The two kinds the clearing does not keep out: the ones that broke in, and the ones who lived there. */
+    static boolean belongsInGlade(Mob mob) {
+        return mob.getPersistentData().getBoolean(MazeRaid.TAG) || mob.getPersistentData().getBoolean(RISEN);
+    }
+
     /**
      * How hard tonight is, as a multiplier on everything.
      *
@@ -165,7 +178,7 @@ public final class Griever {
         if (mob == null) {
             return;
         }
-        mob.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, rng.nextFloat() * 360.0F, 0.0F);
+        mob.moveTo(spot.getX(), spot.getY(), spot.getZ(), rng.nextFloat() * 360.0F, 0.0F);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null);
         dress(level, mob);
         mob.setTarget(target);
@@ -185,7 +198,7 @@ public final class Griever {
         if (mob == null) {
             return null;
         }
-        mob.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0F, 0.0F);
+        mob.moveTo(spot.getX(), spot.getY(), spot.getZ(), 0.0F, 0.0F);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null);
         dress(level, mob);
         mob.getPersistentData().putBoolean(MazeRaid.TAG, true);
@@ -539,13 +552,17 @@ public final class Griever {
         String kind = roll == 0 ? "skitterer" : roll == 1 ? "bull" : "griever";
         mob.getPersistentData().putString(KIND, kind);
         double healthMul = kind.equals("skitterer") ? 0.55 : kind.equals("bull") ? 1.8 : 1.0;
-        double speedMul = kind.equals("skitterer") ? 1.30 : kind.equals("bull") ? 0.78 : 1.0;
+        double speedMul = kind.equals("skitterer") ? 1.18 : kind.equals("bull") ? 0.82 : 1.0;
         double damageMul = kind.equals("skitterer") ? 0.7 : kind.equals("bull") ? 1.5 : 1.0;
-        double size = kind.equals("skitterer") ? 1.6 : kind.equals("bull") ? 3.0 : 2.4;
+        double size = kind.equals("skitterer") ? 1.6 : kind.equals("bull") ? 2.7 : 2.4;
 
         // Scaled to the day it was born on. Speed climbs at a quarter of the
         // rate and stops at a quarter over baseline: a Griever that outruns a
         // sprinting runner by a wide margin is not harder, it is unplayable.
+        //
+        // A bull is as wide as a corridor will take and no wider. At three times
+        // a spider it was wider than the corridor, could not find a single path
+        // through it, and stood where it was put.
         double hard = dayScale(level);
         // The crew multiplier softens health fully and damage by half as much:
         // a solo kill should come sooner, but a hit that stopped hurting would
@@ -553,7 +570,7 @@ public final class Griever {
         double crew = crewScale(level);
         set(mob, Attributes.MAX_HEALTH, AbyssConfig.GRIEVER_HEALTH.get() * hard * healthMul * crew);
         set(mob, Attributes.MOVEMENT_SPEED,
-                AbyssConfig.GRIEVER_SPEED.get() * Math.min(1.25, 1.0 + (hard - 1.0) * 0.25)
+                AbyssConfig.GRIEVER_SPEED.get() * Math.min(1.15, 1.0 + (hard - 1.0) * 0.25)
                         * speedMul);
         set(mob, Attributes.ATTACK_DAMAGE, AbyssConfig.GRIEVER_DAMAGE.get() * hard * damageMul
                 * (0.5 + 0.5 * crew));
@@ -625,7 +642,8 @@ public final class Griever {
         for (Mob g : grievers) {
             // Raiders are the exception to the rule: on a raid night, a Griever
             // that broke through the wall is inside legitimately.
-            if (g.getPersistentData().getBoolean(MazeRaid.TAG)) {
+            // So is somebody who turned in there.
+            if (belongsInGlade(g)) {
                 continue;
             }
             BlockPos at = g.blockPosition();
@@ -704,12 +722,10 @@ public final class Griever {
             }
             int cellX = x / MazeData.CELL;
             int cellZ = z / MazeData.CELL;
-            if (MazeData.inGlade(cellX, cellZ)) {
-                continue; // the Glade is the one safe ground
-            }
-            BlockPos at = new BlockPos(x, MazeData.FLOOR_Y + 1, z);
-            if (level.getBlockState(at).isAir() && level.getBlockState(at.above()).isAir()) {
-                return at;
+            // Neither clearing: one is the only safe ground there is, and nobody
+            // wants to meet one coming out of a tent in the other.
+            if (MazePlan.walkable(cellX, cellZ) && !GrieverHoles.isHole(cellX, cellZ)) {
+                return MazePlan.middle(cellX, cellZ);
             }
         }
         return null;
@@ -744,7 +760,7 @@ public final class Griever {
             if (g.getTarget() != null && g.getTarget().isAlive()) {
                 if (g.getTarget() instanceof ServerPlayer tp) {
                     double radius = noiseRadius(tp);
-                    if (radius > 0.0 && g.distanceToSqr(tp) <= radius * radius) {
+                    if (radius > 0.0 && flat(g, tp) <= radius * radius) {
                         perceived(level, g);
                     }
                 }
@@ -752,10 +768,7 @@ public final class Griever {
             }
             for (ServerPlayer p : runners) {
                 double radius = noiseRadius(p);
-                if (radius <= 0.0) {
-                    continue;
-                }
-                if (g.distanceToSqr(p) > radius * radius) {
+                if (radius <= 0.0 || flat(g, p) > radius * radius) {
                     continue;
                 }
                 g.setTarget(p);
@@ -781,13 +794,23 @@ public final class Griever {
      * choice.
      */
     private static double noiseRadius(ServerPlayer p) {
-        if (p.isCrouching()) {
+        // Serum hides you from them for a while. Hearing them past it would make
+        // that a lie: they lost you and found you again in the same second.
+        if (p.isCrouching() || p.isCreative() || p.isSpectator() || !p.isAlive()
+                || p.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)) {
             return 0.0;
         }
         if (p.isSprinting()) {
             return 30.0;
         }
         return 9.0;
+    }
+
+    /** How far apart two things are along the ground. Sound does not care which of them is up a wall. */
+    private static double flat(net.minecraft.world.entity.Entity a, net.minecraft.world.entity.Entity b) {
+        double dx = a.getX() - b.getX();
+        double dz = a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
     }
 
     // ------------------------------------------------------------------
@@ -845,7 +868,7 @@ public final class Griever {
             }
             net.minecraft.world.entity.LivingEntity target = g.getTarget();
             if (target != null && target.isAlive() && !MazeVenom.blinded(g)
-                    && !inGlade(target)) {
+                    && (!inGlade(target) || belongsInGlade(g))) {
                 if (g.getSensing().hasLineOfSight(target)) {
                     perceived(level, g);
                     continue;
@@ -868,7 +891,7 @@ public final class Griever {
             // would drop it into the chamber under the floor, outside every
             // sweep that is supposed to find it.
             BlockPos den = GrieverHoles.nearest(g.blockPosition());
-            if (g.blockPosition().distSqr(den) <= LURK_RANGE_SQ) {
+            if (den.distToCenterSqr(g.getX(), den.getY(), g.getZ()) <= LURK_RANGE_SQ) {
                 continue; // home; vanilla wander prowls the mouth from here
             }
             if (g.getNavigation().isDone()) {
@@ -903,6 +926,12 @@ public final class Griever {
 
     private static int stalkerSpawnedDay = -1;
     private static int stalkerDeadDay = -1;
+
+    /** A new game has its own. Left alone, one killed on day two stayed killed on every day two after it. */
+    static void forgetStalker() {
+        stalkerSpawnedDay = -1;
+        stalkerDeadDay = -1;
+    }
 
     /**
      * The day-stalker: one Griever in the corridors while the sun is up.
@@ -976,7 +1005,7 @@ public final class Griever {
                 continue;
             }
             double radius = noiseRadius(p);
-            double dist = stalker.distanceTo(p);
+            double dist = Math.sqrt(flat(stalker, p));
             if (dist <= radius && dist < best) {
                 best = dist;
                 heard = p;
@@ -1014,10 +1043,10 @@ public final class Griever {
     }
 
     private static void spawnStalker(ServerLevel level, int day) {
-        // Out of a hole away from the Glade, like everything else here.
-        BlockPos centre = new BlockPos(MazeData.SPAN / 2, MazeData.FLOOR_Y + 1, MazeData.SPAN / 2);
-        BlockPos den = GrieverHoles.nearestBeyond(centre, 30);
-        BlockPos spot = den == null ? null : GrieverHoles.mouthSpawn(level, den);
+        // Out of a hole, and a different one each day: the same corner every
+        // morning is a corner nobody ever goes near again.
+        int pick = com.jrpetty.aztecabyss.worldgen.Deco.hash(MazeClock.get(level).session(), day, 0x57A1, 3) & 0x7FFFFFFF;
+        BlockPos spot = GrieverHoles.mouthSpawn(level, GrieverHoles.hole(pick % GrieverHoles.COUNT));
         if (spot == null) {
             return; // try again next second
         }
@@ -1025,7 +1054,7 @@ public final class Griever {
         if (mob == null) {
             return;
         }
-        mob.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0F, 0.0F);
+        mob.moveTo(spot.getX(), spot.getY(), spot.getZ(), 0.0F, 0.0F);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null);
         dress(level, mob);
         mob.getPersistentData().putBoolean(STALKER, true);

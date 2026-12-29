@@ -22,10 +22,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * Wires the maze dimension into the mod: builds it on first load, drives its
  * daily clock, and provides the way in and out.
  *
- * <p>Entry is a command rather than a portal for now. The Abyss portal's picker
- * chooses between <em>arenas</em> - maps that share the round system, the
- * rewards and the scoring - and the maze shares none of that. Hanging it off the
- * same picker would imply a sameness that is not there.
+ * <p>You come in by the portal's picker and go out by the hub, from the Glade.
  */
 @EventBusSubscriber(modid = AztecAbyssConstants.MOD_ID)
 public final class MazeEvents {
@@ -147,6 +144,13 @@ public final class MazeEvents {
         // second storey; it is six short of the top of the wall.
         if (insideGlade(event.getPos())) {
             if (event.getPos().getY() <= BUILD_CEILING) {
+                if (inDoorway(event.getPos())) {
+                    if (event.getEntity() instanceof ServerPlayer p) {
+                        p.displayClientMessage(Component.literal(
+                                "§7Not in the doorway. §8Somebody will come through that at a run."), true);
+                    }
+                    event.setCanceled(true);
+                }
                 return;
             }
             if (event.getEntity() instanceof ServerPlayer p) {
@@ -182,6 +186,18 @@ public final class MazeEvents {
         int min = MazeData.gladeMinBlock();
         int max = MazeData.gladeMaxBlock();
         return at.getX() >= min && at.getX() <= max && at.getZ() >= min && at.getZ() <= max;
+    }
+
+    /** The three blocks in front of each of the Glade's doors. */
+    private static boolean inDoorway(net.minecraft.core.BlockPos at) {
+        for (int face = 0; face < 4; face++) {
+            int along = (face % 2 == 0 ? at.getX() : at.getZ()) - MazeBuilder.doorAlong(face);
+            int in = Math.abs((face % 2 == 0 ? at.getZ() : at.getX()) - MazeBuilder.faceLine(face));
+            if (in <= 3 && along >= MazeData.CORRIDOR_MIN && along <= MazeData.CORRIDOR_MAX) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -288,7 +304,20 @@ public final class MazeEvents {
             event.setCanceled(true);
             return;
         }
+        if (insideGlade(at) && fixture(at)) {
+            if (p != null) {
+                p.displayClientMessage(Component.literal(
+                        "§7That one stays where it is. §8Everybody needs it."), true);
+            }
+            event.setCanceled(true);
+            return;
+        }
         if (!insideGlade(at)) {
+            // The waystones are signposts, and look exactly like a mark.
+            if (MazeCourts.isFixture(at) || onGateWall(at)) {
+                event.setCanceled(true);
+                return;
+            }
             // A mark is not the maze. Signs, torches and a Builder's colours were
             // placeable and then permanent, so one torch on the wrong wall stayed
             // there for the life of the world and a chart could only ever be added
@@ -310,6 +339,19 @@ public final class MazeEvents {
             trackHoe(level, p, at, event.getState());
             salvage(level, p, at, event.getState());
         }
+    }
+
+    /** The things in the Glade that belong to all of it. The rest is yours to pull down. */
+    private static boolean fixture(net.minecraft.core.BlockPos at) {
+        return MazeStations.isStation(at) || GladeBuilder.tradeAt(at) != null || at.equals(GladeBuilder.mapTable())
+                || MazeBell.isTower(at) || MazeBuilder.isButtress(at);
+    }
+
+    /** The signs over a gate, and beside a door: part of the wall they are on. */
+    private static boolean onGateWall(net.minecraft.core.BlockPos at) {
+        int cx = Math.floorDiv(at.getX(), MazeData.CELL);
+        int cz = Math.floorDiv(at.getZ(), MazeData.CELL);
+        return cx < 0 || cz < 0 || cx >= MazeData.GRID || cz >= MazeData.GRID || DeadGlade.coversCell(cx, cz);
     }
 
     /** Anything a player was ever allowed to leave in a corridor. */
@@ -372,6 +414,11 @@ public final class MazeEvents {
         if (!jobs.is(p.getUUID(), MazeJobs.TRACKHOE)) {
             return;
         }
+        // Ripe, or it is only seed. Planting a potato, digging it straight back up
+        // and getting two was the fastest farm in the Glade.
+        if (!ripe(state) || carriedHere(level, at, state)) {
+            return;
+        }
         countFood(level, p, at, state);
         doubleHarvest(level, p, at, state);
         if (state.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop
@@ -400,6 +447,46 @@ public final class MazeEvents {
                 || block instanceof net.minecraft.world.level.block.NetherWartBlock
                 || block instanceof net.minecraft.world.level.block.SweetBerryBushBlock
                 || block instanceof net.minecraft.world.level.block.CocoaBlock;
+    }
+
+    private static boolean ripe(net.minecraft.world.level.block.state.BlockState state) {
+        var block = state.getBlock();
+        if (block instanceof net.minecraft.world.level.block.CropBlock crop) {
+            return crop.isMaxAge(state);
+        }
+        if (block instanceof net.minecraft.world.level.block.NetherWartBlock) {
+            return state.getValue(net.minecraft.world.level.block.NetherWartBlock.AGE) >= 3;
+        }
+        if (block instanceof net.minecraft.world.level.block.SweetBerryBushBlock) {
+            return state.getValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE) >= 2;
+        }
+        if (block instanceof net.minecraft.world.level.block.CocoaBlock) {
+            return state.getValue(net.minecraft.world.level.block.CocoaBlock.AGE) >= 2;
+        }
+        return true;
+    }
+
+    /** A melon or a pumpkin nobody grew: put down and picked up again. */
+    private static boolean carriedHere(ServerLevel level, net.minecraft.core.BlockPos at,
+                                       net.minecraft.world.level.block.state.BlockState state) {
+        var block = state.getBlock();
+        if (block instanceof net.minecraft.world.level.block.SugarCaneBlock) {
+            // Only what has grown: a stalk on a stalk.
+            return !(level.getBlockState(at.below()).getBlock()
+                    instanceof net.minecraft.world.level.block.SugarCaneBlock);
+        }
+        if (block != net.minecraft.world.level.block.Blocks.MELON
+                && block != net.minecraft.world.level.block.Blocks.PUMPKIN) {
+            return false;
+        }
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var by = level.getBlockState(at.relative(d));
+            if (by.getBlock() instanceof net.minecraft.world.level.block.AttachedStemBlock
+                    && by.getValue(net.minecraft.world.level.block.AttachedStemBlock.FACING) == d.getOpposite()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -435,9 +522,6 @@ public final class MazeEvents {
      * would have given, and a crop this code has never heard of still doubles
      * correctly. Anything else would be a hand-written table that drifts out of
      * date the first time a crop changes.
-     *
-     * <p>An unripe crop drops seeds, so this deliberately doubles that too - a
-     * Track-hoe who mis-times a harvest is still better at it than you are.
      */
     private static void doubleHarvest(ServerLevel level, ServerPlayer p, net.minecraft.core.BlockPos at,
                                       net.minecraft.world.level.block.state.BlockState state) {
@@ -487,13 +571,7 @@ public final class MazeEvents {
         }
     }
 
-    /**
-     * The dial on the Chart Floor.
-     *
-     * <p>A block you use rather than a command, because the floor is a place five
-     * people stand round and the person turning the page should be visibly the
-     * person turning the page.
-     */
+    /** Everything in here that does something when you right-click it. */
     @SubscribeEvent
     public static void onUseBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !isMaze(level)) {
@@ -520,7 +598,7 @@ public final class MazeEvents {
         // The trade board: right-click a post to read the trade and sign on.
         // No command, no chat - you click RUNNER and the screen asks if you
         // are sure, the way choosing who you are for a week deserves.
-        String post = tradePostAt(event.getPos());
+        String post = GladeBuilder.tradeAt(event.getPos());
         if (post != null) {
             com.jrpetty.aztecabyss.network.ModNetworking.sendTradeBoard(p, post);
             level.playSound(null, event.getPos(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,
@@ -528,35 +606,110 @@ public final class MazeEvents {
             event.setCanceled(true);
             return;
         }
-        // The trade desk and the order desk, so neither screen needs a command.
+        // The desks, so that no screen in here needs a command.
         if (MazeStations.onUse(level, p, event.getPos())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (event.getPos().equals(MazeBell.bell()) && p.isShiftKeyDown()) {
+            MazeBell.callRace(level, p);
+            event.setCanceled(true);
+            return;
+        }
+        if (level.getBlockState(event.getPos()).getBlock() instanceof net.minecraft.world.level.block.BedBlock) {
+            turnIn(level, p, event.getPos());
             event.setCanceled(true);
         }
     }
 
     /**
-     * Which trade's post this position belongs to, or null.
+     * Lying down.
      *
-     * <p>The whole post answers - the log column, the trade sign and the
-     * roster sign under it - because "click the sign" should not mean "click
-     * the exact sign, not the wood it hangs on".
+     * <p>There is no time in here that vanilla would call bedtime - the maze keeps
+     * its own - so a bed in it did the other thing beds do in strange places, and
+     * blew up the hut with whoever was in it. This puts you to bed properly, by the
+     * maze's night, and {@link MazeRuntime} brings the morning once everybody is.
      */
-    private static String tradePostAt(net.minecraft.core.BlockPos at) {
-        int oz = MazeData.SPAWN_Z + 5;
-        if (at.getZ() != oz && at.getZ() != oz + 1) {
-            return null;
+    private static void turnIn(ServerLevel level, ServerPlayer p, net.minecraft.core.BlockPos at) {
+        var bed = level.getBlockState(at);
+        var head = bed.getValue(net.minecraft.world.level.block.BedBlock.PART)
+                == net.minecraft.world.level.block.state.properties.BedPart.HEAD
+                ? at : at.relative(bed.getValue(net.minecraft.world.level.block.BedBlock.FACING));
+        MazeClock clock = MazeClock.get(level);
+        String no = !clock.isNight() ? "§7Not while there is light. §8You can sleep once the doors have shut."
+                : MazeRaid.active() ? "§cNot with that at the wall."
+                : clock.escapeUntil() > 0L ? "§6The way out is open. §7Go."
+                : !level.getBlockState(head).is(bed.getBlock())
+                        || level.getBlockState(head).getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)
+                        ? "§7There is somebody in it."
+                : p.isSleeping() || p.isPassenger() || !p.isAlive() ? "" : null;
+        if (no != null) {
+            if (!no.isEmpty()) {
+                p.displayClientMessage(Component.literal(no), true);
+            }
+            return;
         }
-        int y = at.getY() - MazeData.FLOOR_Y;
-        if (y < 0 || y > 4) {
-            return null;
+        p.startSleeping(head);
+        int up = 0;
+        for (ServerPlayer other : level.players()) {
+            up += other.isSleeping() || other.isSpectator() ? 0 : 1;
         }
-        int ox = MazeData.SPAWN_X - 8;
-        for (int i = 0; i < MazeJobs.ALL.size(); i++) {
-            if (at.getX() == ox + i * 3) {
-                return MazeJobs.ALL.get(i);
+        Component line = Component.literal(up == 0 ? "§7Everybody is down. §8Morning."
+                : "§7" + p.getGameProfile().getName() + " has turned in. §8" + up + " still up.");
+        for (ServerPlayer other : level.players()) {
+            other.displayClientMessage(line, true);
+        }
+    }
+
+    /** Vanilla gets you up again the moment it thinks it is day outside, which has nothing to do with it. */
+    @SubscribeEvent
+    public static void onSleeping(net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && isMaze(p.level())
+                && MazeClock.get(p.serverLevel()).isNight() && !MazeRaid.active()) {
+            event.setContinueSleeping(true);
+        }
+    }
+
+    /**
+     * Buckets.
+     *
+     * <p>Placing things in a corridor is refused, but a bucket is not placing
+     * something as far as the game is concerned, so nothing refused it - and water
+     * poured down a wall is a ladder to the top of it.
+     */
+    @SubscribeEvent
+    public static void onBucket(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !isMaze(level)
+                || !(event.getEntity() instanceof ServerPlayer p) || p.isCreative()
+                || !(event.getItemStack().getItem() instanceof net.minecraft.world.item.BucketItem)) {
+            return;
+        }
+        if (p.pick(6.0, 1.0F, true) instanceof net.minecraft.world.phys.BlockHitResult hit) {
+            var near = hit.getBlockPos();
+            var on = near.relative(hit.getDirection());
+            if (insideGlade(near) && insideGlade(on) && on.getY() <= BUILD_CEILING) {
+                return;
             }
         }
-        return null;
+        p.displayClientMessage(Component.literal("§7Not out here. §8Water stays in the Glade."), true);
+        event.setCanceled(true);
+        p.inventoryMenu.sendAllDataToRemote();
+    }
+
+    /** Nothing that goes off in here takes the walls with it. */
+    @SubscribeEvent
+    public static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
+        if (isMaze(event.getLevel())) {
+            event.getAffectedBlocks().clear();
+        }
+    }
+
+    /** Bone meal is for the field. On a corridor floor it grows a carpet of moss up to the walls and over the paving. */
+    @SubscribeEvent
+    public static void onBoneMeal(net.neoforged.neoforge.event.entity.player.BonemealEvent event) {
+        if (isMaze(event.getLevel()) && !insideGlade(event.getPos())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -595,63 +748,18 @@ public final class MazeEvents {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
+        // For whoever runs the server, and nobody else. Everything a player does in
+        // here is a door, a desk, a sign or a key: the portal lets you in, the hub
+        // lets you out, and the rest is in the Longhouse.
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("maze")
-                // Bare /maze opens the hub - the one screen that holds the rest.
-                // Everything below still answers by name, because a printed
-                // sheet is the only version that works over a shoulder.
-                .executes(ctx -> hub(ctx.getSource()))
-                .then(Commands.literal("hub").executes(ctx -> hub(ctx.getSource())))
+                .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("enter").executes(ctx -> enter(ctx.getSource())))
                 .then(Commands.literal("leave").executes(ctx -> leave(ctx.getSource())))
                 .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
                 .then(Commands.literal("section").executes(ctx -> section(ctx.getSource())))
-                .then(Commands.literal("map").executes(ctx -> chart(ctx.getSource())))
-                .then(Commands.literal("job")
-                        .executes(ctx -> jobInfo(ctx.getSource()))
-                        .then(Commands.literal(MazeJobs.RUNNER)
-                                .executes(ctx -> takeJob(ctx.getSource(), MazeJobs.RUNNER)))
-                        .then(Commands.literal(MazeJobs.BUILDER)
-                                .executes(ctx -> takeJob(ctx.getSource(), MazeJobs.BUILDER)))
-                        .then(Commands.literal(MazeJobs.MEDJACK)
-                                .executes(ctx -> takeJob(ctx.getSource(), MazeJobs.MEDJACK)))
-                        .then(Commands.literal(MazeJobs.TRACKHOE)
-                                .executes(ctx -> takeJob(ctx.getSource(), MazeJobs.TRACKHOE))))
-                .then(Commands.literal("jobs").executes(ctx -> roster(ctx.getSource())))
-                .then(Commands.literal("skills")
-                        .executes(ctx -> skills(ctx.getSource()))
-                        .then(Commands.literal("text").executes(ctx -> skillsText(ctx.getSource()))))
-                .then(Commands.literal("learn")
-                        .then(Commands.argument("skill", com.mojang.brigadier.arguments.StringArgumentType.word())
-                                .executes(ctx -> learn(ctx.getSource(),
-                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "skill")))))
-                .then(Commands.literal("forget").executes(ctx -> forget(ctx.getSource())))
-                .then(Commands.literal("bandage").executes(ctx -> bandage(ctx.getSource())))
-                .then(Commands.literal("order")
-                        .executes(ctx -> orderScreen(ctx.getSource()))
-                        .then(Commands.literal("text").executes(ctx -> orderSheet(ctx.getSource())))
-                        .then(Commands.literal("clear").executes(ctx -> orderClear(ctx.getSource())))
-                        .then(Commands.literal("cancel")
-                                .then(Commands.argument("item", com.mojang.brigadier.arguments.StringArgumentType.word())
-                                        .executes(ctx -> orderCancel(ctx.getSource(),
-                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "item")))))
-                        .then(Commands.argument("item", com.mojang.brigadier.arguments.StringArgumentType.word())
-                                .executes(ctx -> orderAdd(ctx.getSource(),
-                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "item"), 1))
-                                .then(Commands.argument("qty", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
-                                        .executes(ctx -> orderAdd(ctx.getSource(),
-                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "item"),
-                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "qty"))))))
-                .then(Commands.literal("work").executes(ctx -> workSheet(ctx.getSource())))
-                .then(Commands.literal("treat").executes(ctx -> treat(ctx.getSource())))
-                .then(Commands.literal("rations").executes(ctx -> rations(ctx.getSource())))
-                .then(Commands.literal("rebuild").requires(src -> src.hasPermission(2))
-                        .executes(ctx -> rebuild(ctx.getSource())))
-                .then(Commands.literal("leaderboard").executes(ctx -> leaderboard(ctx.getSource())))
-                .then(Commands.literal("top").executes(ctx -> leaderboard(ctx.getSource())))
-                .then(Commands.literal("stop").executes(ctx -> stop(ctx.getSource())))
-                .then(Commands.literal("griever").requires(src -> src.hasPermission(2))
-                        .executes(ctx -> spawnGriever(ctx.getSource())))
-                .then(Commands.literal("race").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("rebuild").executes(ctx -> rebuild(ctx.getSource())))
+                .then(Commands.literal("griever").executes(ctx -> spawnGriever(ctx.getSource())))
+                .then(Commands.literal("race")
                         .then(Commands.literal("start").executes(ctx -> raceStart(ctx.getSource())))
                         .then(Commands.literal("stop").executes(ctx -> raceStop(ctx.getSource()))));
         event.getDispatcher().register(root);
@@ -701,10 +809,8 @@ public final class MazeEvents {
             rs.setHome(player.blockPosition(), player.level().dimension());
             player.setData(com.jrpetty.aztecabyss.registry.ModAttachments.RUN_STATE, rs);
         }
-        // Nobody inside means the last attempt ended - everyone died or everyone
-        // left. Re-roll the way out before this runner arrives, so a wipe costs
-        // you the route you had learned. The maze itself is untouched: whatever
-        // was built or broken in there is exactly where it was left.
+        // Nobody inside, and nobody away who is coming back to it, means the last
+        // attempt ended. Settle that before this runner arrives.
         if (maze.players().isEmpty()) {
             MazeRuntime.rerollAfterWipe(maze);
         }
@@ -712,21 +818,10 @@ public final class MazeEvents {
                 new Vec3(MazeData.SPAWN_X + 0.5, MazeData.SPAWN_Y, MazeData.SPAWN_Z + 0.5),
                 Vec3.ZERO, 0.0F, 0.0F, DimensionTransition.DO_NOTHING));
         player.displayClientMessage(Component.literal(
-                "§2§lTHE GLADE§r §7— " + MazeRuntime.status(maze)), false);
+                "§2§lTHE GLADE§r §7— " + MazeRuntime.welcome(maze)), false);
         return true;
     }
 
-
-    /** Bare {@code /maze}: answers with the hub sheet, which opens the screen. */
-    private static int hub(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !isMaze(src.getLevel())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
-        }
-        com.jrpetty.aztecabyss.network.ModNetworking.sendMazeHub(player);
-        return 1;
-    }
 
     private static int enter(CommandSourceStack src) {
         ServerPlayer player = src.getPlayer();
@@ -738,10 +833,10 @@ public final class MazeEvents {
 
     private static int leave(CommandSourceStack src) {
         ServerPlayer player = src.getPlayer();
-        if (player == null || player.getServer() == null) {
+        if (player == null || player.getServer() == null || !isMaze(player.level())) {
             return 0;
         }
-        returnToTeleporter(player);
+        onHubAction(player, com.jrpetty.aztecabyss.network.MazeHubActionPayload.LEAVE);
         return 1;
     }
 
@@ -793,39 +888,6 @@ public final class MazeEvents {
         return 1;
     }
 
-    /**
-     * {@code /maze map} - what the Glade knows.
-     *
-     * <p>Drawn in chat rather than on an item, because a real filled map would
-     * show terrain the maze does not have - every cell is the same stone - and
-     * would need a renderer to say the one thing that matters, which is whether
-     * anybody has been down there. Blocks in chat say it directly.
-     */
-    private static int chart(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeCharts charts = MazeCharts.get(src.getServer());
-        int mine = charts.myPercent(player.getUUID());
-        int all = charts.gladePercent();
-
-        src.sendSuccess(() -> Component.literal(
-                "§6— THE MAP ROOM —  §7you §f" + mine + "%§7, the Glade §f" + all + "%"), false);
-        for (String row : charts.render(player, 21)) {
-            src.sendSuccess(() -> Component.literal(row), false);
-        }
-        int[] sec = charts.sectionPercent();
-        src.sendSuccess(() -> Component.literal(
-                "§7NW §f" + sec[0] + "%  §7NE §f" + sec[1]
-                        + "%  §7SW §f" + sec[2] + "%  §7SE §f" + sec[3] + "%"), false);
-        src.sendSuccess(() -> Component.literal(
-                "§8█ yours   ▓ brought back by others   §e✚§8 marked   · unknown   ▒ the Glade"), false);
-        src.sendSuccess(() -> Component.literal(
-                "§8The Chart Floor in the Glade shows the same thing, walkable, live."), false);
-        return 1;
-    }
-
     // ------------------------------------------------------------------
     // The requisition slate
     // ------------------------------------------------------------------
@@ -852,28 +914,15 @@ public final class MazeEvents {
                         "§cYou can only leave from the Glade. §7Get back inside first."), false);
                 return;
             }
+            // Going out by the front door is leaving. The game carries on without
+            // you if there is anybody else in it, and ends if there is not.
+            boolean last = level.players().size() <= 1;
+            MazeClock.get(level).gone(player.getUUID());
             returnToTeleporter(player);
-            player.displayClientMessage(Component.literal(
-                    "§7You leave the Glade. §8The maze will be there when you come back."), false);
+            player.displayClientMessage(Component.literal(last
+                    ? "§7You were the last one in there. §8It starts again from the first day."
+                    : "§7You leave the Glade. §8They are still in there."), false);
         }
-    }
-
-    /**
-     * Opens the slate.
-     *
-     * <p>The chat sheet is still there under {@code /maze order text}, for the
-     * same reason the trade sheet kept its own: a printed list is the only
-     * version you can read back after the screen is closed, and it is the only
-     * version that works if somebody is looking over your shoulder.
-     */
-    private static int orderScreen(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !isMaze(src.getLevel())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
-        }
-        com.jrpetty.aztecabyss.network.ModNetworking.sendOrders(player);
-        return 1;
     }
 
     /**
@@ -921,82 +970,6 @@ public final class MazeEvents {
         com.jrpetty.aztecabyss.network.ModNetworking.sendOrders(player);
     }
 
-    private static int orderSheet(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !isMaze(src.getLevel())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
-        }
-        ServerLevel level = src.getLevel();
-        MazeOrders orders = MazeOrders.get(level);
-        int pool = MazeOrders.pool(level);
-        int left = MazeOrders.remaining(level);
-
-        src.sendSuccess(() -> Component.literal(
-                "§6— THE GLADE'S SLATE — §f" + left + "§7 of §f" + pool + "§7 credits left"), false);
-        src.sendSuccess(() -> Component.literal(
-                "§8" + MazeOrders.fromHeads(level) + " for " + orders.heads() + " heads §8+ "
-                        + MazeDayWork.totalCredits(level) + " day's work §8+ "
-                        + orders.totalBounty() + " bounties"), false);
-
-        var slate = orders.slate(player.getUUID());
-        if (!slate.isEmpty()) {
-            src.sendSuccess(() -> Component.literal("§7On order:"), false);
-            for (var line : slate.entrySet()) {
-                MazeOrders.Entry e = MazeOrders.entry(line.getKey());
-                if (e != null) {
-                    src.sendSuccess(() -> Component.literal("  §f" + line.getValue() + "× §7"
-                            + e.display() + " §8(" + (e.cost() * line.getValue()) + ")"), false);
-                }
-            }
-        }
-        src.sendSuccess(() -> Component.literal(
-                "§7Catalogue §8— /maze order <id> [qty]"), false);
-        StringBuilder row = new StringBuilder();
-        int n = 0;
-        for (MazeOrders.Entry e : MazeOrders.catalogue()) {
-            row.append("§f").append(e.id()).append(" §8").append(e.cost()).append("§7  ");
-            if (++n % 5 == 0) {
-                String text = row.toString();
-                src.sendSuccess(() -> Component.literal("  " + text), false);
-                row.setLength(0);
-            }
-        }
-        if (row.length() > 0) {
-            String text = row.toString();
-            src.sendSuccess(() -> Component.literal("  " + text), false);
-        }
-        src.sendSuccess(() -> Component.literal(
-                "§8No weapons, tools or armour — order the materials and make them."), false);
-        return 1;
-    }
-
-    private static int orderAdd(CommandSourceStack src, String id, int qty) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !isMaze(src.getLevel())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
-        }
-        MazeOrders.Entry e = MazeOrders.entry(id);
-        if (e == null) {
-            src.sendFailure(Component.literal("Nothing called that. §8/maze order"));
-            return 0;
-        }
-        ServerLevel level = src.getLevel();
-        MazeOrders orders = MazeOrders.get(level);
-        String why = orders.add(level, player.getUUID(), e, qty);
-        if (why != null) {
-            src.sendFailure(Component.literal(why));
-            return 0;
-        }
-        announceOrder(level, player, e, qty);
-        int left = MazeOrders.remaining(level);
-        src.sendSuccess(() -> Component.literal(
-                "§a+ §f" + qty + "× " + e.display() + " §8(" + (e.cost() * qty) + ") §7— "
-                        + left + " left in the pot"), false);
-        return 1;
-    }
-
     /**
      * Telling the Glade what somebody just spent their shared money on.
      *
@@ -1022,129 +995,9 @@ public final class MazeEvents {
         }
     }
 
-    /**
-     * How your day is going, in the only terms the pool cares about.
-     *
-     * <p>A quota you cannot see is a quota nobody works toward. This is the
-     * screen for "am I nearly there", and it is deliberately blunt about the
-     * fact that the credits are the Glade's rather than yours.
-     */
-    private static int workSheet(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !isMaze(src.getLevel())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
-        }
-        ServerLevel level = src.getLevel();
-        String job = MazeJobs.get(level).jobOf(player.getUUID());
-        if (job == null) {
-            src.sendFailure(Component.literal("Take a trade first. §8The board by the bell."));
-            return 0;
-        }
-        MazeDayWork work = MazeDayWork.get(level);
-        int done = work.unitsOf(player.getUUID());
-        int quota = MazeDayWork.quotaFor(job);
-        int credits = work.creditsOf(level, player.getUUID());
-        int max = MazeDayWork.maxCredits();
-
-        src.sendSuccess(() -> Component.literal(
-                "§6— YOUR DAY — §7" + MazeJobs.display(job)), false);
-        src.sendSuccess(() -> Component.literal(
-                "§f" + done + "§7/§f" + quota + " §8" + MazeDayWork.unitName(job)), false);
-        // A bar, because a fraction is a number and a bar is a feeling.
-        int filled = quota <= 0 ? 0 : Math.min(20, done * 20 / quota);
-        StringBuilder bar = new StringBuilder("§a");
-        for (int i = 0; i < 20; i++) {
-            if (i == filled) {
-                bar.append("§8");
-            }
-            bar.append('|');
-        }
-        src.sendSuccess(() -> Component.literal(bar.toString()), false);
-        src.sendSuccess(() -> Component.literal(
-                "§7Worth §a+" + credits + "§7 of a possible §f" + max
-                        + "§7 to the Glade's pot."), false);
-        src.sendSuccess(() -> Component.literal(
-                "§8The pot stands at " + MazeOrders.remaining(level) + " of "
-                        + MazeOrders.pool(level) + ". §8/maze order"), false);
-        int carrying = MazeNotes.carrying(player.getUUID());
-        if (carrying > 0) {
-            // The number a Runner actually weighs "push on or turn back" against.
-            src.sendSuccess(() -> Component.literal(
-                    "§b✎ Carrying §f" + carrying + "§b cells unfiled §8— they bank at the door,"
-                            + " and fall where you fall."), false);
-        }
-        return 1;
-    }
-
-    private static int orderCancel(CommandSourceStack src, String id) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        int removed = MazeOrders.get(src.getLevel()).cancel(player.getUUID(), id);
-        if (removed == 0) {
-            src.sendFailure(Component.literal("That is not on your slate."));
-            return 0;
-        }
-        src.sendSuccess(() -> Component.literal("§7Taken off — §f" + removed + "§7 refunded."), false);
-        return 1;
-    }
-
-    private static int orderClear(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeOrders.get(src.getLevel()).clear(player.getUUID());
-        src.sendSuccess(() -> Component.literal("§7Slate wiped."), false);
-        return 1;
-    }
-
     // ------------------------------------------------------------------
     // Jobs
     // ------------------------------------------------------------------
-
-    /** What you are, what it gives you, and what the next level gives you. */
-    private static int jobInfo(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        String job = jobs.jobOf(player.getUUID());
-        if (job == null) {
-            src.sendSuccess(() -> Component.literal("§6— THE JOB BOARD —"), false);
-            for (String j : MazeJobs.ALL) {
-                src.sendSuccess(() -> Component.literal(
-                        "  " + MazeJobs.display(j)), false);
-                src.sendSuccess(() -> Component.literal("    " + MazeJobs.blurb(j)), false);
-            }
-            src.sendSuccess(() -> Component.literal(
-                    "§8Changing your mind is free — every job keeps its own experience."), false);
-            return 1;
-        }
-        int rank = jobs.levelOf(player.getUUID(), job);
-        int next = jobs.toNext(player.getUUID(), job);
-        src.sendSuccess(() -> Component.literal(
-                MazeJobs.display(job) + " §8lv" + rank + " §7— " + MazeJobs.perkLine(job, rank)), false);
-        src.sendSuccess(() -> Component.literal(next < 0
-                ? "§8Top of the trade."
-                : "§7" + next + " more and you make level " + (rank + 1) + "§7: §f"
-                        + MazeJobs.perkLine(job, rank + 1)), false);
-        src.sendSuccess(() -> Component.literal(
-                "§7The larder holds §f" + jobs.larder() + "§7. §8/maze rations"), false);
-        return 1;
-    }
-
-    private static int takeJob(CommandSourceStack src, String job) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null) {
-            return 0;
-        }
-        chooseTrade(player, job);
-        return 1;
-    }
 
     /**
      * Signs somebody on to a trade - the confirm button on the board screen,
@@ -1158,9 +1011,13 @@ public final class MazeEvents {
             return;
         }
         MazeJobs jobs = MazeJobs.get(player.getServer());
+        String before = jobs.jobOf(player.getUUID());
         if (!jobs.setJob(player.getUUID(), job)) {
             player.displayClientMessage(Component.literal("§7You already are one."), false);
             return;
+        }
+        if (before != null && player.getServer().getLevel(AztecAbyssConstants.MAZE_LEVEL_KEY) != null) {
+            MazeDayWork.get(player.getServer()).changedTrade(player.getUUID(), before, job);
         }
         // Let go of them now, not on the next second's tick: the screen has
         // already closed, and being stood back on the spot for a step taken
@@ -1181,36 +1038,6 @@ public final class MazeEvents {
                                 + MazeJobs.display(job) + "§7 now."), false);
             }
         }
-    }
-
-    private static int roster(CommandSourceStack src) {
-        if (src.getServer() == null) {
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        src.sendSuccess(() -> Component.literal("§6— THE GLADE —"), false);
-        for (String row : jobs.roster(src.getServer())) {
-            src.sendSuccess(() -> Component.literal("  " + row), false);
-        }
-        src.sendSuccess(() -> Component.literal(
-                "§7Larder §f" + jobs.larder()), false);
-        return 1;
-    }
-
-    /**
-     * A Med-jack working on somebody.
-     *
-     * <p>Range is deliberately short. Treating from across the Glade would make
-     * the job a command rather than a thing you do, and the point of it is that
-     * somebody has to physically get to a runner who is dying on the grass.
-     */
-    private static int treat(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || !(src.getLevel() instanceof ServerLevel level) || !isMaze(level)) {
-            src.sendFailure(Component.literal("Only inside the maze."));
-            return 0;
-        }
-        return treat(player, level, null) ? 1 : 0;
     }
 
     /**
@@ -1316,24 +1143,6 @@ public final class MazeEvents {
     }
 
     /**
-     * The skill sheet.
-     *
-     * <p>Shows only your own trade's skills. A list of twelve things you cannot
-     * take is a list nobody reads, and the point of the sheet is the decision
-     * between three of them.
-     */
-    private static int skills(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        // The sheet is a screen now. Twelve lines of chat is not a place anybody
-        // compares three options and picks one.
-        com.jrpetty.aztecabyss.network.ModNetworking.sendSkills(player);
-        return 1;
-    }
-
-    /**
      * A click on the trade sheet.
      *
      * <p>The screen names a skill and nothing else; every check the command made
@@ -1378,103 +1187,33 @@ public final class MazeEvents {
         com.jrpetty.aztecabyss.network.ModNetworking.sendSkills(player);
     }
 
-    /** The old chat sheet, kept behind {@code /maze skills text} for servers with no client mod. */
-    private static int skillsText(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        MazeSkills skills = MazeSkills.get(src.getServer());
-        String job = jobs.jobOf(player.getUUID());
-        if (job == null) {
-            src.sendFailure(Component.literal("Take a job first. §8The board by the bell."));
-            return 0;
-        }
-        int spare = skills.available(jobs, player.getUUID(), job);
-        int need = MazeSkills.costPerPoint(job);
-        int have = jobs.xpOf(player.getUUID(), job);
-        src.sendSuccess(() -> Component.literal(
-                MazeJobs.display(job) + " §8— §f" + spare + "§7 point" + (spare == 1 ? "" : "s")
-                        + " spare §8(" + (have % need) + "/" + need + " toward the next)"), false);
-        for (MazeSkills.Skill s : MazeSkills.forJob(job)) {
-            int rank = skills.rank(player.getUUID(), s.id());
-            String bar = "§a" + "●".repeat(rank) + "§8" + "○".repeat(MazeSkills.MAX_RANK - rank);
-            src.sendSuccess(() -> Component.literal(
-                    "  " + bar + " §f" + s.display() + " §8/maze learn " + s.id()), false);
-            src.sendSuccess(() -> Component.literal("      §7" + s.ranks()[
-                    Math.min(rank, MazeSkills.MAX_RANK - 1)]), false);
-        }
-        src.sendSuccess(() -> Component.literal(
-                "§8/maze forget puts every point in this trade back, free."), false);
-        return 1;
-    }
-
-    private static int learn(CommandSourceStack src, String id) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeSkills.Skill skill = MazeSkills.byId(id);
-        if (skill == null) {
-            src.sendFailure(Component.literal("No such skill. §8/maze skills"));
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        MazeSkills skills = MazeSkills.get(src.getServer());
-        String why = skills.learn(jobs, player.getUUID(), skill);
-        if (why != null) {
-            src.sendFailure(Component.literal(why));
-            return 0;
-        }
-        int rank = skills.rank(player.getUUID(), skill.id());
-        src.sendSuccess(() -> Component.literal(
-                "§a✦ " + skill.display() + " §f" + rank + "§7 — " + skill.ranks()[rank - 1]), false);
-        return 1;
-    }
-
-    private static int forget(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        String job = jobs.jobOf(player.getUUID());
-        if (job == null) {
-            src.sendFailure(Component.literal("You have no trade to forget."));
-            return 0;
-        }
-        int back = MazeSkills.get(src.getServer()).forget(player.getUUID(), job);
-        src.sendSuccess(() -> Component.literal(
-                "§7Unlearned. §f" + back + "§7 point" + (back == 1 ? "" : "s") + " back."), false);
-        return 1;
-    }
-
     /**
-     * Rolling bandages.
+     * The medical bench.
      *
-     * <p>Made at a command rather than a bench because a bandage that needs a
-     * registered item needs a model and a texture this mod does not have, and the
-     * serum already established that a potion is the honest way to ship a
-     * consumable here. It also means the Med-jack's advantage can live in the
-     * making rather than in a second recipe nobody would find.
+     * <p>A Med-jack who uses it with somebody Changing beside them sees to that
+     * first - themselves included, because a Glade with one person in it has a
+     * Med-jack with nobody else to be. Otherwise it rolls bandages, for anybody:
+     * a Med-jack simply gets more out of the same cloth.
      */
-    private static int bandage(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null || !isMaze(player.level())) {
-            src.sendFailure(Component.literal("Only in the maze."));
-            return 0;
+    static void useBench(ServerLevel level, ServerPlayer player) {
+        MazeJobs jobs = MazeJobs.get(level);
+        boolean medjack = jobs.is(player.getUUID(), MazeJobs.MEDJACK);
+        if (medjack) {
+            double reach = 5.0 + MazeSkills.rankOf(level, player.getUUID(), "steady") * 2.0;
+            for (ServerPlayer other : level.players()) {
+                if (MazeSting.isChanging(other.getUUID()) && other.distanceToSqr(player) <= reach * reach) {
+                    treat(player, level, null);
+                    return;
+                }
+            }
         }
-        ServerLevel level = src.getLevel();
         if (MazeBandage.count(player, net.minecraft.world.item.Items.STRING) < MazeBandage.STRING_COST
                 || MazeBandage.count(player, net.minecraft.world.item.Items.PAPER) < MazeBandage.PAPER_COST) {
-            src.sendFailure(Component.literal(
-                    "Not enough to work with — §f" + MazeBandage.STRING_COST + " string §7and §f"
-                            + MazeBandage.PAPER_COST + " paper§7."));
-            return 0;
+            player.displayClientMessage(Component.literal(
+                    "§7Bandages take §f" + MazeBandage.STRING_COST + " string§7 and §f"
+                            + MazeBandage.PAPER_COST + " paper§7."), true);
+            return;
         }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        boolean medjack = jobs.is(player.getUUID(), MazeJobs.MEDJACK);
         MazeBandage.take(player, net.minecraft.world.item.Items.STRING, MazeBandage.STRING_COST);
         MazeBandage.take(player, net.minecraft.world.item.Items.PAPER, MazeBandage.PAPER_COST);
 
@@ -1489,9 +1228,10 @@ public final class MazeEvents {
             // bench is paid for the morning rather than for the batch.
             MazeDayWork.get(level).add(level, player, MazeJobs.MEDJACK, made);
         }
-        src.sendSuccess(() -> Component.literal(
-                "§f✚ " + made + " bandages." + (medjack ? " §8Half again, because you know how." : "")), false);
-        return 1;
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.UI_LOOM_TAKE_RESULT,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.9F, 1.1F);
+        player.displayClientMessage(Component.literal(
+                "§f✚ " + made + " bandages." + (medjack ? " §8Half again, because you know how." : "")), true);
     }
 
     /**
@@ -1501,26 +1241,25 @@ public final class MazeEvents {
      * worth more coming out of the larder than it was going in - otherwise the
      * shared store is a worse inventory and nobody uses it.
      */
-    private static int rations(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null || src.getServer() == null) {
-            return 0;
-        }
-        MazeJobs jobs = MazeJobs.get(src.getServer());
-        int provisions = MazeSkills.rankOf(src.getLevel(), player.getUUID(), "provisions");
+    static void drawRations(ServerLevel level, ServerPlayer player) {
+        MazeJobs jobs = MazeJobs.get(level);
+        int provisions = MazeSkills.rankOf(level, player.getUUID(), "provisions");
         int cost = provisions >= 3 ? 3 : 4;
         if (!jobs.draw(cost)) {
-            src.sendFailure(Component.literal(
-                    "The larder is near empty — §f" + jobs.larder()
-                            + "§7. Somebody has to work the field."));
-            return 0;
+            player.displayClientMessage(Component.literal(
+                    "§7The larder is down to §f" + jobs.larder()
+                            + "§7. §8It fills as a Track-hoe brings in the field."), true);
+            level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BARREL_CLOSE,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 0.9F);
+            return;
         }
         player.getInventory().placeItemBackInInventory(
                 new net.minecraft.world.item.ItemStack(
                         net.minecraft.world.item.Items.BREAD, 3 + provisions));
-        src.sendSuccess(() -> Component.literal(
-                "§7Rations drawn. §8The larder holds " + jobs.larder() + "."), false);
-        return 1;
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BARREL_OPEN,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.0F);
+        player.displayClientMessage(Component.literal(
+                "§7Rations drawn. §8The larder holds " + jobs.larder() + "."), true);
     }
 
     private static int status(CommandSourceStack src) {
@@ -1533,10 +1272,7 @@ public final class MazeEvents {
         return 1;
     }
 
-    /**
-     * Dying in the maze costs time, not the run. The runner is put back in the
-     * Glade with their clock still going and a penalty on it.
-     */
+    /** Dying in here is the end of it: the trip, the run, and your place in the game. */
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -1554,6 +1290,7 @@ public final class MazeEvents {
             MazeNotes.drop(sl, player);
         }
         MazeRuns.onDeath(player);
+        MazeClock.get(level).gone(player.getUUID());
         MazeRace.dropOut(level, player.getUUID());
         // Before the tally is wiped, because the tally is what decides this.
         // Somebody who reached the fourth sting does not simply die - what the
@@ -1657,14 +1394,18 @@ public final class MazeEvents {
     /**
      * A Griever landing a hit adds to the tally. Four is what turns it - so a
      * hit is a cost, not a verdict, until the fourth one.
+     *
+     * <p>Counted once it has done some harm. It used to count on the swing, so a
+     * blow caught square on a shield still put venom in whoever was behind it.
      */
     @SubscribeEvent
-    public static void onStung(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+    public static void onStung(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !(player.level() instanceof ServerLevel level) || !isMaze(level)) {
             return;
         }
-        if (event.getSource().getEntity() instanceof net.minecraft.world.entity.Mob mob
+        if (event.getNewDamage() > 0.0F
+                && event.getSource().getEntity() instanceof net.minecraft.world.entity.Mob mob
                 && Griever.isGriever(mob)) {
             MazeSting.onStung(level, player);
         }
@@ -1677,10 +1418,29 @@ public final class MazeEvents {
                 || !(player.level() instanceof ServerLevel level) || !isMaze(level)) {
             return;
         }
-        if (event.getItem().is(net.minecraft.world.item.Items.POTION)
-                && event.getItem().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+        if (MazeSerum.is(event.getItem())) {
             MazeSting.cure(level, player);
         }
+    }
+
+    /**
+     * Logging back in, inside.
+     *
+     * <p>If the game they were in is still going they are exactly where they left
+     * themselves. If it finished without them, this one is somebody else's, or
+     * nobody's, and it starts in the Glade like it does for everyone.
+     */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(player.level() instanceof ServerLevel level) || !isMaze(level) || !player.isAlive()
+                || MazeClock.get(level).holdsPlaceFor(player.getUUID())) {
+            return;
+        }
+        player.teleportTo(level, MazeData.SPAWN_X + 0.5, MazeData.SPAWN_Y, MazeData.SPAWN_Z + 0.5,
+                java.util.Set.of(), 0.0F, 0.0F);
+        player.displayClientMessage(Component.literal(
+                "§7That game ended while you were away. §fThis is a new one."), false);
     }
 
     /** A dead Griever leaves the colour team, and sometimes a serum. */
@@ -1714,7 +1474,7 @@ public final class MazeEvents {
                     p.displayClientMessage(Component.literal(
                             "§6§l✦ " + killer.getGameProfile().getName()
                                     + " KILLED A GRIEVER §r§7— §f+" + bounty
-                                    + "§7 points on tomorrow's slate"), false);
+                                    + "§7 credits on tomorrow's slate"), false);
                     level.playSound(null, p.blockPosition(),
                             net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,
                             net.minecraft.sounds.SoundSource.PLAYERS, 1.2F, 0.8F);
@@ -1726,7 +1486,7 @@ public final class MazeEvents {
     private static int raceStart(CommandSourceStack src) {
         ServerLevel maze = src.getServer().getLevel(AztecAbyssConstants.MAZE_LEVEL_KEY);
         if (maze == null || !MazeRace.start(maze)) {
-            src.sendFailure(Component.literal("Cannot start a race — nobody is in the maze, or one is already running."));
+            src.sendFailure(Component.literal("Cannot start a race: nobody is in the maze, or one is already running."));
             return 0;
         }
         return 1;
@@ -1780,39 +1540,6 @@ public final class MazeEvents {
             // second later when the runtime notices, and never as chat.
             MazeInduction.arrived(p.serverLevel(), p);
         }
-    }
-
-    private static int leaderboard(CommandSourceStack src) {
-        java.util.List<MazeRuns.Record> top = MazeRuns.get(src.getServer()).top();
-        if (top.isEmpty()) {
-            src.sendSuccess(() -> Component.literal("§7Nobody has escaped the maze yet."), false);
-            return 1;
-        }
-        MazeRace race = MazeRace.get(src.getServer());
-        if (race.recordSeconds() > 0) {
-            src.sendSuccess(() -> Component.literal("§6🏁 Race record: §f" + race.recordName()
-                    + " §b" + MazeRuns.format(race.recordSeconds())), false);
-        }
-        src.sendSuccess(() -> Component.literal("§6§l✦ FASTEST ESCAPES ✦"), false);
-        for (int i = 0; i < top.size(); i++) {
-            MazeRuns.Record r = top.get(i);
-            int rank = i + 1;
-            src.sendSuccess(() -> Component.literal("§e#" + rank + " §f" + r.name()
-                    + " §b" + MazeRuns.format(r.seconds())
-                    + " §7(day " + r.day() + ", " + r.layout()
-                    + (r.deaths() > 0 ? ", " + r.deaths() + " deaths" : "") + ")"), false);
-        }
-        return 1;
-    }
-
-    private static int stop(CommandSourceStack src) {
-        ServerPlayer player = src.getPlayer();
-        if (player == null) {
-            return 0;
-        }
-        MazeRuns.abandon(player.getUUID());
-        src.sendSuccess(() -> Component.literal("§7Run abandoned."), false);
-        return 1;
     }
 
     private static int spawnGriever(CommandSourceStack src) {

@@ -125,8 +125,8 @@ public final class MazeSting {
 
         player.displayClientMessage(Component.literal("§4§lTHE CHANGING"), false);
         player.displayClientMessage(Component.literal(
-                "§cThe fourth one took. §7Serum, or the Glade — you have "
-                        + CHANGING_SECONDS + " seconds before it starts killing you."), false);
+                "§cThat one took. §7Serum cures it and the Glade holds it off — you have "
+                        + CHANGING_SECONDS + " seconds to reach one of them."), false);
         level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_ROAR,
                 SoundSource.PLAYERS, 1.4F, 0.4F);
     }
@@ -154,6 +154,15 @@ public final class MazeSting {
                 player.hurt(level.damageSources().wither(), DEATH_TICK_DAMAGE);
                 player.displayClientMessage(Component.literal(
                         "§4§lYou are turning."), true);
+                continue;
+            }
+            // The clearing holds it where it is. It says so on the way in, and it
+            // used not to be true: "serum, or the Glade" was a choice between a
+            // cure and somewhere nice to die.
+            if (MazeData.inGlade(player.blockPosition().getX() / MazeData.CELL,
+                    player.blockPosition().getZ() / MazeData.CELL)) {
+                player.displayClientMessage(Component.literal(
+                        "§6THE CHANGING §8— §7held at §f" + left + "s§7. It will not hold out there. §fFind a serum."), true);
                 continue;
             }
             int now = left - 1;

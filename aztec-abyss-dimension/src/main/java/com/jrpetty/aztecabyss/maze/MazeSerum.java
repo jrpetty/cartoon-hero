@@ -35,7 +35,29 @@ public final class MazeSerum {
     /** One in this many Grievers is worth cutting open. */
     private static final int DROP_CHANCE = 4;
 
+    private static final String NAME = "§2§lGriever Serum";
+    private static final String MARK = "aztecabyss_serum";
+
     private MazeSerum() {
+    }
+
+    /**
+     * Whether this is the real thing.
+     *
+     * <p>Any potion with a name on it used to do, which included every bandage in
+     * the Glade - so the Changing was cured by two bits of string and some paper.
+     */
+    public static boolean is(ItemStack stack) {
+        if (!stack.is(Items.POTION)) {
+            return false;
+        }
+        if (stack.getOrDefault(DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getBoolean(MARK)) {
+            return true;
+        }
+        // One made before they were marked.
+        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        return name != null && NAME.equals(name.getString());
     }
 
     /** The serum itself. */
@@ -51,7 +73,9 @@ public final class MazeSerum {
                         new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0, false, true),
                         new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300, 1, false, true))));
         stack.set(DataComponents.CUSTOM_NAME,
-                Component.literal("§2§lGriever Serum"));
+                Component.literal(NAME));
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, stack,
+                tag -> tag.putBoolean(MARK, true));
         stack.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
                 List.of(Component.literal("§7Fifteen seconds they cannot see you."),
                         Component.literal("§8Cut from something that nearly had you."))));

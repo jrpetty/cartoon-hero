@@ -77,19 +77,19 @@ public final class MazeRaid {
     private static int secondsToBang;
     private static int bangs;
     private static boolean needRepair;
-    // Sized at start() for the crew that night actually has, then held for the
-    // whole raid: a breach that changed shape when somebody logged in would
-    // orphan the blocks a Builder already placed in it.
-    private static int holeWide;
-    private static int holeHigh;
+    // As wide and as high as they are. It was two for a probe and three for
+    // somebody on their own, and a Griever is three and a half: they knocked the
+    // wall down and then stood in the corridor looking at the hole.
+    private static final int HOLE_WIDE = 4;
+    private static final int HOLE_HIGH = 3;
 
     // ------------------------------------------------------------------
     // The calendar
     // ------------------------------------------------------------------
 
     /**
-     * The probe: a small early raid, two nights in. Two raiders, a hole half
-     * the size, a smaller purse. It exists to teach - the group meets the
+     * The probe: a small early raid, two nights in. Two raiders, a smaller
+     * purse. It exists to teach - the group meets the
      * battering, the cracks, the plugging, while the stakes are still low -
      * so that night four's full raid finds them drilled rather than surprised.
      */
@@ -180,6 +180,7 @@ public final class MazeRaid {
             }
             return;
         }
+        gather(raiders);
         if (--secondsToBang > 0) {
             return;
         }
@@ -215,14 +216,10 @@ public final class MazeRaid {
         // A lone defender gets the probe's pack at full-raid stakes: two is a
         // fight one person can win while also plugging a hole; three is not.
         int count = probe() || crew <= 1 ? 2 : Math.min(6, 2 + crew);
-        holeWide = probe() ? 2 : crew <= 1 ? 3 : 4;
-        holeHigh = probe() ? 1 : 2;
-        int made = 0;
-        for (int i = 0; i < count * 4 && made < count; i++) {
-            BlockPos spot = outsideSpot(level, day, i);
-            if (spot != null && Griever.raiderAt(level, spot) != null) {
-                made++;
-            }
+        // One to a cell, back along the corridors they would have come by.
+        List<BlockPos> spots = outsideSpots(level, count);
+        for (int i = 0; i < count && !spots.isEmpty(); i++) {
+            Griever.raiderAt(level, spots.get(i % spots.size()));
         }
 
         BlockPos mid = segmentCentre();
@@ -287,6 +284,17 @@ public final class MazeRaid {
                 SoundSource.BLOCKS, 2.0F, 0.7F);
         level.playSound(null, mid, SoundEvents.WARDEN_EMERGE, SoundSource.HOSTILE, 2.5F, 0.6F);
         broadcast(level, "§4§l✦ THE WALL IS BREACHED. §r§cThey are coming inside.");
+    }
+
+    /** Brings the ones with nobody to chase up to the wall they are knocking down. */
+    private static void gather(List<Mob> raiders) {
+        BlockPos at = MazeBuilder.onFace(face, alongCell * MazeData.CELL + 3, MazeData.WALL_BASE_Y, 3);
+        for (Mob raider : raiders) {
+            if (raider.getTarget() == null && raider.getNavigation().isDone()
+                    && raider.distanceToSqr(at.getX(), at.getY(), at.getZ()) > 16.0) {
+                raider.getNavigation().moveTo(at.getX(), at.getY(), at.getZ(), 1.0);
+            }
+        }
     }
 
     /** Points the pack through the hole at whoever is nearest inside. */
@@ -362,7 +370,21 @@ public final class MazeRaid {
         active = false;
         breached = false;
         needRepair = false;
-        MazeBuilder.gladeWall(level);
+        if (alongCell > 0) {
+            // Whoever is stood in it steps back in first.
+            for (ServerPlayer p : level.players()) {
+                BlockPos in = p.blockPosition();
+                for (BlockPos at : hole()) {
+                    if (at.getX() == in.getX() && at.getZ() == in.getZ()) {
+                        BlockPos back = MazeBuilder.onFace(face, face % 2 == 0 ? in.getX() : in.getZ(), in.getY(), -3);
+                        p.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5);
+                        break;
+                    }
+                }
+            }
+            int from = alongCell * MazeData.CELL;
+            MazeBuilder.gladeFace(level, face, from - 1, from + MazeData.CELL);
+        }
         if (announce) {
             broadcast(level, "§7The wall stands whole again with the light.");
         }
@@ -372,26 +394,12 @@ public final class MazeRaid {
     // Geometry
     // ------------------------------------------------------------------
 
-    /** Ring lines, matching MazeBuilder.gladeWall exactly. */
-    private static int loLine() {
-        return MazeData.GLADE_MIN_CELL * MazeData.CELL - 1;
-    }
-
-    private static int hiLine() {
-        return (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL;
-    }
-
     /**
      * Picks the cell along the face the pack attacks - never the door cell or
      * its neighbours, because a raid that batters an opening is not a raid.
      */
     private static int pickCell(int day) {
-        int door = switch (face) {
-            case 0 -> 48;   // north door cell x
-            case 1 -> 48;   // east door cell z
-            case 2 -> 47;   // south door cell x
-            default -> 47;  // west door cell z
-        };
+        int door = MazeBuilder.doorAlong(face) / MazeData.CELL;
         List<Integer> cells = new ArrayList<>();
         for (int c = MazeData.GLADE_MIN_CELL + 1; c <= MazeData.GLADE_MAX_CELL - 1; c++) {
             if (Math.abs(c - door) > 1) {
@@ -415,16 +423,14 @@ public final class MazeRaid {
     }
 
     /**
-     * The hole itself, at the foot of the segment: four wide and three high
-     * on a full raid, narrower for a probe or a lone defender - a crack you
-     * defend with a handful of blocks, not a gate. Sized once at
-     * {@link #start} and read from the fields so it cannot change mid-raid.
+     * The hole itself, at the foot of the segment: four wide and three high,
+     * which is the size of what comes through it.
      */
     private static List<BlockPos> hole() {
         List<BlockPos> out = new ArrayList<>();
-        int a0 = alongCell * MazeData.CELL + (MazeData.CELL - holeWide) / 2;
-        for (int a = a0; a < a0 + holeWide; a++) {
-            for (int y = MazeData.WALL_BASE_Y; y <= MazeData.WALL_BASE_Y + holeHigh; y++) {
+        int a0 = alongCell * MazeData.CELL + (MazeData.CELL - HOLE_WIDE) / 2;
+        for (int a = a0; a < a0 + HOLE_WIDE; a++) {
+            for (int y = MazeData.WALL_BASE_Y; y < MazeData.WALL_BASE_Y + HOLE_HIGH; y++) {
                 out.add(onFace(a, y));
             }
         }
@@ -432,36 +438,42 @@ public final class MazeRaid {
     }
 
     private static BlockPos onFace(int along, int y) {
-        return switch (face) {
-            case 0 -> new BlockPos(along, y, loLine());
-            case 1 -> new BlockPos(hiLine(), y, along);
-            case 2 -> new BlockPos(along, y, hiLine());
-            default -> new BlockPos(loLine(), y, along);
-        };
+        return MazeBuilder.onFace(face, along, y, 0);
     }
 
     private static BlockPos segmentCentre() {
         return onFace(alongCell * MazeData.CELL + 3, MazeData.WALL_BASE_Y + 1);
     }
 
-    /** A standable spot in the corridors outside the attacked stretch. */
-    private static BlockPos outsideSpot(ServerLevel level, int day, int i) {
-        int h = Deco.hash(SEED, day, 0x50F, i) & 0x7FFFFFFF;
-        int along = alongCell * MazeData.CELL + h % MazeData.CELL;
-        int out = 2 + (h >> 4) % 5;
-        int y = MazeData.WALL_BASE_Y;
-        BlockPos at = switch (face) {
-            case 0 -> new BlockPos(along, y, loLine() - out);
-            case 1 -> new BlockPos(hiLine() + out, y, along);
-            case 2 -> new BlockPos(along, y, hiLine() + out);
-            default -> new BlockPos(loLine() - out, y, along);
-        };
-        // Two blocks of air over the guaranteed flat floor, the same test the
-        // corridor spawner uses.
-        if (level.getBlockState(at).isAir() && level.getBlockState(at.above()).isAir()) {
-            return at;
+    /**
+     * The middles of the cells nearest the attacked stretch, going outward by
+     * corridor. Never through a wall: something that starts a cell to one side of
+     * the wall it is meant to be knocking on may have a hundred cells to walk.
+     */
+    private static List<BlockPos> outsideSpots(ServerLevel level, int want) {
+        MazeData.Layout layout = MazeRuntime.todaysLayout(level);
+        BlockPos by = MazeBuilder.onFace(face, alongCell * MazeData.CELL + 3, MazeData.WALL_BASE_Y, 2);
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        int[] first = {by.getX() / MazeData.CELL, by.getZ() / MazeData.CELL};
+        queue.add(first);
+        seen.add(first[1] * MazeData.GRID + first[0]);
+        List<BlockPos> out = new ArrayList<>();
+        while (!queue.isEmpty() && out.size() < want) {
+            int[] c = queue.poll();
+            if (!GrieverHoles.isHole(c[0], c[1])) {
+                out.add(MazePlan.middle(c[0], c[1]));
+            }
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                int nx = c[0] + d.getStepX();
+                int nz = c[1] + d.getStepZ();
+                if (MazePlan.walkable(nx, nz) && MazeData.isOpen(c[0], c[1], nx, nz, layout)
+                        && seen.add(nz * MazeData.GRID + nx)) {
+                    queue.add(new int[]{nx, nz});
+                }
+            }
         }
-        return null;
+        return out;
     }
 
     private static String faceName() {
@@ -474,8 +486,8 @@ public final class MazeRaid {
     }
 
     private static List<Mob> raiders(ServerLevel level) {
-        int lo = loLine() - 24;
-        int hi = hiLine() + 24;
+        int lo = MazeData.gladeMinBlock() - 40;
+        int hi = MazeData.gladeMaxBlock() + 40;
         List<Mob> out = level.getEntitiesOfClass(Mob.class,
                 new AABB(lo, MazeData.FLOOR_Y - 4, lo, hi, MazeData.WALL_TOP_Y + 4, hi),
                 // isAlive first: reading a mob's persistent data creates it, and

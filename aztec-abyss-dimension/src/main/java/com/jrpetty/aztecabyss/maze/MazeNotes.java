@@ -87,10 +87,24 @@ public final class MazeNotes {
      * @return true if this is ground the Glade has not already got
      */
     public static boolean record(ServerLevel level, ServerPlayer who, int cellX, int cellZ) {
-        if (cellX < 0 || cellZ < 0 || cellX >= MazeData.GRID || cellZ >= MazeData.GRID) {
+        return record(level, who, cellX, cellZ, false);
+    }
+
+    /**
+     * The same, for the cell under somebody's own feet.
+     *
+     * @param unwalked whether they themselves have never stood in it. Ground the
+     *                 Glade already has still goes on their own chart, and used not
+     *                 to: whoever came second to a corridor never got it at all.
+     * @return true the once, however long they stand there. This is what a Runner
+     *         is paid on, and it used to say yes every second they stood still.
+     */
+    static boolean record(ServerLevel level, ServerPlayer who, int cellX, int cellZ, boolean unwalked) {
+        if (cellX < 0 || cellZ < 0 || cellX >= MazeData.GRID || cellZ >= MazeData.GRID
+                || MazeData.inGlade(cellX, cellZ) || level.getServer() == null) {
             return false;
         }
-        if (level.getServer() == null || MazeCharts.get(level.getServer()).charted(cellX, cellZ)) {
+        if (!unwalked && MazeCharts.get(level.getServer()).charted(cellX, cellZ)) {
             return false;
         }
         return PENDING.computeIfAbsent(who.getUUID(), k -> new LinkedHashSet<>())

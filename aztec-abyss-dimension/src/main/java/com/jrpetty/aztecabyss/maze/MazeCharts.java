@@ -264,31 +264,30 @@ public final class MazeCharts extends SavedData {
     }
 
     /**
-     * How much of each compass section is charted.
+     * How much of each of the eight sections is charted.
      *
-     * <p>The corridor walls are banded by section already, so "I came in through
-     * the green" is a sentence a Runner can say. This is the other half of that:
-     * the Glade can now answer which sections it actually understands.
+     * <p>The corridor walls are a different colour in each already, so "I came in
+     * through the green" is a sentence a Runner can say. This is the other half of
+     * that: the Glade can now answer which sections it actually understands.
      */
     public int[] sectionPercent() {
-        int mid = MazeData.GRID / 2;
-        int[] done = new int[4];
-        int[] total = new int[4];
+        int[] done = new int[MazePlan.SECTIONS];
+        int[] total = new int[MazePlan.SECTIONS];
         for (int cx = 0; cx < MazeData.GRID; cx++) {
             for (int cz = 0; cz < MazeData.GRID; cz++) {
-                if (MazeData.inGlade(cx, cz)) {
+                if (!CHARTABLE.get(index(cx, cz))) {
                     continue;
                 }
-                int q = (cz < mid ? 0 : 2) + (cx < mid ? 0 : 1);
-                total[q]++;
+                int s = MazeBuilder.sectionOf(cx, cz);
+                total[s]++;
                 if (glade.get(index(cx, cz))) {
-                    done[q]++;
+                    done[s]++;
                 }
             }
         }
-        int[] out = new int[4];
-        for (int i = 0; i < 4; i++) {
-            out[i] = total[i] == 0 ? 0 : (done[i] * 100) / total[i];
+        int[] out = new int[total.length];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = total[i] == 0 ? 0 : done[i] * 100 / total[i];
         }
         return out;
     }

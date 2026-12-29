@@ -134,29 +134,37 @@ public final class MazeRuns extends SavedData {
     /**
      * Ends a run at the exit. Records it, tells everyone, and returns the time so
      * the caller can decide what else to do about it.
+     *
+     * <p>Not everybody who gets out was being timed: somebody who logged back in
+     * out there has no start to measure from. Getting out is still getting out, so
+     * it is announced and kept, and only the boards that rank by time go without.
+     *
+     * @return the time, or -1 for a run nobody was timing
      */
     public static int complete(ServerLevel level, ServerPlayer player, MazeData.Layout layout) {
         int seconds = elapsedSeconds(level, player.getUUID());
-        if (seconds < 0) {
-            return -1;
-        }
+        boolean timed = seconds >= 0;
         int deaths = deaths(player.getUUID());
         LIVE.remove(player.getUUID());
 
         MazeRuns store = get(level.getServer());
-        boolean isBest = store.records.isEmpty() || seconds < store.records.get(0).seconds();
-        store.add(new Record(player.getGameProfile().getName(), seconds, deaths,
-                (int) MazeRuntime.dayNumber(level) + 1, layout == null ? "?" : layout.name()));
+        boolean isBest = timed && (store.records.isEmpty() || seconds < store.records.get(0).seconds());
+        if (timed) {
+            store.add(new Record(player.getGameProfile().getName(), seconds, deaths,
+                    (int) MazeRuntime.dayNumber(level) + 1, layout == null ? "?" : layout.name()));
+        }
 
         // Party size is everyone who was in the maze when you got out. Solo and
         // group are separate boards because they are not the same achievement:
         // beating this alone is a different thing from beating it with four people
         // drawing Grievers off you.
         int party = level.players().size();
-        com.jrpetty.aztecabyss.data.Leaderboards.get(level.getServer()).submit(
-                "maze", com.jrpetty.aztecabyss.data.Leaderboards.Mode.TIME,
-                player.getUUID(), player.getGameProfile().getName(),
-                (int) MazeRuntime.dayNumber(level) + 1, seconds, party);
+        if (timed) {
+            com.jrpetty.aztecabyss.data.Leaderboards.get(level.getServer()).submit(
+                    "maze", com.jrpetty.aztecabyss.data.Leaderboards.Mode.TIME,
+                    player.getUUID(), player.getGameProfile().getName(),
+                    (int) MazeRuntime.dayNumber(level) + 1, seconds, party);
+        }
 
         // The same run, kept for the player rather than for the board. Almost
         // nobody tops a board; everybody wants to know how their own run went.
@@ -171,7 +179,8 @@ public final class MazeRuns extends SavedData {
                                 .myPercent(player.getUUID()),
                         party));
 
-        String time = format(seconds);
+        String time = timed ? format(seconds)
+                : "day " + (MazeRuntime.dayNumber(level) + 1);
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
             p.displayClientMessage(Component.literal(
                     "§6§l✦ " + player.getGameProfile().getName() + " ESCAPED THE MAZE §r§7— §e" + time

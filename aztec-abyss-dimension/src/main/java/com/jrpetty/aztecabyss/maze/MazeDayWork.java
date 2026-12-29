@@ -198,6 +198,24 @@ public final class MazeDayWork extends SavedData {
         return total;
     }
 
+    /**
+     * Somebody has changed trade. What they have earned today stays earned, and is
+     * counted in the new trade's terms.
+     *
+     * <p>The number used to be left as it was, so a hundred potatoes at noon was a
+     * hundred things forged the moment the farmer became a Builder: a full day's
+     * credits for walking up to a sign.
+     */
+    void changedTrade(UUID who, String from, String to) {
+        int was = quotaFor(from);
+        int done = unitsOf(who);
+        if (was <= 0 || done <= 0) {
+            return;
+        }
+        units.put(who, (int) Math.floor(Math.min(1.0, done / (double) was) * quotaFor(to)));
+        setDirty();
+    }
+
     /** A new day. Yesterday's effort is yesterday's. */
     public void clearAll() {
         units.clear();
