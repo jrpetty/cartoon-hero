@@ -1,0 +1,280 @@
+package com.jrpetty.mobtrumps.qa;
+
+import com.jrpetty.mobtrumps.BattleSyncPayload;
+import com.jrpetty.mobtrumps.CampaignManager;
+import com.jrpetty.mobtrumps.CollectionTracker;
+import com.jrpetty.mobtrumps.DraftManager;
+import com.jrpetty.mobtrumps.DuelManager;
+import com.jrpetty.mobtrumps.DuelTables;
+import com.jrpetty.mobtrumps.ModAttachments;
+import com.jrpetty.mobtrumps.ModBlocks;
+import com.jrpetty.mobtrumps.client.BattleScreen;
+import com.jrpetty.mobtrumps.client.CampaignScreen;
+import com.jrpetty.mobtrumps.client.ClientBattle;
+import com.jrpetty.mobtrumps.client.ClientHooks;
+import com.jrpetty.mobtrumps.client.CollectionBookScreen;
+import com.jrpetty.mobtrumps.client.DeckBuilderScreen;
+import com.jrpetty.mobtrumps.client.DraftScreen;
+import com.jrpetty.mobtrumps.client.TableMenuScreen;
+import com.jrpetty.mobtrumps.game.MobCard;
+import com.jrpetty.mobtrumps.game.MobCards;
+import com.jrpetty.mobtrumps.game.Stat;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** The tour: boots a world, then plays the mod through its own screens. */
+final class QaScript implements Runnable {
+
+    private static final int ESC = 256;
+    private static final int SPACE = 32;
+
+    private final Robot bot = new Robot();
+    private BlockPos table;
+
+    @Override
+    public void run() {
+        Thread watchdog = new Thread(() -> {
+            bot.sleep(14 * 60_000L);
+            bot.log("FAIL  the tour ran out of time");
+            Runtime.getRuntime().halt(3);
+        }, "mobtrumps-qa-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        bot.section("world", this::world);
+        bot.section("bench", this::bench);
+        bot.section("cpu battle", this::cpuBattle);
+        bot.section("duel", this::duel);
+        bot.section("draft", this::draft);
+        bot.section("campaign", this::campaign);
+        bot.section("deck builder", this::deckBuilder);
+        bot.section("book", this::book);
+
+        bot.log(bot.failures == 0 ? "TOUR PASSED" : "TOUR FAILED: " + bot.failures + " section(s)");
+        bot.sleep(500);
+        bot.onClient(m -> m.stop());
+    }
+
+    // ---------------------------------------------------------------------
+
+    private void world() {
+        bot.onClient(m -> m.createWorldOpenFlows().createFreshLevel("qa",
+                new LevelSettings("qa", GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
+                        new GameRules(), WorldDataConfiguration.DEFAULT),
+                new WorldOptions(7L, false, false),
+                registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
+                        .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                m.screen));
+        if (!bot.waitFor(180_000, () -> bot.mc.player != null && bot.mc.level != null
+                && bot.mc.getSingleplayerServer() != null)) {
+            throw new AssertionError("the world never opened");
+        }
+        bot.sleep(4000);
+        bot.onServer(p -> {
+            // a seasoned collection: everything filed, a spread of holo levels
+            List<String> all = new ArrayList<>();
+            Map<String, Integer> kills = new HashMap<>();
+            int i = 0;
+            for (MobCard card : MobCards.ALL) {
+                all.add(card.id());
+                kills.put(card.id(), i++ % 3 == 0 ? card.tier().foilKillThreshold() * 2 : 3);
+            }
+            p.setData(ModAttachments.COLLECTED.get(), all);
+            p.setData(ModAttachments.STORED.get(), all);
+            p.setData(ModAttachments.KILLS.get(), kills);
+            p.setData(ModAttachments.DECK.get(),
+                    List.of("creeper", "iron_golem", "wolf", "blaze", "warden", "dolphin"));
+            p.serverLevel().setDayTime(6000);
+            table = p.blockPosition().relative(Direction.NORTH, 2);
+            p.serverLevel().setBlockAndUpdate(table, ModBlocks.DUELING_TABLE.get().defaultBlockState());
+            p.teleportTo(p.serverLevel(), p.getX(), p.getY(), p.getZ(), 180f, 35f);
+            CollectionTracker.sync(p);
+            CampaignManager.sync(p);
+        });
+        bot.sleep(1500);
+        bot.onClient(m -> m.setScreen(null));
+        bot.shot("world-table", 500);
+    }
+
+    /** Right-click the table the way a player does. */
+    private void useTable() {
+        bot.onClient(m -> m.gameMode.useItemOn(m.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(table), Direction.UP, table, false)));
+        bot.awaitScreen(TableMenuScreen.class);
+    }
+
+    private void press(String key) {
+        int[] at = bot.client(m -> {
+            for (Object b : (List<?>) Robot.get(m.screen, "buttons")) {
+                if (key.equals(Robot.get(b, "key"))) {
+                    return new int[]{(int) Robot.get(b, "x") + (int) Robot.get(b, "w") / 2,
+                            (int) Robot.get(b, "y") + (int) Robot.get(b, "h") / 2};
+                }
+            }
+            return null;
+        });
+        if (at == null) {
+            throw new AssertionError("no button '" + key + "' on the bench");
+        }
+        bot.click(at[0], at[1]);
+    }
+
+    private void bench() {
+        useTable();
+        bot.shot("bench", 900);
+        bot.guiScale(2);
+        bot.shot("bench-large", 400);
+        bot.guiScale(3);
+    }
+
+    private int phase() {
+        return bot.client(m -> ClientBattle.phase());
+    }
+
+    /** Play whatever is on the battle screen to its end, photographing the moments that matter. */
+    private void playOut(String name, boolean pvp) {
+        boolean pick = false;
+        boolean reveal = false;
+        boolean tie = false;
+        long until = System.currentTimeMillis() + 150_000;
+        int lastRound = -1;
+        while (System.currentTimeMillis() < until) {
+            int phase = phase();
+            if (phase == BattleSyncPayload.FINISHED) {
+                bot.shot(name + "-result", 900);
+                return;
+            }
+            if (phase == BattleSyncPayload.PLAYER_PICK) {
+                int round = bot.client(m -> ClientBattle.round());
+                if (!pick) {
+                    pick = true;
+                    bot.shot(name + "-your-pick", 700);
+                }
+                int stat = bot.client(m -> {
+                    MobCard mine = ClientBattle.myHeld() == null ? null : ClientBattle.myHeld().card();
+                    Stat best = mine == null ? Stat.HEALTH : mine.bestStat();
+                    return best.ordinal();
+                });
+                bot.key(49 + stat);
+                if (!reveal) {
+                    reveal = true;
+                    bot.shot(name + "-flip", 260);
+                    bot.shot(name + "-reveal", 700);
+                }
+                if (round == lastRound) {
+                    bot.sleep(400);
+                }
+                lastRound = round;
+            } else if (phase == BattleSyncPayload.OPPONENT_PICK && pvp) {
+                bot.sleep(300);
+                opponentPlays();
+            } else if (phase == BattleSyncPayload.RESULT) {
+                if (!tie && bot.client(m -> ClientBattle.winner()) == 2) {
+                    tie = true;
+                    bot.shot(name + "-tie", 1500);
+                }
+                if (!pvp) {
+                    bot.sleep(500);
+                    bot.key(SPACE);
+                }
+            }
+            bot.sleep(120);
+        }
+        throw new AssertionError(name + " never finished; stuck in phase " + phase());
+    }
+
+    private void cpuBattle() {
+        useTable();
+        bot.sleep(500);
+        press("cpu_1");
+        bot.awaitScreen(BattleScreen.class);
+        int xp = bot.server(p -> p.totalExperience);
+        playOut("cpu", false);
+        bot.check(bot.server(p -> p.totalExperience) > xp, "a finished CPU game paid experience");
+        bot.key(ESC);
+        bot.sleep(500);
+        bot.check(bot.client(m -> m.screen == null), "leaving a finished game returns to the world");
+    }
+
+    private FakePlayer rival;
+
+    private FakePlayer rival(ServerPlayer p) {
+        if (rival == null) {
+            rival = FakePlayerFactory.get(p.serverLevel(),
+                    new GameProfile(UUID.nameUUIDFromBytes("qa-rival".getBytes()), "Steve"));
+            rival.setPos(p.position());
+        }
+        return rival;
+    }
+
+    private void opponentPlays() {
+        bot.onServer(p -> DuelManager.play(rival(p), Stat.values()[(int) (Math.random() * 6)].key()));
+    }
+
+    private void duel() {
+        bot.onServer(p -> DuelManager.startFromTable(rival(p), p, 3));
+        bot.awaitScreen(BattleScreen.class);
+        playOut("duel", true);
+        bot.key(ESC);
+        bot.sleep(500);
+    }
+
+    private void draft() {
+        bot.onServer(p -> DraftManager.startDirect(p, rival(p)));
+        bot.awaitScreen(DraftScreen.class);
+        bot.mouse(214, 100);
+        bot.shot("draft", 900);
+        bot.key(ESC);
+        bot.key(ESC);
+        bot.sleep(600);
+        bot.check(bot.server(p -> !DraftManager.isDrafting(p)), "leaving the draft ends it");
+    }
+
+    private void campaign() {
+        bot.open(m -> new CampaignScreen());
+        bot.shot("campaign", 900);
+        bot.key(257);
+        bot.awaitScreen(BattleScreen.class);
+        playOut("mission", false);
+        bot.key(ESC);
+        bot.awaitScreen(CampaignScreen.class);
+        bot.shot("campaign-after", 900);
+        bot.onClient(m -> m.setScreen(null));
+    }
+
+    private void deckBuilder() {
+        bot.open(m -> new DeckBuilderScreen(null));
+        bot.shot("deck-builder", 900);
+        bot.onClient(m -> m.setScreen(null));
+    }
+
+    private void book() {
+        bot.onClient(m -> ClientHooks.openCollectionBook());
+        bot.awaitScreen(CollectionBookScreen.class);
+        bot.shot("book", 1200);
+        bot.onClient(m -> m.setScreen(null));
+        bot.sleep(300);
+        bot.onServer(p -> DuelTables.clearSeatsOf(p.getUUID()));
+    }
+}

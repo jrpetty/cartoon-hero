@@ -1,0 +1,87 @@
+name: Play Mob Trumps in the real client
+
+# Boots Minecraft on the runner under a virtual display and lets the QA robot
+# (mod/src/qa) play the mod through its own screens, photographing every step.
+# The pictures, the log and the pass/fail report are published on a prerelease
+# so they can be looked at; the shipped jar is never touched by this.
+
+on:
+  push:
+    branches:
+      - claude/minecraft-card-battle-system-xmu0iu
+    paths:
+      - 'mod/**'
+      - '.github/workflows/qa-mod.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: qa-gradle-${{ hashFiles('mod/build.gradle', 'mod/gradle.properties') }}
+          restore-keys: qa-gradle-
+
+      - name: Virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libgl1-mesa-dri libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1
+
+      - name: Play the tour
+        working-directory: mod
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          mkdir -p run-qa
+          cat > run-qa/options.txt <<'OPT'
+          onboardAccessibility:false
+          skipMultiplayerWarning:true
+          joinedFirstServer:true
+          tutorialStep:none
+          pauseOnLostFocus:false
+          guiScale:3
+          renderDistance:4
+          simulationDistance:5
+          maxFps:60
+          enableVsync:false
+          soundCategory_master:0.0
+          narrator:0
+          OPT
+          set -o pipefail
+          timeout 1500 xvfb-run -a -s "-screen 0 1920x1080x24" \
+            ./gradlew --no-daemon runClientQa 2>&1 | tee qa-console.log
+          grep -q "TOUR PASSED" run-qa/qa-report.txt
+
+      - name: Publish the pictures
+        if: always()
+        working-directory: mod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cp qa-console.log out/ 2>/dev/null || true
+          cp -r run-qa/screenshots run-qa/logs run-qa/crash-reports run-qa/qa-report.txt out/ 2>/dev/null || true
+          echo "$GITHUB_SHA" > out/commit.txt
+          (cd out && zip -qr ../mobtrumps-qa.zip .)
+          TAG=mob-trumps-qa
+          gh release delete "$TAG" --yes || true
+          git push origin ":refs/tags/$TAG" || true
+          gh release create "$TAG" mobtrumps-qa.zip --prerelease --target "$GITHUB_SHA" \
+            --title "Mob Trumps QA pictures (automated, not a download)" \
+            --notes "Screenshots and logs from the robot that plays the latest build. For the mod itself, use the mob-trumps-latest release."

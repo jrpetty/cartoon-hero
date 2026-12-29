@@ -16,21 +16,46 @@ java {
     }
 }
 
+// The QA robot: a scripted tour of the real client, used by the clientQa run
+// and nothing else. It is a source set of its own precisely so that it cannot
+// be packaged -- the jar is built from main.
+sourceSets {
+    qa {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = neoforge_version
-
-    runs {
-        client {
-            client()
-        }
-        server {
-            server()
-        }
-    }
+    addModdingDependenciesTo(sourceSets.qa)
 
     mods {
         mobtrumps {
             sourceSet sourceSets.main
+        }
+        // the mod plus the robot, loaded as one mod so the robot can see it all
+        mobtrumpsQa {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.qa
+        }
+    }
+
+    runs {
+        client {
+            client()
+            loadedMods = [mods.mobtrumps]
+        }
+        server {
+            server()
+            loadedMods = [mods.mobtrumps]
+        }
+        clientQa {
+            client()
+            sourceSet = sourceSets.qa
+            loadedMods = [mods.mobtrumpsQa]
+            gameDirectory = file('run-qa')
+            programArguments.addAll '--username', 'Alex', '--width', '1280', '--height', '720'
         }
     }
 }

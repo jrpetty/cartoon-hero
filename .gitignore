@@ -13,3 +13,6 @@ mod/runs/
 # downloaded release jars and throwaway layout mockups
 mobtrumps-*.jar
 gw_hover_*.png
+
+# the QA robot's world, logs and screenshots
+mod/run-qa/
