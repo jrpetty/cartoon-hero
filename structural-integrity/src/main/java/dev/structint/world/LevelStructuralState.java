@@ -2,6 +2,7 @@ package dev.structint.world;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 /**
@@ -28,6 +29,14 @@ final class LevelStructuralState {
     final LongOpenHashSet collapseSet = new LongOpenHashSet();
     final Long2LongOpenHashMap collapseReadyAt = new Long2LongOpenHashMap();
 
+    /**
+     * Checks that must wait a few ticks: a piston's blocks are in motion for two to three ticks
+     * after the move event, so their real resting state can only be judged once they land.
+     * Parallel lists (position, due game-time); there are only ever a handful of entries.
+     */
+    private final LongArrayList delayedPos = new LongArrayList();
+    private final LongArrayList delayedDue = new LongArrayList();
+
     LevelStructuralState() {
         collapseReadyAt.defaultReturnValue(0L);
     }
@@ -46,6 +55,25 @@ final class LevelStructuralState {
 
     boolean hasChanges() {
         return !pendingChanges.isEmpty();
+    }
+
+    void enqueueChangeAt(long pos, long dueGameTime) {
+        delayedPos.add(pos);
+        delayedDue.add(dueGameTime);
+    }
+
+    /** Move every delayed check that has come due into the ordinary change queue. */
+    void releaseDue(long now) {
+        for (int i = delayedPos.size() - 1; i >= 0; i--) {
+            if (delayedDue.getLong(i) <= now) {
+                enqueueChange(delayedPos.getLong(i));
+                int last = delayedPos.size() - 1;
+                delayedPos.set(i, delayedPos.getLong(last));
+                delayedDue.set(i, delayedDue.getLong(last));
+                delayedPos.removeLong(last);
+                delayedDue.removeLong(last);
+            }
+        }
     }
 
     /** @return true if the position was newly queued (so the caller should play the warning). */
@@ -97,6 +125,6 @@ final class LevelStructuralState {
     }
 
     boolean idle() {
-        return pendingChanges.isEmpty() && collapseQueue.isEmpty();
+        return pendingChanges.isEmpty() && collapseQueue.isEmpty() && delayedPos.isEmpty();
     }
 }

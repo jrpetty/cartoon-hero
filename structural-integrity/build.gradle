@@ -34,6 +34,9 @@ neoForge {
         }
         gameTestServer {
             type = 'gameTestServer'
+            // Run this mod's in-world tests (dev.structint.gametest); the server exits non-zero
+            // if any required test fails.
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'structint'
         }
     }
 

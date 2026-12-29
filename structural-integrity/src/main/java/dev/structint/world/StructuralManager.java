@@ -6,14 +6,20 @@ import dev.structint.core.CellRole;
 import dev.structint.core.LongHashSet;
 import dev.structint.core.PackedPos;
 import dev.structint.core.StructuralEngine;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -46,14 +52,27 @@ public final class StructuralManager {
         return STATES.computeIfAbsent(level, l -> new LevelStructuralState());
     }
 
+    /** Carriers already accounted for this tick, so two pistons firing together never double-count. */
+    private static final Map<ServerLevel, LongOpenHashSet> CARRIERS_SEEN = new IdentityHashMap<>();
+    private static final Map<ServerLevel, Long> CARRIERS_SEEN_TICK = new IdentityHashMap<>();
+
+    /** A piston moves at most 12 blocks, each at most 13 cells from the piston. */
+    private static final int PISTON_REACH = 13;
+
+    /**
+     * True while this class itself is removing a block (a collapse). The removal fires a
+     * neighbour notification like any other, but the solve that doomed the block already
+     * accounted for it, so that notification carries no new information and is ignored.
+     */
+    private static boolean collapsing;
+
+    /** Ticks a piston's blocks take to land; their real support is judged after this. */
+    private static final int PISTON_SETTLE_TICKS = 4;
+
     public static void forget(ServerLevel level) {
         STATES.remove(level);
-        SnowLoadScanner.forget(level);
-    }
-
-    /** Schedule an ordinary stability check for a position (used by the snow-load sweep). */
-    static void enqueueChange(ServerLevel level, long packedPos) {
-        state(level).enqueueChange(packedPos);
+        CARRIERS_SEEN.remove(level);
+        CARRIERS_SEEN_TICK.remove(level);
     }
 
     // ------------------------------------------------------------------ edit notifications
@@ -71,23 +90,173 @@ public final class StructuralManager {
         state(level).enqueueChange(pos.asLong());
     }
 
-    /** A block was (or is about to be) removed by a player. */
-    public static void onBlockRemoved(ServerLevel level, BlockPos pos) {
-        StructuralData.setManaged(level, pos, false);
-        state(level).enqueueChange(pos.asLong());
+    /**
+     * Every block change that updates its neighbours ends up here — a player breaking a block,
+     * an explosion, fire, flowing water or lava, leaf decay, an enderman, {@code /setblock} and
+     * {@code /fill}, snowfall and snowmelt. It is the one place removals are noticed, so a
+     * support taken out by <em>any</em> means brings down what it held, exactly as mining it
+     * would.
+     *
+     * <p>It fires for a great many changes, so it stays cheap: a block that appeared or changed
+     * shape is dismissed after one look unless it is snow on a tracked block, and a removal costs
+     * a lookup in the chunk's player-block set (none at all for a chunk with no player builds).
+     */
+    public static void onNeighborNotify(ServerLevel level, BlockPos pos, BlockState state) {
+        if (collapsing) {
+            return; // our own collapse: already accounted for by the solve that doomed it
+        }
+        if (BlockClassifier.isLoadBearing(state, level, pos)) {
+            // Placements and shape changes never weaken a structure — with one exception: snow,
+            // whose depth sets the span of the block it rests on.
+            if (BlockClassifier.snowDepthOf(state) > 0 && BlockClassifier.snowLoadEnabled()) {
+                BlockPos below = pos.below();
+                if (StructuralData.isManaged(level, below)) {
+                    state(level).enqueueChange(below.asLong());
+                }
+            }
+            return;
+        }
+
+        // Something was removed: air, fluid or fire now stands where a block was.
+        LevelChunk chunk = StructuralData.loadedChunk(level, pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) {
+            return;
+        }
+        ManagedBlocks managed = StructuralData.managed(chunk);
+        long key = pos.asLong();
+        if (managed.contains(key)) {
+            if (isVacatedByPiston(level, pos)) {
+                // Not a removal: a piston is carrying this block to the next cell. Its ownership
+                // is handed over (and the structure re-checked) once the move completes.
+                return;
+            }
+            // A player's block is gone. Forget it (so no stale record outlives it) and re-check
+            // whatever it was holding up.
+            managed.remove(key);
+            chunk.setUnsaved(true);
+            state(level).enqueueChange(key);
+            return;
+        }
+        int localX = pos.getX() & 15;
+        int localZ = pos.getZ() & 15;
+        boolean interior = localX != 0 && localX != 15 && localZ != 0 && localZ != 15;
+        if (interior && managed.isEmpty()) {
+            return; // no player blocks anywhere near: the common case, decided in O(1)
+        }
+        // A natural block went: it matters only if a player's block was resting on or beside it.
+        for (Direction side : Direction.values()) {
+            BlockPos neighbour = pos.relative(side);
+            boolean sameChunk = (neighbour.getX() >> 4) == (pos.getX() >> 4)
+                    && (neighbour.getZ() >> 4) == (pos.getZ() >> 4);
+            if (sameChunk ? managed.contains(neighbour.asLong()) : StructuralData.isManaged(level, neighbour)) {
+                state(level).enqueueChange(key);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Whether {@code pos} was just emptied by a piston picking its block up: a fresh moving-block
+     * carrier sits next door, having travelled out of exactly this cell. (Vanilla notifies the
+     * neighbours of each vacated cell as the move finishes, which would otherwise read as the
+     * block being destroyed.)
+     */
+    private static boolean isVacatedByPiston(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            BlockPos next = pos.relative(side);
+            LevelChunk chunk = StructuralData.loadedChunk(level, next.getX() >> 4, next.getZ() >> 4);
+            if (chunk != null
+                    && chunk.getBlockEntity(next) instanceof PistonMovingBlockEntity carrier
+                    && !carrier.isSourcePiston()
+                    && carrier.getProgress(0.0F) == 0.0F
+                    && carrier.getMovementDirection() == side) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * After a piston moves: carry each block's ownership to where it went, then re-check every
+     * cell involved once the blocks have landed.
+     *
+     * <p>Pistons need this because they clear the cells they vacate without notifying neighbours,
+     * and their blocks land two or three ticks later. Without it a pushed player block would
+     * arrive as "natural" (a free anchor) and whatever rested on it would float.
+     *
+     * <p>Rather than predict the move, this reads what actually happened: each moved block is now
+     * carried by a fresh {@link PistonMovingBlockEntity} at its destination, which knows the
+     * direction it travelled. That works the same for pushes, sticky pulls, slime-block contraptions
+     * and moves another mod adjusted, and a destination always ends up owned exactly as the block
+     * that arrived there — even where the piston crushed a different player's block.
+     */
+    public static void onPistonMoved(ServerLevel level, BlockPos piston) {
+        long now = level.getGameTime();
+        Long seenTick = CARRIERS_SEEN_TICK.get(level);
+        LongOpenHashSet seen = CARRIERS_SEEN.computeIfAbsent(level, l -> new LongOpenHashSet());
+        if (seenTick == null || seenTick != now) {
+            seen.clear();
+            CARRIERS_SEEN_TICK.put(level, now);
+        }
+
+        LongArrayList from = new LongArrayList();
+        LongArrayList to = new LongArrayList();
+        List<Boolean> owned = new ArrayList<>();
+        int minCx = (piston.getX() - PISTON_REACH) >> 4;
+        int maxCx = (piston.getX() + PISTON_REACH) >> 4;
+        int minCz = (piston.getZ() - PISTON_REACH) >> 4;
+        int maxCz = (piston.getZ() + PISTON_REACH) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (!(be instanceof PistonMovingBlockEntity carrier) || carrier.isSourcePiston()
+                            || carrier.getProgress(0.0F) != 0.0F) {
+                        continue; // not a block this tick's move just picked up
+                    }
+                    BlockPos dest = carrier.getBlockPos();
+                    if (dest.distManhattan(piston) > PISTON_REACH * 3 || !seen.add(dest.asLong())) {
+                        continue;
+                    }
+                    BlockPos origin = dest.relative(carrier.getMovementDirection().getOpposite());
+                    from.add(origin.asLong());
+                    to.add(dest.asLong());
+                    owned.add(StructuralData.isManaged(level, origin));
+                }
+            }
+        }
+        if (from.isEmpty()) {
+            return;
+        }
+
+        // Read all ownership first, clear every origin, then stamp every destination: in a pushed
+        // row each block lands where its neighbour started.
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < from.size(); i++) {
+            StructuralData.setManaged(level, cursor.set(from.getLong(i)), false);
+        }
+        for (int i = 0; i < to.size(); i++) {
+            StructuralData.setManaged(level, cursor.set(to.getLong(i)), owned.get(i));
+        }
+        LevelStructuralState st = state(level);
+        long due = now + PISTON_SETTLE_TICKS;
+        for (int i = 0; i < from.size(); i++) {
+            st.enqueueChangeAt(from.getLong(i), due);
+            st.enqueueChangeAt(to.getLong(i), due);
+        }
     }
 
     // ------------------------------------------------------------------ per-tick processing
 
     public static void tick(ServerLevel level) {
-        // Runs even on an otherwise idle level: weather changes the load on a roof without any
-        // block edit to notice, so the sweep is what turns snowfall into pending checks.
-        SnowLoadScanner.tick(level);
-
         LevelStructuralState st = STATES.get(level);
         if (st == null || st.idle()) {
             return;
         }
+        st.releaseDue(level.getGameTime());
         processChanges(level, st);
         processCollapses(level, st);
         if (st.idle()) {
@@ -109,7 +278,10 @@ public final class StructuralManager {
         List<LongHashSet> oversized = new ArrayList<>();
         long readyAt = level.getGameTime() + Config.COLLAPSE_WARN_DELAY_TICKS.get();
 
-        while (budget > 0 && st.hasChanges()) {
+        int nodeBudget = Config.NODE_BUDGET_PER_TICK.get();
+        int nodesUsed = 0;
+
+        while (budget > 0 && nodesUsed < nodeBudget && st.hasChanges()) {
             long origin = st.pollChange();
             if (alreadyAnswered(grid, origin, solved, oversized)) {
                 continue; // identical result already applied this tick — costs no budget
@@ -117,6 +289,7 @@ public final class StructuralManager {
             budget--;
 
             StructuralEngine.Evaluation ev = engine.evaluate(origin);
+            nodesUsed += ev.visited.size();
             if (ev.overBudget) {
                 StructuralIntegrityMod.LOGGER.debug(
                         "structint: structure near {} exceeds maxRegionNodes ({}); treated as stable",
@@ -230,6 +403,9 @@ public final class StructuralManager {
             }
             st.dropCollapseHead();
             cursor.set(PackedPos.x(packed), PackedPos.y(packed), PackedPos.z(packed));
+            if (!StructuralData.isChunkLoaded(level, cursor)) {
+                continue; // unloaded since it was doomed: never load a chunk just to drop a block
+            }
 
             // No re-flood needed: the change-phase solve already produced the COMPLETE unsupported
             // set (removing unsupported blocks can never re-stabilise others), and any block a
@@ -260,7 +436,7 @@ public final class StructuralManager {
         if (state.isAir()) {
             return;
         }
-        SoundType sound = state.getSoundType();
+        SoundType sound = state.getSoundType(level, pos, null);
         level.playSound(null, pos, sound.getHitSound(), SoundSource.BLOCKS,
                 Math.max(0.35F, sound.getVolume() * 0.6F), sound.getPitch() * 0.7F);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
@@ -271,8 +447,9 @@ public final class StructuralManager {
     /**
      * Collapsing blocks hurt whatever they land on, scaled by the material's structural strength
      * (its span): a dirt clod stings, a metal girder is worse than an anvil. Damage-per-block-
-     * fallen and the total cap both grow with span; stone (span 7) lands close to a vanilla anvil
-     * (2.0/block, cap 40). One knob scales both; 0 disables.
+     * fallen and the total cap both grow with span: stone (span 7) hits about like an anvil per
+     * block fallen (2.25, capped at 21.5), a metal girder (span 20) reaches the anvil's cap of 40.
+     * One knob scales both; 0 disables.
      */
     private static void applyImpactDamage(FallingBlockEntity entity, BlockState state) {
         double scale = Config.COLLAPSE_IMPACT_DAMAGE_SCALE.get();
@@ -287,7 +464,15 @@ public final class StructuralManager {
 
     private static void collapse(ServerLevel level, BlockPos pos, BlockState state) {
         StructuralData.setManaged(level, pos, false);
+        collapsing = true;
+        try {
+            dropBlock(level, pos, state);
+        } finally {
+            collapsing = false;
+        }
+    }
 
+    private static void dropBlock(ServerLevel level, BlockPos pos, BlockState state) {
         if (BlockClassifier.canFallAsEntity(state, level, pos)) {
             // A single-cell, self-contained block: animate a vanilla falling block. It drops,
             // lands, and either settles as ground or breaks into an item. Removal of the source
@@ -325,10 +510,9 @@ public final class StructuralManager {
     }
 
     private static StructuralEngine newEngine(LevelGridAccess grid) {
-        return new StructuralEngine(
-                grid,
-                Config.SUPPORT_CAP.get(),
-                Config.MAX_REGION_NODES.get());
+        // Anchors must out-reach every material, whatever the spans are tuned to.
+        int cap = Math.max(Config.SUPPORT_CAP.get(), BlockClassifier.largestConfiguredSpan() + 1);
+        return new StructuralEngine(grid, cap, Config.MAX_REGION_NODES.get());
     }
 
     private StructuralManager() {

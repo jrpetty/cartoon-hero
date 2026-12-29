@@ -21,9 +21,6 @@ public final class Config {
     public static final ModConfigSpec.IntValue SNOW_LOAD_LAYERS_PER_SPAN;
     public static final ModConfigSpec.IntValue SNOW_LOAD_MAX_PENALTY;
     public static final ModConfigSpec.IntValue SNOW_LOAD_IMMUNE_MIN_SPAN;
-    public static final ModConfigSpec.IntValue SNOW_LOAD_SCAN_INTERVAL_TICKS;
-    public static final ModConfigSpec.IntValue SNOW_LOAD_SCAN_BUDGET;
-    public static final ModConfigSpec.IntValue SNOW_LOAD_SCAN_RADIUS_CHUNKS;
 
     // --- material spans -----------------------------------------------------------------
     public static final ModConfigSpec.IntValue SPAN_DIRT;
@@ -37,7 +34,12 @@ public final class Config {
     public static final ModConfigSpec.IntValue SUPPORT_CAP;
     public static final ModConfigSpec.IntValue MAX_REGION_NODES;
     public static final ModConfigSpec.IntValue CHANGE_BUDGET_PER_TICK;
+    public static final ModConfigSpec.IntValue NODE_BUDGET_PER_TICK;
     public static final ModConfigSpec.IntValue COLLAPSE_BUDGET_PER_TICK;
+
+    /** Measured in-game: a full check costs about 0.35 µs per block, so 32k blocks ≈ 12 ms. */
+    static final int MAX_REGION_NODES_DEFAULT = 32_768;
+    static final int NODE_BUDGET_DEFAULT = 65_536;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -87,18 +89,6 @@ public final class Config {
                         "the default spans that is reinforced (12) and metal (20), while wood and",
                         "stone roofs feel it.")
                 .defineInRange("immuneMinSpan", 12, 0, 256);
-        SNOW_LOAD_SCAN_INTERVAL_TICKS = b
-                .comment("Snow accumulates and melts without firing a block event, so laden blocks",
-                        "are re-checked by a periodic sweep. Ticks between sweeps (20 = 1 second).")
-                .defineInRange("scanIntervalTicks", 80, 20, 12000);
-        SNOW_LOAD_SCAN_BUDGET = b
-                .comment("Maximum managed blocks examined per sweep. A very large base is covered",
-                        "across several sweeps rather than in one spike.")
-                .defineInRange("scanBudget", 4096, 64, 262144);
-        SNOW_LOAD_SCAN_RADIUS_CHUNKS = b
-                .comment("Chunk radius around each player that the sweep considers. Snow only falls",
-                        "in ticking chunks near players, so this needs no more than that reach.")
-                .defineInRange("scanRadiusChunks", 4, 1, 32);
         b.pop();
         b.pop();
 
@@ -120,16 +110,23 @@ public final class Config {
 
         b.push("performance");
         SUPPORT_CAP = b
-                .comment("The 'infinite' reach assigned to anchors. Must exceed your largest span.")
+                .comment("The 'infinite' reach assigned to anchors. Raised automatically to one more",
+                        "than your largest configured span, so it can never cap a material.")
                 .defineInRange("supportCap", SupportSolver.DEFAULT_CAP, 16, 4096);
         MAX_REGION_NODES = b
-                .comment("Largest connected structure analysed in a single local check. Structures",
-                        "bigger than this are treated as stable (never mass-collapsed) as a",
-                        "fail-safe. Bound on per-edit CPU cost.")
-                .defineInRange("maxRegionNodes", 4096, 64, 200_000);
+                .comment("Largest connected structure, in blocks, that is fully checked. A check costs",
+                        "about 0.35 microseconds per block (a 32k-block structure: ~12 ms). Anything",
+                        "bigger is treated as stable - never mass-collapsed - as a fail-safe.")
+                .defineInRange("maxStructureBlocks", MAX_REGION_NODES_DEFAULT, 64, 1_000_000);
         CHANGE_BUDGET_PER_TICK = b
                 .comment("Max block-change origins re-analysed per server tick (per level).")
                 .defineInRange("changeBudgetPerTick", 64, 1, 100_000);
+        NODE_BUDGET_PER_TICK = b
+                .comment("Max structure blocks analysed per server tick (per level), across all",
+                        "checks. Once a tick has done this much work, remaining checks wait for the",
+                        "next tick, so a burst of edits on huge builds is spread out instead of",
+                        "spiking one tick. One check always runs, however large.")
+                .defineInRange("nodeBudgetPerTick", NODE_BUDGET_DEFAULT, 1_000, 10_000_000);
         COLLAPSE_BUDGET_PER_TICK = b
                 .comment("Max blocks made to fall per server tick (per level). Lower = more",
                         "gradual, visually staggered collapses.")

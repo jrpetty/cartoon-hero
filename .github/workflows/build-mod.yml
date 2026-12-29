@@ -1,8 +1,8 @@
 name: Build Structural Integrity mod
 
-# Builds the NeoForge mod jar on GitHub's runners (which can reach maven.neoforged.net)
-# and publishes it as a downloadable artifact. Runs on pushes that touch the mod, and can
-# be triggered manually from the Actions tab.
+# Builds the NeoForge mod, runs its unit tests and its in-world game tests (a headless
+# Minecraft server that builds structures and checks what stands and what falls), and only
+# then publishes the jar. Runs on pushes that touch the mod, and can be triggered manually.
 on:
   push:
     branches:
@@ -31,8 +31,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Build with Gradle
+      # Caches Gradle's dependencies and NeoForge's decompiled Minecraft between runs.
+      - name: Set up Gradle (with caching)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Build and unit-test
         run: gradle build --no-daemon --stacktrace
+
+      - name: In-world game tests
+        run: gradle runGameTestServer --no-daemon --stacktrace
 
       - name: Upload mod jar (Actions artifact)
         uses: actions/upload-artifact@v4
@@ -42,7 +51,8 @@ jobs:
           if-no-files-found: error
 
       # Publish the raw .jar as a Release asset so it has a permanent, one-click
-      # direct download URL (no zip wrapper, no Actions login needed).
+      # direct download URL (no zip wrapper, no Actions login needed). Same tag and file
+      # name every time, so existing download links keep fetching the newest build.
       - name: Publish jar to a GitHub Release
         uses: softprops/action-gh-release@v2
         with:

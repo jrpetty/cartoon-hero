@@ -41,6 +41,9 @@ clarity over realism*, *predictability over simulation*, and *local logic over g
 - **Snow load**: snow piled on a roof eats into the span it can carry — a maxed wood roof
   sheds its far edge in deep snow, while reinforced and metal shrug it off. Clear the snow
   (or roof in something stronger) and the full span returns.
+- **Any** lost support counts, not just mining: a wall foot blown out by TNT, burnt away, washed
+  out by water, eaten by an enderman, or removed with `/setblock`/`/fill` brings down exactly
+  what it held. Pistons carry ownership with the blocks they move.
 - Overreach falls as a normal vanilla **falling block** — it drops, lands, and piles up. No
   debris, no ragdolls, no chunk-wide cascades.
 - Localized in **11 languages** (EN, ES, FR, DE, IT, PT-BR, RU, ZH-CN, JA, KO, PL).
@@ -71,7 +74,8 @@ dev.structint.core      ── pure Java, ZERO Minecraft imports. The algorithm.
         │   StructuralEngine    flood a local region + solve it → which cells must fall
         │
         └── unit-tested with an in-memory grid, no game required
-            (CoreSelfTest = dependency-free runner, SupportSolverTest = JUnit)
+            (CoreSelfTest = dependency-free runner; SupportSolverTest and
+             EngineDifferentialTest = JUnit)
 
 dev.structint (+ .world/.event/.registry)  ── the NeoForge integration
             Config                 every span & budget, server-config driven
@@ -80,7 +84,8 @@ dev.structint (+ .world/.event/.registry)  ── the NeoForge integration
             BlockClassifier        BlockState → role / span, via data tags
             LevelGridAccess        implements GridAccess over a live ServerLevel
             StructuralManager      receives edits, schedules checks, drains collapses
-            StructuralEventHandler place / break / level-tick / unload hooks
+            StructuralEventHandler place / neighbour-notify / piston / tick / unload hooks
+dev.structint.gametest  ── in-world GameTests: real server, real blocks, real collapses
 ```
 
 The boundary is the whole point: the structural rules are a pure, testable function of a tiny
@@ -113,18 +118,29 @@ queues, and the pure solver with zero translation.
 
 ## 3. Block update algorithm (placement + removal)
 
-The check is deferred to the next level tick (on a *break*, the block is still present during the
-event; deferring lets us re-evaluate a settled world and batch bursts of edits).
+Checks are deferred to the next level tick, so they always see a settled world and bursts of
+edits are batched.
 
-**On place:**
+**On a player placing a block** (`EntityPlaceEvent`, lowest priority, ignored if cancelled):
 1. If it's a Foundation → clear managed (it's an anchor). Else if it participates (anything but
-   air/fluid/exempt) → mark it managed.
+   air/fluid/fire/exempt) → mark it managed. Multi-cell placements (beds, doors) mark every cell.
 2. Enqueue its position as a pending change. (Placing usually *adds* support; the one case that
    matters is a block placed too far out — it must immediately fall.)
 
-**On break (or programmatic collapse):**
-1. Clear the managed flag at the position.
-2. Enqueue the position as a pending change so whatever it was holding up gets re-checked.
+**On any removal** — the single `NeighborNotifyEvent` hook, which vanilla fires for every block
+change that updates its neighbours (player breaking, explosions, fire, fluids, leaf decay,
+endermen, `/setblock`, `/fill`):
+1. If the new state isn't load-bearing (air, fluid, fire) and a player block stood there, forget it
+   and enqueue a check; if a *natural* block went from under or beside a player block, enqueue a
+   check. A chunk with no player blocks is dismissed in O(1).
+2. Snow appearing or deepening on a player block enqueues a check of that block (snow load);
+   snow melting is just another removal.
+3. Our own collapses are excluded — the solve that doomed a block already accounted for it.
+
+**On a piston move** (`PistonEvent.Post`): pistons clear vacated cells without notifying, and
+blocks land 2–3 ticks later, so each fresh moving-block carrier is read directly (it knows where
+it came from), ownership is moved to the destination, and every cell involved is re-checked once
+the blocks have landed. Mid-move cells read as anchors so nothing is judged on a transient.
 
 **Per tick, per level:**
 1. *Change phase* (budgeted): for each pending origin, **flood** the connected structural cluster
@@ -202,30 +218,41 @@ Why this satisfies the design:
 
 ## 5. Performance strategy
 
-- **Event-driven, never polled.** Work happens only on placement/removal, never on a schedule and
+- **Event-driven, never polled.** Work happens only when blocks change, never on a schedule and
   never as a world scan.
-- **Local flood, hard node cap.** Each check floods *only* the touched structural cluster (anchors
-  and air wall it off). `maxRegionNodes` (default 4096) bounds per-edit CPU. A structure larger
-  than the cap is treated as **stable** (never mass-collapsed) — a deliberate fail-safe.
-- **Per-tick budgets.** `changeBudgetPerTick` and `collapseBudgetPerTick` cap work per level per
-  tick, so a 10 000-block demolition spreads smoothly instead of spiking.
-- **Chunk-local, self-cleaning state.** Support tracking lives in chunk attachments; per-level
-  queues are dropped when idle and on unload. No global structures.
+- **Local flood, hard size cap.** Each check floods *only* the touched structural cluster (anchors
+  and air wall it off). `maxStructureBlocks` (default 32,768) bounds per-check CPU. A structure
+  larger than the cap is treated as **stable** (never mass-collapsed) — a deliberate fail-safe.
+- **Solve on a flat graph.** The flood gives every block a dense index and records its span, its
+  structural neighbours and the reach it gets straight from any anchor; the max-reach search then
+  runs on plain `int` arrays with a bucket queue — no hashing, no allocation per block.
+- **Classify once.** `LevelGridAccess` resolves each block state's role and span once per pass
+  (a build uses a handful of states), caches every chunk it touches, and never loads one.
+- **One solve per structure per tick.** A burst of edits inside one structure (an explosion, a
+  snowfall) is solved once; later edits in an already-solved structure are skipped, since the
+  world can't change mid-phase.
+- **Per-tick budgets.** `nodeBudgetPerTick` caps blocks analysed per tick across all checks, and
+  `changeBudgetPerTick`/`collapseBudgetPerTick` cap checks and falls, so a 10,000-block demolition
+  spreads smoothly instead of spiking.
 - **One solve is complete (see §3),** so collapse staggering needs no re-flooding.
-- **Unloaded chunks = anchors.** The system never chases work into chunks that aren't in memory; a
-  structure running off the loaded edge is considered supported there.
-- **Per-pass role/state cache.** `LevelGridAccess` memoizes each coordinate's role and state for
-  the duration of a single flood+solve, so repeated visits cost one classification.
+- **Chunk-local, self-cleaning state.** Support tracking lives in chunk attachments; per-level
+  queues are dropped when idle and on unload. Unloaded chunks read as anchors, so the system never
+  chases work into chunks that aren't in memory.
 
-Complexity per edit: `O(region · log region)`, with `region ≤ maxRegionNodes`.
+**Measured in a real server** (GameTest, after JIT warm-up): a full check of a solid 16,000-block
+building takes **≈5.7 ms** — about 0.35 µs per block. Complexity per check is
+`O(blocks + cap)`, with `blocks ≤ maxStructureBlocks`.
 
 ---
 
 ## 6. NeoForge implementation approach (events, hooks, registration)
 
 - **Events** (`@EventBusSubscriber`, game bus, server-side only):
-  - `BlockEvent.EntityPlaceEvent` → `StructuralManager.onBlockPlaced`
-  - `BlockEvent.BreakEvent` → `StructuralManager.onBlockRemoved`
+  - `BlockEvent.EntityPlaceEvent` → `StructuralManager.onBlockPlaced` (players only; lowest
+    priority; skipped if cancelled, so claim/protection mods are respected)
+  - `BlockEvent.NeighborNotifyEvent` → `StructuralManager.onNeighborNotify` (every removal path)
+  - `PistonEvent.Post` → `StructuralManager.onPistonMoved`
+  - `EntityLeaveLevelEvent` → re-mark landed collapse blocks
   - `LevelTickEvent.Post` → `StructuralManager.tick` (drains the queues)
   - `LevelEvent.Unload` → drop per-level state
 - **Data attachment** (`NeoForgeRegistries.Keys.ATTACHMENT_TYPES`): `ManagedBlocks` on chunks,
@@ -247,8 +274,8 @@ Complexity per edit: `O(region · log region)`, with `region ≤ maxRegionNodes`
 Requires JDK 21.
 
 ```bash
-# Full mod build + JUnit tests (downloads NeoForge + Minecraft on first run)
-gradle build            # or ./gradlew build after `gradle wrapper`
+gradle build              # mod jar + unit tests (downloads NeoForge + Minecraft on first run)
+gradle runGameTestServer  # in-world tests: boots a headless server and runs dev.structint.gametest
 
 # The pure structural core needs no Minecraft and runs in seconds:
 javac -d out $(find src/main/java/dev/structint/core -name '*.java') \
@@ -256,20 +283,23 @@ javac -d out $(find src/main/java/dev/structint/core -name '*.java') \
 java  -cp out dev.structint.core.CoreSelfTest
 ```
 
-`CoreSelfTest` builds toy worlds (cantilevers, pillars, redundant roofs, arches, weak links,
-local-tail collapse, the over-budget fail-safe) and asserts the verdicts. The same scenarios run
-under `gradle test` via `SupportSolverTest`.
+Three layers of tests, all run by CI before a jar is published:
+
+- **Unit** (`SupportSolverTest`, `CoreSelfTest`): cantilevers, pillars, redundant roofs, arches,
+  weak links, the step-up rule, snow math, local-tail collapse, the over-budget fail-safe.
+- **Differential** (`EngineDifferentialTest`): the fast engine the game runs must agree exactly
+  with the plain reference solver on 24,000 random structures and origins.
+- **In-world** (`StructuralGameTests`, 17 tests in a real server): span limits for wood, stone
+  and slabs; pillars; natural terrain; the step-up rule; foundation anchors; a roof surviving the
+  loss of one wall; a creaking block saved by propping it up; supports lost to water, fire and
+  wall removal; pistons carrying ownership both ways; snow load; falling-block damage; a chest
+  keeping its contents; and a 16,000-block building checked, standing, and timed.
+
+The in-world suite is verified to catch regressions: disabling the removal hook or impact damage
+makes exactly the five tests covering them fail.
 
 > Pin `neoforge_version` in `gradle.properties` to a build that matches your target Minecraft
 > 1.21.x; the default targets 1.21.1.
-
-### In-game manual test plan
-1. Pillar of stone to y=40 — stays up.
-2. Cantilever planks out from a wall — the 5th block falls (wood span 4).
-3. Same in stone — survives to 7, the 8th falls.
-4. Two stone walls 14 apart with a flat roof — stable; mine one wall and only the far half falls.
-5. Dig the natural ground out from under a building — only blocks that lose their load path drop.
-6. Place a Foundation Anchor on a riverbed and build a tower on it — rooted and stable.
 
 ---
 
@@ -284,36 +314,28 @@ under `gradle test` via `SupportSolverTest`.
 ## 8. Tuning
 
 Everything lives in the server config (`world/serverconfig/structint-server.toml`):
-material spans, the support cap, `maxRegionNodes`, and the two per-tick budgets. Set
+material spans, snow load, warnings and impact damage, the support cap, `maxStructureBlocks`, and
+the per-tick budgets. Set
 `enableCollapse=false` to track integrity without dropping blocks (e.g. on a creative server), or
 `onlyPlayerPlaced=false` to subject every full block to the rules.
 
-## 9. Known boundaries / future work
+## 9. Known boundaries
 
-Hardened after an adversarial audit of the "every block is structural" change. Fixed: safe
-collapse routing (multi-cell doors/beds/plants, attachment blocks, and containers drop in place
-instead of becoming corrupt/voided falling entities); natural non-solid blocks (grass, flowers,
-vines, snow) no longer act as free infinite anchors; collapse re-solve is O(cluster) per tick
-instead of O(cluster·collapses) with proper cancellation when a player re-supports a block;
-explosions now propagate collapse; the over-budget fail-safe is logged; the collapse flag survives
-save/unload.
+Hardened in two passes: an adversarial audit (safe collapse routing for multi-cell blocks,
+attachments and containers; no free natural anchors; O(cluster) collapses with cancellation), then
+in-world testing, which closed the removal-path gap — every support loss now propagates, pistons
+carry ownership, and cancelled breaks or placements can no longer leave stale ownership behind.
 
-Remaining boundaries (documented, lower-impact, want in-world testing before changing):
+What remains, deliberately:
 
-- **Removal paths without a break event.** Pistons, fluid wash-away, fire, leaf decay, `/setblock`
-  and `/fill`, and mob griefing don't fire `BlockEvent.BreakEvent`, so a support removed that way
-  may not immediately propagate a collapse (player break and explosions do). Piston-moved blocks
-  also keep their managed flag at the old position. Future work: `PistonEvent` migration and a
-  scoped fluid/fire hook.
-- **Programmatic placement** (`/setblock`, structures, other mods) isn't marked player-managed, so
-  it reads as natural terrain (stable). Fine for map-makers; a `/fill` build won't obey the rules.
+- **Programmatic placement** (`/setblock`, `/fill`, structures, other mods) isn't marked as a
+  player's, so it reads as natural terrain (stable). Right for map-makers; a `/fill` build won't
+  obey the rules. Removals by any of those *are* noticed.
+- **Replacing** a player's block with a different one by command keeps it the player's (only
+  removals are tracked, which keeps the hook cheap on redstone).
 - **`onlyPlayerPlaced=false`** is an expert/experimental mode — with every block structural it can
   tear down natural overhangs and cave ceilings. Leave it `true` (the default) for normal play.
-- **Performance.** Work is bounded by `maxRegionNodes` and the per-tick budgets. The solver runs
-  on primitive position tables with a bucket queue (no per-block allocation), the flood gathers
-  the solver's anchor seeds as it goes, and a burst of edits inside one structure is solved once
-  per tick rather than once per edit. A very large connected build can exceed `maxRegionNodes`
-  and is then treated as stable (logged at debug).
+- A connected structure larger than `maxStructureBlocks` is treated as stable (logged at debug).
 - Weight/load accumulation is intentionally absent — span is the single, predictable knob.
 
 ## 10. Roadmap — candidate features

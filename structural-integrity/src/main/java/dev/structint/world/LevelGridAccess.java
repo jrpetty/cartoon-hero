@@ -3,7 +3,9 @@ package dev.structint.world;
 import dev.structint.Config;
 import dev.structint.core.CellRole;
 import dev.structint.core.GridAccess;
+import dev.structint.core.SnowLoad;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -38,6 +40,21 @@ public final class LevelGridAccess implements GridAccess {
     private final ServerLevel level;
     private final boolean onlyPlayerPlaced = Config.ONLY_PLAYER_PLACED.get();
     private final boolean snowLoad = BlockClassifier.snowLoadEnabled();
+    private final int snowLayersPerSpan = Config.SNOW_LOAD_LAYERS_PER_SPAN.get();
+    private final int snowMaxPenalty = Config.SNOW_LOAD_MAX_PENALTY.get();
+    private final int snowImmuneMinSpan = Config.SNOW_LOAD_IMMUNE_MIN_SPAN.get();
+    /**
+     * Span per block state. A solve asks for a block's span each time a neighbour reaches into
+     * it, and resolving it walks the material tags; a build uses only a handful of distinct
+     * states, so each is resolved once per pass.
+     */
+    private final Reference2IntOpenHashMap<BlockState> spanByState = new Reference2IntOpenHashMap<>();
+    private final Reference2IntOpenHashMap<BlockState> kindByState = new Reference2IntOpenHashMap<>();
+    private static final int KIND_IGNORED = 0;      // air, fluid, fire, exempt: invisible to the rules
+    private static final int KIND_LOAD_BEARING = 1; // a building block: structural or terrain
+    private static final int KIND_FIXED = 2;        // a foundation, or a block mid-piston-move
+    /** Every chunk this pass has touched (null for unloaded), behind the one-entry fast path. */
+    private final Long2ObjectOpenHashMap<LevelChunk> chunks = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<CellRole> roleCache = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<BlockState> stateCache = new Long2ObjectOpenHashMap<>();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -51,6 +68,8 @@ public final class LevelGridAccess implements GridAccess {
 
     public LevelGridAccess(ServerLevel level) {
         this.level = level;
+        spanByState.defaultReturnValue(-1);
+        kindByState.defaultReturnValue(-1);
     }
 
     @Override
@@ -82,13 +101,17 @@ public final class LevelGridAccess implements GridAccess {
         }
 
         BlockState state = state(packed, chunk);
-        if (BlockClassifier.isFoundation(state)) {
+        int kind = kindOf(state);
+        if (kind == KIND_FIXED) {
+            // A foundation; or a block a piston is carrying through here — like an unloaded
+            // chunk, never judge a structure on a transient: the piston hook re-checks once the
+            // block has landed.
             return CellRole.ANCHOR;
         }
-        cursor.set(packed);
-        if (!BlockClassifier.isLoadBearing(state, level, cursor)) {
+        if (kind == KIND_IGNORED) {
             return CellRole.EMPTY;
         }
+        cursor.set(packed);
         if (!onlyPlayerPlaced || StructuralData.managed(chunk).contains(packed)) {
             return CellRole.STRUCTURAL; // player-placed (or all-blocks mode): subject to the rules
         }
@@ -105,13 +128,19 @@ public final class LevelGridAccess implements GridAccess {
     @Override
     public int maxSpanAt(long packed) {
         BlockState state = state(packed);
+        int span = spanByState.getInt(state);
+        if (span < 0) {
+            span = BlockClassifier.spanOf(state);
+            spanByState.put(state, span);
+        }
         if (!snowLoad) {
-            return BlockClassifier.spanOf(state);
+            return span;
         }
         // Snow resting on the block eats into how far it can carry. Reading one cell up is cheap
         // and cached, and the penalty is a pure function of depth — clear the snow and the full
         // span is back on the next check.
-        return BlockClassifier.spanUnderSnow(state, state(BlockPos.offset(packed, 0, 1, 0)));
+        int depth = BlockClassifier.snowDepthOf(state(BlockPos.offset(packed, 0, 1, 0)));
+        return SnowLoad.loadedSpan(span, depth, snowLayersPerSpan, snowMaxPenalty, snowImmuneMinSpan);
     }
 
     private BlockState state(long packed) {
@@ -144,11 +173,36 @@ public final class LevelGridAccess implements GridAccess {
         int cx = BlockPos.getX(packed) >> 4;
         int cz = BlockPos.getZ(packed) >> 4;
         long key = ChunkPos.asLong(cx, cz);
-        if (!hasCachedChunk || key != cachedChunkKey) {
-            cachedChunk = StructuralData.loadedChunk(level, cx, cz);
-            cachedChunkKey = key;
-            hasCachedChunk = true;
+        if (hasCachedChunk && key == cachedChunkKey) {
+            return cachedChunk;
         }
-        return cachedChunk;
+        LevelChunk chunk = chunks.get(key);
+        if (chunk == null && !chunks.containsKey(key)) {
+            chunk = StructuralData.loadedChunk(level, cx, cz);
+            chunks.put(key, chunk); // null too: an unloaded chunk stays unloaded for this pass
+        }
+        cachedChunk = chunk;
+        cachedChunkKey = key;
+        hasCachedChunk = true;
+        return chunk;
+    }
+
+    /**
+     * What a block state is to the system, independent of where it stands: resolved once per
+     * distinct state per pass (a build uses a handful), instead of walking tags for every block.
+     */
+    private int kindOf(BlockState state) {
+        int kind = kindByState.getInt(state);
+        if (kind < 0) {
+            if (BlockClassifier.isFoundation(state) || BlockClassifier.isInMotion(state)) {
+                kind = KIND_FIXED;
+            } else if (BlockClassifier.isLoadBearing(state, level, cursor)) {
+                kind = KIND_LOAD_BEARING;
+            } else {
+                kind = KIND_IGNORED;
+            }
+            kindByState.put(state, kind);
+        }
+        return kind;
     }
 }

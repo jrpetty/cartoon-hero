@@ -3,15 +3,18 @@ package dev.structint.event;
 import dev.structint.StructuralIntegrityMod;
 import dev.structint.world.ModAttachments;
 import dev.structint.world.StructuralManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.level.PistonEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
@@ -20,9 +23,12 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  *
  * <p>Hooks used:
  * <ul>
- *   <li>{@link BlockEvent.EntityPlaceEvent} — a block was placed → record + schedule a check;</li>
- *   <li>{@link BlockEvent.BreakEvent} — a player is breaking a block → schedule a check of what
- *       it was holding up;</li>
+ *   <li>{@link BlockEvent.EntityPlaceEvent} — a player placed a block → it joins the system;</li>
+ *   <li>{@link BlockEvent.NeighborNotifyEvent} — any block change that updates its neighbours
+ *       (breaking, explosions, fire, fluids, commands, snow) → re-check what it affected;</li>
+ *   <li>{@link PistonEvent} — pistons move blocks without neighbour updates → carry player
+ *       ownership along with the moved blocks and re-check once they land;</li>
+ *   <li>{@link EntityLeaveLevelEvent} — a collapsed block landed → it stays a player block;</li>
  *   <li>{@link LevelTickEvent.Post} — drain the per-level work queues under budget;</li>
  *   <li>{@link LevelEvent.Unload} — drop per-level state.</li>
  * </ul>
@@ -30,19 +36,40 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 @EventBusSubscriber(modid = StructuralIntegrityMod.MODID)
 public final class StructuralEventHandler {
 
-    @SubscribeEvent
+    /**
+     * Lowest priority, and only if nobody cancelled it: claim and protection mods cancel
+     * placements, and a cancelled placement must not leave a block marked as the player's.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel level)
+                || !(event.getEntity() instanceof Player)) {
+            return; // only players build; an enderman's dropped block is part of the landscape
+        }
+        if (event instanceof BlockEvent.EntityMultiPlaceEvent multi) {
+            // Beds, doors and tall plants place several cells at once: every one is the player's.
+            for (BlockSnapshot part : multi.getReplacedBlockSnapshots()) {
+                BlockPos pos = part.getPos();
+                StructuralManager.onBlockPlaced(level, pos, level.getBlockState(pos));
+            }
+            return;
+        }
+        StructuralManager.onBlockPlaced(level, event.getPos(), event.getPlacedBlock());
+    }
+
+    /** Sees the change even if a listener cancels the neighbour updates — the block still changed. */
+    @SubscribeEvent(receiveCanceled = true)
+    public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            StructuralManager.onBlockPlaced(level, event.getPos(), event.getPlacedBlock());
+            StructuralManager.onNeighborNotify(level, event.getPos(), event.getState());
         }
     }
 
+    /** Fires only for a move that actually happened (never after a cancelled Pre). */
     @SubscribeEvent
-    public static void onBreak(BlockEvent.BreakEvent event) {
+    public static void onPistonMoved(PistonEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            // The block is still present here; the manager defers the actual re-check to the
-            // next tick (after vanilla has removed it), so we just record the position.
-            StructuralManager.onBlockRemoved(level, event.getPos());
+            StructuralManager.onPistonMoved(level, event.getPos());
         }
     }
 
@@ -50,18 +77,6 @@ public final class StructuralEventHandler {
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             StructuralManager.tick(level);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onExplosion(ExplosionEvent.Detonate event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
-        // Explosions remove blocks without firing BreakEvent. Re-check every affected position so
-        // a support blown out by TNT/a creeper collapses what it was holding, just like mining it.
-        for (BlockPos pos : event.getAffectedBlocks()) {
-            StructuralManager.onBlockRemoved(level, pos);
         }
     }
 

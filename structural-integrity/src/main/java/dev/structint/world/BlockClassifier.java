@@ -5,7 +5,10 @@ import dev.structint.core.SnowLoad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -37,10 +40,28 @@ public final class BlockClassifier {
         if (state.isAir()) {
             return false;
         }
-        if (state.getBlock() instanceof LiquidBlock) {
-            return false; // water/lava are not structural
+        Block block = state.getBlock();
+        if (block instanceof LiquidBlock || block instanceof BubbleColumnBlock) {
+            return false; // water/lava (and the bubble columns living in water) are not structural
+        }
+        if (block instanceof BaseFireBlock) {
+            // Fire replaces the block it burns. Treating it as a removal means a burning support
+            // brings down what it held at once, rather than when the fire finally goes out.
+            return false;
         }
         return !state.is(StructuralTags.EXEMPT);
+    }
+
+    /** A piston block in mid-move: real again in two or three ticks, judged only then. */
+    public static boolean isInMotion(BlockState state) {
+        return state.is(Blocks.MOVING_PISTON);
+    }
+
+    /** The largest span any material is configured with — the anchors' reach must exceed it. */
+    public static int largestConfiguredSpan() {
+        return Math.max(Math.max(Math.max(Config.SPAN_DIRT.get(), Config.SPAN_GENERIC.get()),
+                        Math.max(Config.SPAN_WOOD.get(), Config.SPAN_STONE.get())),
+                Math.max(Config.SPAN_REINFORCED.get(), Config.SPAN_METAL.get()));
     }
 
     public static boolean isFoundation(BlockState state) {
@@ -106,18 +127,6 @@ public final class BlockClassifier {
     /** True when snow load is switched on at all — lets callers skip the look-up above a block. */
     public static boolean snowLoadEnabled() {
         return Config.SNOW_LOAD_LAYERS_PER_SPAN.get() > 0 && Config.SNOW_LOAD_MAX_PENALTY.get() > 0;
-    }
-
-    /** The span of {@code state} after the snow piled on top of it is taken into account. */
-    public static int spanUnderSnow(BlockState state, BlockState above) {
-        int base = spanOf(state);
-        if (!snowLoadEnabled()) {
-            return base;
-        }
-        return SnowLoad.loadedSpan(base, snowDepthOf(above),
-                Config.SNOW_LOAD_LAYERS_PER_SPAN.get(),
-                Config.SNOW_LOAD_MAX_PENALTY.get(),
-                Config.SNOW_LOAD_IMMUNE_MIN_SPAN.get());
     }
 
     /**
