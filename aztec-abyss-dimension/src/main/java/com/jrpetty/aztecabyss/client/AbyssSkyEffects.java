@@ -86,7 +86,10 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
 
     @Override
     public boolean isFoggyAt(int x, int z) {
-        return true;
+        // The fog is this mod's own (AbyssClientEffects.onRenderFog). Saying yes
+        // here brings the Nether's as well, which starts five blocks from your
+        // face and is solid by half the view distance.
+        return false;
     }
 
     @Override

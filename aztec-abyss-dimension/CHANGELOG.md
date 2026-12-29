@@ -61,8 +61,10 @@ the place a sky, a voice and monsters of its own.
   begins and wake one by one, the first with round one and the last with round
   twenty, so the walls show how far you have come. Worlds that already have a
   Temple are painted the next time they load; nothing has to be reset.
-- **change** The fog in the arenas starts further away, so the far wall can be
-  seen from the middle. The Creeping Fog omen is as thick as it was.
+- **change** The arenas are much clearer. They had the Nether's fog on top of
+  their own, which began five blocks from your face; now there is one fog, and
+  it begins at forty on round one and closes in as the rounds climb. The
+  Creeping Fog omen is as thick as it was.
 - **feat** **Original sound and music.** Twenty-seven sounds made for the mod.
   The music is three layers of one piece, and how much of it you hear follows
   the fight: a drone between rounds, drums in a round, the rest for a boss. The
