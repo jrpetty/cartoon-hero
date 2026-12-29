@@ -1,4 +1,4 @@
-PASS  create-world  (60 ticks)
+PASS  create-world  (68 ticks)
 PASS  settle  (120 ticks)
 SHOT  01_picker
 PASS  picker  (40 ticks)
@@ -9,12 +9,12 @@ SHOT  10_temple_arrival
 PASS  temple-enter  (160 ticks)
 SHOT  14_blessing_patron
 PASS  temple-patron  (90 ticks)
-PASS  temple-patron-take  (21 ticks)
+PASS  temple-patron-take  (22 ticks)
 SHOT  11_temple_round
 PASS  temple-round  (220 ticks)
 SHOT  17_temple_combat
 PASS  temple-hits [tour swings]  (48 ticks)
-PASS  temple-clear [tour kills the wave]  (132 ticks)
+PASS  temple-clear [tour kills the wave]  (52 ticks)
 SHOT  15_blessing_reward
 PASS  temple-reward  (90 ticks)
 PASS  temple-reward-take  (22 ticks)
@@ -41,7 +41,7 @@ PASS  warlord-fights  (150 ticks)
 SHOT  19_warlord_fighting_2
 PASS  warlord-fights-on  (70 ticks)
 SHOT  19_warlord_falls
-PASS  warlord-falls [tour kills it]  (50 ticks)
+PASS  warlord-falls [tour kills it]  (52 ticks)
 SHOT  28_murals_west
 PASS  murals-west [tour flies, and wakes every god]  (280 ticks)
 SHOT  28_murals_east
@@ -64,7 +64,7 @@ SHOT  20_bridge_arrival
 PASS  bridge-enter  (160 ticks)
 SHOT  26_blessing_bridge
 PASS  bridge-patron  (90 ticks)
-PASS  bridge-patron-take  (20 ticks)
+PASS  bridge-patron-take  (21 ticks)
 PASS  bridge-round  (47 ticks)
 SHOT  21_bridge_round
 PASS  bridge-horde  (90 ticks)
@@ -90,14 +90,15 @@ SHOT  24_records_your_runs
 PASS  records-runs  (30 ticks)
 PASS  records-close  (10 ticks)
 SHOT  30_maze_induction
-PASS  maze-enter  (1241 ticks)
+PASS  maze-enter  (2629 ticks)
 SHOT  31_maze_induction_runner
 PASS  maze-pick-runner  (30 ticks)
 SHOT  96_s4_induction
-PASS  induction-s4  (20 ticks)
-PASS  induction-s3  (17 ticks)
+PASS  induction-s4  (22 ticks)
+PASS  induction-s3  (15 ticks)
 SHOT  32_glade_day
 PASS  maze-come-up  (140 ticks)
+PASS  maze-charted [tour is given a week of walking]  (17 ticks)
 SHOT  33_hub_status
 PASS  hub  (40 ticks)
 SHOT  34_hub_chart
@@ -106,27 +107,502 @@ SHOT  97_s4_hub_chart
 PASS  hub-s4  (20 ticks)
 SHOT  97b_s4_hub_status
 PASS  hub-s4-click [a real click, through the fitted layout]  (20 ticks)
-PASS  hub-s3  (14 ticks)
-PASS  hub-close  (12 ticks)
+PASS  hub-s3  (18 ticks)
+PASS  hub-close  (17 ticks)
 SHOT  35_trade_board
 PASS  trade-board  (30 ticks)
 SHOT  98_s4_trade_board
 PASS  trade-board-s4  (20 ticks)
-PASS  trade-board-s3  (15 ticks)
+PASS  trade-board-s3  (20 ticks)
 SHOT  36_skills
 PASS  skills  (30 ticks)
 SHOT  37_orders
 PASS  orders  (30 ticks)
 SHOT  99_s4_orders
 PASS  orders-s4  (20 ticks)
-PASS  orders-s3  (14 ticks)
-PASS  orders-close  (13 ticks)
+PASS  orders-s3  (18 ticks)
+PASS  orders-close  (17 ticks)
+LOOKED  inspect  doors_day_0 by exit_0: 4572374 blocks, 41 wrong
+  FAULT doors_day_0: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_0: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_0: cannot walk to cell 23,38
+  FAULT doors_day_0: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_0: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_0: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_0: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_0: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_0: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_0: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_0: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_0: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_0: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_0: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_0: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_0: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_0: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_0: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_0: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_0: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_0: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_0: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_0: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_0: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_0: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_0: cannot walk to cell 58,23
+  FAULT doors_day_0: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_0: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_0: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_0: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_0: cannot walk to cell 58,73
+  FAULT doors_day_0: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_0: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_0: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_0: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_0: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_0: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_0: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_0: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_0: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_0: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_0 by exit_0: 4572378 blocks, 41 wrong
+  FAULT doors_day_0: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_0: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_0: cannot walk to cell 23,38
+  FAULT doors_day_0: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_0: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_0: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_0: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_0: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_0: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_0: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_0: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_0: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_0: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_0: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_0: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_0: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_0: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_0: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_0: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_0: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_0: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_0: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_0: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_0: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_0: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_0: cannot walk to cell 58,23
+  FAULT doors_day_0: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_0: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_0: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_0: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_0: cannot walk to cell 58,73
+  FAULT doors_day_0: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_0: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_0: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_0: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_0: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_0: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_0: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_0: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_0: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_0: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_1 by exit_4: 4573029 blocks, 41 wrong
+  FAULT doors_day_1: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_1: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_1: cannot walk to cell 23,38
+  FAULT doors_day_1: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_1: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_1: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_1: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_1: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_1: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_1: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_1: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_1: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_1: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_1: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_1: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_1: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_1: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_1: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_1: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_1: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_1: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_1: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_1: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_1: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_1: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_1: cannot walk to cell 58,23
+  FAULT doors_day_1: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_1: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_1: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_1: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_1: cannot walk to cell 58,73
+  FAULT doors_day_1: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_1: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_1: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_1: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_1: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_1: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_1: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_1: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_1: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_1: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_2 by exit_1: 4573020 blocks, 41 wrong
+  FAULT doors_day_2: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_2: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_2: cannot walk to cell 23,38
+  FAULT doors_day_2: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_2: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_2: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_2: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_2: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_2: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_2: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_2: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_2: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_2: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_2: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_2: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_2: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_2: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_2: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_2: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_2: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_2: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_2: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_2: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_2: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_2: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_2: cannot walk to cell 58,23
+  FAULT doors_day_2: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_2: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_2: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_2: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_2: cannot walk to cell 58,73
+  FAULT doors_day_2: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_2: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_2: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_2: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_2: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_2: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_2: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_2: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_2: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_2: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_3 by exit_2: 4573014 blocks, 41 wrong
+  FAULT doors_day_3: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_3: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_3: cannot walk to cell 23,38
+  FAULT doors_day_3: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_3: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_3: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_3: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_3: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_3: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_3: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_3: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_3: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_3: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_3: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_3: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_3: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_3: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_3: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_3: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_3: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_3: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_3: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_3: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_3: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_3: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_3: cannot walk to cell 58,23
+  FAULT doors_day_3: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_3: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_3: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_3: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_3: cannot walk to cell 58,73
+  FAULT doors_day_3: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_3: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_3: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_3: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_3: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_3: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_3: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_3: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_3: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_3: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_4 by exit_1: 4571757 blocks, 41 wrong
+  FAULT doors_day_4: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_4: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_4: cannot walk to cell 23,38
+  FAULT doors_day_4: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_4: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_4: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_4: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_4: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_4: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_4: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_4: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_4: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_4: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_4: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_4: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_4: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_4: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_4: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_4: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_4: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_4: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_4: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_4: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_4: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_4: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_4: cannot walk to cell 58,23
+  FAULT doors_day_4: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_4: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_4: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_4: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_4: cannot walk to cell 58,73
+  FAULT doors_day_4: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_4: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_4: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_4: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_4: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_4: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_4: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_4: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_4: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_4: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_5 by exit_6: 4571104 blocks, 41 wrong
+  FAULT doors_day_5: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_5: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_5: cannot walk to cell 23,38
+  FAULT doors_day_5: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_5: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_5: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_5: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_5: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_5: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_5: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_5: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_5: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_5: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_5: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_5: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_5: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_5: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_5: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_5: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_5: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_5: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_5: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_5: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_5: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_5: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_5: cannot walk to cell 58,23
+  FAULT doors_day_5: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_5: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_5: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_5: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_5: cannot walk to cell 58,73
+  FAULT doors_day_5: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_5: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_5: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_5: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_5: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_5: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_5: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_5: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_5: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_5: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_6 by exit_6: 4571108 blocks, 41 wrong
+  FAULT doors_day_6: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_6: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_6: cannot walk to cell 23,38
+  FAULT doors_day_6: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_6: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_6: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_6: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_6: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_6: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_6: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_6: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_6: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_6: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_6: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_6: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_6: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_6: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_6: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_6: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_6: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_6: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_6: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_6: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_6: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_6: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_6: cannot walk to cell 58,23
+  FAULT doors_day_6: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_6: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_6: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_6: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_6: cannot walk to cell 58,73
+  FAULT doors_day_6: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_6: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_6: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_6: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_6: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_6: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_6: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_6: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_6: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_6: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_7 by exit_5: 4571755 blocks, 41 wrong
+  FAULT doors_day_7: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_7: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_7: cannot walk to cell 23,38
+  FAULT doors_day_7: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_7: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_7: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_7: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_7: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_7: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_7: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_7: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_7: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_7: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_7: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_7: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_7: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_7: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_7: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_7: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_7: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_7: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_7: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_7: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_7: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_7: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_7: cannot walk to cell 58,23
+  FAULT doors_day_7: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_7: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_7: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_7: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_7: cannot walk to cell 58,73
+  FAULT doors_day_7: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_7: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_7: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_7: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_7: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_7: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_7: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_7: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_7: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_7: cannot walk to cell 73,57
+LOOKED  inspect  doors_day_8 by exit_3: 4572406 blocks, 41 wrong
+  FAULT doors_day_8: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_8: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_8: cannot walk to cell 23,38
+  FAULT doors_day_8: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_8: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_8: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_8: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_8: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_8: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_8: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_8: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_8: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_8: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_8: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_8: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_8: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_8: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_8: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_8: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_8: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_8: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_8: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_8: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_8: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_8: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_8: cannot walk to cell 58,23
+  FAULT doors_day_8: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_8: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_8: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_8: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_8: cannot walk to cell 58,73
+  FAULT doors_day_8: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_8: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_8: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_8: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_8: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_8: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_8: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_8: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_8: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_8: cannot walk to cell 73,57
+FAIL  inspect  - 410 things wrong with the maze over 10 days of it
+PASS  inspect [tour looks at every block]  (570 ticks)
+SHOT  g0_glade_from_nw
+PASS  glade-nw [tour flies]  (130 ticks)
+SHOT  g1_glade_from_ne
+PASS  glade-ne [tour flies]  (130 ticks)
+SHOT  g2_glade_from_se
+PASS  glade-se [tour flies]  (130 ticks)
+SHOT  g3_glade_from_sw
+PASS  glade-sw [tour flies]  (130 ticks)
+SHOT  g4_the_box
+PASS  glade-box [tour flies]  (130 ticks)
+PASS  glade-ground  (40 ticks)
+SHOT  4c_section_card
+PASS  section-card  (48 ticks)
+PASS  section-card-home  (30 ticks)
+PASS  maze-far  (13 ticks)
+SHOT  m0_court
+PASS  court-0 [tour flies]  (130 ticks)
+SHOT  m0_hall
+PASS  hall-0 [tour flies]  (130 ticks)
+SHOT  m1_court
+PASS  court-1 [tour flies]  (130 ticks)
+SHOT  m1_hall
+PASS  hall-1 [tour flies]  (130 ticks)
+SHOT  m2_court
+PASS  court-2 [tour flies]  (130 ticks)
+SHOT  m2_hall
+PASS  hall-2 [tour flies]  (130 ticks)
+SHOT  m3_court
+PASS  court-3 [tour flies]  (130 ticks)
+SHOT  m3_hall
+PASS  hall-3 [tour flies]  (130 ticks)
+SHOT  m4_court
+PASS  court-4 [tour flies]  (130 ticks)
+SHOT  m4_hall
+PASS  hall-4 [tour flies]  (130 ticks)
+SHOT  m5_court
+PASS  court-5 [tour flies]  (130 ticks)
+SHOT  m5_hall
+PASS  hall-5 [tour flies]  (130 ticks)
+SHOT  m6_court
+PASS  court-6 [tour flies]  (130 ticks)
+SHOT  m6_hall
+PASS  hall-6 [tour flies]  (130 ticks)
+SHOT  m7_court
+PASS  court-7 [tour flies]  (130 ticks)
+SHOT  m7_hall
+PASS  hall-7 [tour flies]  (130 ticks)
+SHOT  m8_dead_glade
+PASS  dead-glade [tour flies]  (130 ticks)
+SHOT  m9_griever_hole
+PASS  griever-hole [tour flies]  (130 ticks)
 SHOT  42_maze_aerial
 PASS  maze-aerial [tour flies]  (420 ticks)
 SHOT  43_maze_corridor
 PASS  maze-corridor  (120 ticks)
 PASS  maze-ground  (60 ticks)
-PASS  door-pose [tour fast-forwards to dusk]  (20 ticks)
+SHOT  45_glade_dusk
+PASS  maze-dusk [tour fast-forwards to the warning]  (150 ticks)
+PASS  door-pose [tour fast-forwards to dusk]  (21 ticks)
 SHOT  38_doors_closing
 PASS  doors-closing  (95 ticks)
 SHOT  39_doors_sealed
@@ -136,6 +612,129 @@ PASS  night-out  (50 ticks)
 SHOT  44_griever_closeup
 PASS  griever-closeup [tour sees in the dark]  (80 ticks)
 PASS  griever-clear  (20 ticks)
+SHOT  46_glade_night
+PASS  maze-night-sky  (150 ticks)
+SHOT  47_midnight
+PASS  maze-midnight [tour fast-forwards to midnight]  (150 ticks)
+PASS  maze-walls-moved  (60 ticks)
+LOOKED  inspect-after-midnight  doors_day_1 by exit_4: 4576997 blocks, 53 wrong
+  FAULT doors_day_1: cannot walk to cell 0,0
+  FAULT doors_day_1: cannot walk to cell 0,1
+  FAULT doors_day_1: cannot walk to cell 0,2
+  FAULT doors_day_1: cannot walk to cell 0,3
+  FAULT doors_day_1: cannot walk to cell 0,4
+  FAULT doors_day_1: cannot walk to cell 0,5
+  FAULT doors_day_1: cannot walk to cell 0,6
+  FAULT doors_day_1: cannot walk to cell 0,7
+  FAULT doors_day_1: cannot walk to cell 0,8
+  FAULT doors_day_1: cannot walk to cell 0,9
+  FAULT doors_day_1: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_1: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_1: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_1: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_1: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_1: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_1: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_1: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_1: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_1: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_1: only 0 lanes from 38,47 to 39,47
+  FAULT doors_day_1: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_1: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_1: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_1: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_1: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_1: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_1: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_1: only 0 lanes from 47,56 to 47,57
+  FAULT doors_day_1: only 0 lanes from 48,38 to 48,39
+  FAULT doors_day_1: only 0 lanes from 56,48 to 57,48
+  FAULT doors_day_1: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_1: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_1: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_1: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_1: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_1: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_1: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_1: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_1: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_1: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_1: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_1: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_1: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_1: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_1: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_1: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_1: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_1: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_1: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_1: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_1: and 8950 more cells
+  FAULT doors_day_1: exit_4 is today's way out and cannot be reached
+FAIL  inspect-after-midnight  - 53 things wrong with the maze over 1 days of it
+PASS  inspect-after-midnight [tour looks at every block]  (84 ticks)
+PASS  maze-sleep  (60 ticks)
+PASS  box-came-up  (28 ticks)
+SHOT  48_second_morning
+PASS  maze-morning  (130 ticks)
+PASS  maze-quiet-dusk-2 [tour fast-forwards]  (60 ticks)
+PASS  maze-quiet-dawn-2 [tour fast-forwards]  (60 ticks)
+PASS  maze-raid-dusk [tour fast-forwards]  (60 ticks)
+PASS  maze-raid-starts  (59 ticks)
+SHOT  49_raid_wall
+PASS  maze-raid-wall  (80 ticks)
+SHOT  4a_raid_breach
+PASS  maze-raid-breach  (1043 ticks)
+PASS  maze-raid-dawn [tour fast-forwards]  (80 ticks)
+PASS  maze-raid-mended  (32 ticks)
+LOOKED  inspect-after-raid  doors_day_3 by exit_2: 4573358 blocks, 41 wrong
+  FAULT doors_day_3: only 0 lanes from 22,38 to 23,38
+  FAULT doors_day_3: only 0 lanes from 23,37 to 23,38
+  FAULT doors_day_3: cannot walk to cell 23,38
+  FAULT doors_day_3: only 0 lanes from 23,38 to 24,38
+  FAULT doors_day_3: only 0 lanes from 23,38 to 23,39
+  FAULT doors_day_3: only 0 lanes from 37,22 to 37,23
+  FAULT doors_day_3: only 0 lanes from 37,23 to 37,24
+  FAULT doors_day_3: only 3 lanes from 37,72 to 38,72
+  FAULT doors_day_3: only 3 lanes from 37,73 to 38,73
+  FAULT doors_day_3: only 1 lanes from 37,73 to 37,74
+  FAULT doors_day_3: only 1 lanes from 37,74 to 38,74
+  FAULT doors_day_3: only 1 lanes from 38,72 to 39,72
+  FAULT doors_day_3: only 0 lanes from 38,72 to 38,73
+  FAULT doors_day_3: only 3 lanes from 38,73 to 39,73
+  FAULT doors_day_3: only 0 lanes from 38,73 to 38,74
+  FAULT doors_day_3: only 3 lanes from 38,74 to 39,74
+  FAULT doors_day_3: only 2 lanes from 39,72 to 39,73
+  FAULT doors_day_3: only 2 lanes from 39,73 to 39,74
+  FAULT doors_day_3: only 0 lanes from 57,23 to 58,23
+  FAULT doors_day_3: only 3 lanes from 57,72 to 58,72
+  FAULT doors_day_3: only 3 lanes from 57,72 to 57,73
+  FAULT doors_day_3: only 0 lanes from 57,73 to 58,73
+  FAULT doors_day_3: only 3 lanes from 57,73 to 57,74
+  FAULT doors_day_3: only 3 lanes from 57,74 to 58,74
+  FAULT doors_day_3: only 2 lanes from 58,22 to 58,23
+  FAULT doors_day_3: cannot walk to cell 58,23
+  FAULT doors_day_3: only 2 lanes from 58,23 to 59,23
+  FAULT doors_day_3: only 0 lanes from 58,23 to 58,24
+  FAULT doors_day_3: only 3 lanes from 58,72 to 59,72
+  FAULT doors_day_3: only 0 lanes from 58,72 to 58,73
+  FAULT doors_day_3: cannot walk to cell 58,73
+  FAULT doors_day_3: only 0 lanes from 58,73 to 59,73
+  FAULT doors_day_3: only 0 lanes from 58,73 to 58,74
+  FAULT doors_day_3: only 3 lanes from 58,74 to 59,74
+  FAULT doors_day_3: only 3 lanes from 59,72 to 59,73
+  FAULT doors_day_3: only 3 lanes from 59,73 to 59,74
+  FAULT doors_day_3: only 3 lanes from 72,37 to 73,37
+  FAULT doors_day_3: only 3 lanes from 72,39 to 73,39
+  FAULT doors_day_3: only 3 lanes from 73,37 to 74,37
+  FAULT doors_day_3: only 3 lanes from 73,39 to 74,39
+  FAULT doors_day_3: cannot walk to cell 73,57
+FAIL  inspect-after-raid  - 41 things wrong with the maze over 1 days of it
+PASS  inspect-after-raid [tour looks at every block]  (94 ticks)
+SHOT  4b_way_out_open
+PASS  maze-way-out [tour opens it from outside]  (130 ticks)
+SHOT  4d_last_stand
+PASS  maze-last-stand  (70 ticks)
 SHOT  41_maze_victory
 PASS  maze-escape  (60 ticks)
 SHOT  9a_s4_victory
@@ -154,7 +753,7 @@ PASS  creator-check  (40 ticks)
 PASS  creator-playtest  (20 ticks)
 SHOT  56b_playtest_patron
 PASS  playtest-patron  (90 ticks)
-PASS  playtest-patron-take  (17 ticks)
+PASS  playtest-patron-take  (18 ticks)
 SHOT  56_creator_playtest
 PASS  playtest-round  (140 ticks)
 PASS  creator-console-again  (20 ticks)
@@ -177,10 +776,10 @@ SHOT  51_picker_after_runs
 PASS  picker-after  (40 ticks)
 SHOT  52_player_maps
 PASS  player-maps  (30 ticks)
-PASS  play-published  (23 ticks)
+PASS  play-published  (20 ticks)
 SHOT  58b_published_patron
 PASS  published-patron  (90 ticks)
-PASS  published-patron-take  (18 ticks)
+PASS  published-patron-take  (21 ticks)
 SHOT  58_published_run
 PASS  published-round  (140 ticks)
 SHOT  a3_art_player
@@ -204,4 +803,4 @@ SHOT  95_s4_creator_gate
 PASS  s4-gate  (30 ticks)
 PASS  scale-3  (20 ticks)
 PASS  end  (20 ticks)
-[TOUR] RESULT: 129 passed, 0 failed
+[TOUR] RESULT: 177 passed, 3 failed
