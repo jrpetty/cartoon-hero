@@ -4,15 +4,11 @@ A NeoForge mod for Minecraft 1.21.1: a self-contained, bounded dimension reached
 through a black-flamed portal, built around a stepped Aztec temple, running a
 Call of Duty Zombies-style round survival mode up to Round 20.
 
-## Why you're getting source, not a `.jar`
+## The jar
 
-This was built in a sandboxed environment whose network policy blocks every
-Minecraft-related host (Mojang's piston-meta, `maven.neoforged.net`,
-`maven.fabricmc.net`, `files.minecraftforge.net`). NeoGradle needs those to
-download the Minecraft/NeoForge toolchain before it can compile anything, so
-`./gradlew build` could not be run here. Everything below is real, complete
-source — running the one command in **Build it** on a machine with normal
-internet access will produce the `.jar`.
+`dist/aztecabyss-1.0.0.jar`, at the root of this repository, is built, tested
+and committed by GitHub on every change. Drop it in the `mods` folder of a
+NeoForge 1.21.1 server, and of every player who joins it.
 
 ## Build it
 
@@ -28,19 +24,32 @@ NeoForge/Minecraft toolchain (a few minutes, one time). The mod jar lands in
 (`neo_version` in `gradle.properties`, currently `21.1.234`) server or client's
 `mods` folder.
 
-> The wrapper jar, `gradlew`, `gradlew.bat`, and `gradle-wrapper.properties`
-> are all included and verified to launch correctly. The *only* reason the
-> jar wasn't pre-built for you is that the environment this was authored in
-> firewalls every Minecraft/NeoForge/Gradle-distribution host (confirmed:
-> hard HTTP 403 from `maven.neoforged.net`, `piston-data.mojang.com`,
-> `services.gradle.org`, et al.). Any machine with normal internet builds it
-> in one command.
-
 To test locally without a full server:
 
 ```
 ./gradlew runClient
 ```
+
+## What's new in v8 (The Maze, rebuilt)
+
+The Maze is the mod's other half: a walled Glade in the middle of a maze 576
+blocks across, seven ways out, one of them open each day, and eight days to find
+it. The doors shut at dusk, the walls move at midnight, and the Grievers are out
+in between.
+
+- **Eight sections**, each with its own stone, light, haze, sounds and landmark.
+- **Walls forty blocks high**, and a paved road from each door to the two
+  sections it serves.
+- **A sky of its own.** Amber before the doors shut, red while the walls move, and
+  a column of light over the way out once somebody has found it.
+- **A chart you can plan with**: press **M**. It draws the corridors people have
+  walked and marks the walls that move.
+- **No commands.** Trades, orders, races, sleeping, healing and leaving are all
+  done at something in the Glade or in the hub.
+
+Every build checks that a hundred and twenty days of it can be solved. The tour
+looks at every block and walks to every cell; see `maze/MazeInspector`. The length
+of a day, the deadline and the rest are under `maze` in the config file.
 
 ## What's new in v7 (The Fifth Sun)
 
