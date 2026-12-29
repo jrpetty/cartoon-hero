@@ -1,400 +1,400 @@
 com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
 	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/cartoon-hero/cartoon-hero/aztec-abyss-dimension/build/classes/java/main:/home/runner/work/cartoon-hero/cartoon-hero/aztec-abyss-dimension/build/resources/main:/home/runner/work/cartoon-hero/cartoon-hero/aztec-abyss-dimension/build/moddev/artifacts/neoforge-21.1.234.jar:/home/runner/work/cartoon-hero/cartoon-hero/aztec-abyss-dimension/build/moddev/artifacts/neoforge-21.1.234-client-extra-aka-minecraft-resources.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/DevLaunch/1.0.1/48617810523f426d42430867894faa7fe1b933dd/DevLaunch-1.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged.fancymodloader/earlydisplay/4.0.42/46555dbfff14e9e052f1f693aed14d542a74e111/earlydisplay-4.0.42.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged.fancymodloader/loader/4.0.42/76e15f98bf676fb44b36c5e776f52a55581ec43a/loader-4.0.42.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged.accesstransformers/at-modlauncher/10.0.1/5aba50202aceead086bc09fbc2751c9f05cb4890/at-modlauncher-10.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/accesstransformers/10.0.1/fd83b5725f76eae9115e9355fa1c456a6a441400/accesstransformers-10.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/bus/8.0.5/5b2d33285ab5d1554e9798ad98c40d6ea3868bd5/bus-8.0.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/coremods/7.0.3/9147e6f638b4272b3bd5fc8f92ad37802512c6c/coremods-7.0.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/cpw.mods/modlauncher/11.0.5/b8f0d49294f733fdb6173931b263553e943dc950/modlauncher-11.0.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/mergetool/2.0.0/52fe1949be64e3303aabaaa21e315f551db9c9f4/mergetool-2.0.0-api.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.electronwill.night-config/toml/3.8.3/90b2fd6efcb4a7d5b9810cf78f9d824994d717f2/toml-3.8.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.electronwill.night-config/core/3.8.3/b442a95f09e349927f5a945ecb594455870fcf4f/core-3.8.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/JarJarSelector/0.4.1/fb3cc7a58af22ad2880adb98af6d518128c47dae/JarJarSelector-0.4.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/JarJarMetadata/0.4.1/f8da03683dc81694556dc3e177c5e3bb77ae6fcb/JarJarMetadata-0.4.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.maven/maven-artifact/3.8.5/4433f50c07debefaed0553bd0068f4f48d449313/maven-artifact-3.8.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.jodah/typetools/0.6.3/a01aaa6ddaea9ec07ec4f209487b7a46a526283a/typetools-0.6.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.minecrell/terminalconsoleappender/1.3.0/b562e9bb61235c9520e26282cdee71f8f802d1fc/terminalconsoleappender-1.3.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/2af2f021d8e02a0220dc27a7a72b4666d66d44ca/sponge-mixin-0.15.2+mixin.0.8.7.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.openjdk.nashorn/nashorn-core/15.4/f67f5ffaa5f5130cf6fb9b133da00c7df3b532a5/nashorn-core-15.4.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-lang3/3.14.0/1ed471194b02f2c6cb734a0cd6f6f107c673afae/commons-lang3-3.14.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/cpw.mods/bootstraplauncher/2.0.2/1a2d076cbc33b0520cbacd591224427b2a20047d/bootstraplauncher-2.0.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/cpw.mods/securejarhandler/3.0.8/c0ef95cecd8699a0449053ac7d9c160748d902cd/securejarhandler-3.0.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.8/36e4d212970388e5bd2c5180292012502df461bb/asm-commons-9.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.8/395f1c1f035258511f27bc9b2583d76e4b143f59/asm-util-9.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.8/b9747a320844b6cb1eacd90d8ecfd260a16c01d3/asm-analysis-9.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.8/18419ca5b77a2f81097c741e7872e6ab8d2f40d/asm-tree-9.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.8/dc19ecb3f7889b7860697215cae99c0f9b6f6b4b/asm-9.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.neoforged/JarJarFileSystems/0.4.1/78f59f89defcd032ed788b151ca6a0d40ace796a/JarJarFileSystems-0.4.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.sf.jopt-simple/jopt-simple/5.0.4/4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c/jopt-simple-5.0.4.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-io/commons-io/2.15.1/f11560da189ab563a5c8e351941415430e9304ea/commons-io-2.15.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/logging/1.2.7/24cb95ffb0e3433fd6e844c04e68009e504ca1c0/logging-1.2.7.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-slf4j2-impl/2.22.1/d7e6693c2606cb7e7335047d7bb96dec52db5665/log4j-slf4j2-impl-2.22.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-core/2.22.1/7183a25510a02ad00cc6a95d3b3d2a7d3c5a8dc4/log4j-core-2.22.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-api/2.22.1/bea6fede6328fabafd7e68363161a7ea6605abd1/log4j-api-2.22.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/32.1.2-jre/5e64ec7e056456bef3a4bc4c6fdaef71e8ab6318/guava-32.1.2-jre.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.10.1/b3add478d4382b78ea20b1671390a858002feb6c/gson-2.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-api/2.0.9/7cf2726fdcfbc8610f9a71fb3ed639871f315340/slf4j-api-2.0.9.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.antlr/antlr4-runtime/4.13.1/17125bae1d965624e265ef49552f6465a2bfa307/antlr4-runtime-4.13.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.minecraftforge/srgutils/0.4.15/ca408b131759478f164e010fae0d73997e125fb5/srgutils-0.4.15.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.codehaus.plexus/plexus-utils/3.3.0/cf43b5391de623b36fe066a21127baef82c64022/plexus-utils-3.3.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jline/jline-reader/3.20.0/8f15415b022a25b473e8e16c28ae913186ffb9c4/jline-reader-3.20.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.machinezoo.noexception/noexception/1.7.1/b65330c98e38a1f915fa54a6e5eca496505e3f0a/noexception-1.7.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.github.oshi/oshi-core/6.4.10/b1d8ab82d11d92fd639b56d639f8f46f739dd5fa/oshi-core-6.4.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.1/1dcf1de382a0bf95a3d8b0849546c88bac1292c9/failureaccess-1.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.ibm.icu/icu4j/73.2/61ad4ef7f9131fcf6d25c34b817f90d6da06c9e9/icu4j-73.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/authlib/6.0.54/de8bc95660e1b2fe8793fd427a7a10dcec5b3ea7/authlib-6.0.54.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/blocklist/1.0.10/5c685c5ffa94c4cd39496c7184c1d122e515ecef/blocklist-1.0.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/brigadier/1.3.10/d15b53a14cf20fdcaa98f731af5dda654452c010/brigadier-1.3.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/datafixerupper/8.0.16/67d4de6d7f95d89bcf5862995fb854ebaec02a34/datafixerupper-8.0.16.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/patchy/2.2.10/da05971b07cbb379d002cf7eaec6a2048211fefc/patchy-2.2.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/text2speech/1.17.9/3cad216e3a7f0c19b4b394388bc9ffc446f13b14/text2speech-1.17.9.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-codec/commons-codec/1.16.0/4e3eb3d79888d76b54e28b350915b5dc3919c9de/commons-codec-1.16.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-logging/commons-logging/1.2/4bfc12adfe4842bf07b657f0369c4cb522955686/commons-logging-1.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-buffer/4.1.97.Final/f8f3d8644afa5e6e1a40a3a6aeb9d9aa970ecb4f/netty-buffer-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec/4.1.97.Final/384ba4d75670befbedb45c4d3b497a93639c206d/netty-codec-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-common/4.1.97.Final/7cceacaf11df8dc63f23d0fb58e9d4640fc88404/netty-common-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-handler/4.1.97.Final/abb86c6906bf512bf2b797a41cd7d2e8d3cd7c36/netty-handler-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-resolver/4.1.97.Final/cec8348108dc76c47cf87c669d514be52c922144/netty-resolver-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-classes-epoll/4.1.97.Final/795da37ded759e862457a82d9d92c4d39ce8ecee/netty-transport-classes-epoll-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-unix-common/4.1.97.Final/d469d84265ab70095b01b40886cabdd433b6e664/netty-transport-native-unix-common-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport/4.1.97.Final/f37380d23c9bb079bc702910833b2fd532c9abd0/netty-transport-4.1.97.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/it.unimi.dsi/fastutil/8.5.12/c24946d46824bd528054bface3231d2ecb7e95e8/fastutil-8.5.12.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna-platform/5.14.0/28934d48aed814f11e4c584da55c49fa7032b31b/jna-platform-5.14.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.14.0/67bf3eaea4f0718cb376a181a629e5f88fa1c9dd/jna-5.14.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.26.0/659feffdd12280201c8aacb8f7be94f9a883c824/commons-compress-1.26.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.httpcomponents/httpclient/4.5.13/e5f6cae5ca7ecaac1ec2827a9e2d65ae2869cada/httpclient-4.5.13.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.httpcomponents/httpcore/4.4.16/51cf043c87253c9f58b539c9f7e44c8894223850/httpcore-4.4.16.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jcraft/jorbis/0.0.17/8872d22b293e8f5d7d56ff92be966e6dc28ebdc6/jorbis-0.0.17.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.5/22566d58af70ad3d72308bab63b8339906deb649/joml-1.10.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/a0db6c84a8becc8ca05f9dbfa985edc348a824c7/lwjgl-freetype-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/149070a5480900347071b7074779531f25a6e3dc/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/efa1eb78c5ccd840e9f329717109b5e892d72f8e/lwjgl-glfw-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/a03684c5e4b1b1dbbe0d29dbbdc27b985b6840f2/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/b543467b7ff3c6920539a88ee602d34098628be5/lwjgl-jemalloc-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/4f86728bf449b1dd61251c4e0ac01df1389cb51e/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/daada81ceb5fc0c291fbfdd4433cb8d9423577f2/lwjgl-openal-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/3037360cc4595079bea240af250b6d1a527e0905/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/2f6b0147078396a58979125a4c947664e98293a/lwjgl-opengl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/62c70a4b00ca5391882b0f4b787c1588d24f1c86/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/25dd6161988d7e65f71d5065c99902402ee32746/lwjgl-stb-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/fd1271ccd9d85eff2fa31f3fd543e02ccfaf5041/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/82d755ca94b102e9ca77283b9e2dc46d1b15fbe5/lwjgl-tinyfd-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/d8d58daa0c3e5fd906fee96f5fddbcbc07cc308b/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/29589b5f87ed335a6c7e7ee6a5775f81f97ecb84/lwjgl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/1713758e3660ba66e1e954396fd18126038b33c0/lwjgl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lz4/lz4-java/1.8.0/4b986a99445e49ea5fbf5d149c4b63f6ed6c6780/lz4-java-1.8.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jline/jline-terminal/3.20.0/d0ddcc708ddf527a3454c941b7b9225cc83a15ff/jline-terminal-3.20.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.1.97.Final/5514744c588190ffda076b35a9b8c9f24946a960/netty-transport-native-epoll-4.1.97.Final-linux-aarch_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.1.97.Final/54188f271e388e7f313aea995e82f58ce2cdb809/netty-transport-native-epoll-4.1.97.Final-linux-x86_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.checkerframework/checker-qual/3.33.0/de2b60b62da487644fc11f734e73c8b0b431238f/checker-qual-3.33.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.18.0/89b684257096f548fa39a7df9fdaa409d4d4df91/error_prone_annotations-2.18.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.j2objc/j2objc-annotations/2.8/c85270e307e7b822f1086b93689124b89768e273/j2objc-annotations-2.8.jar)
 java.lang.IllegalStateException: Failed to open OpenAL device
-[12:25:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] starting: 185 steps
-[12:25:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> create-world
-[12:25:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  create-world  (66 ticks)
-[12:25:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> settle
-[12:25:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  settle  (120 ticks)
-[12:25:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker
-[12:25:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker  (40 ticks)
-[12:25:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker-close
-[12:25:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker-close  (10 ticks)
-[12:25:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-choose
-[12:25:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-choose  (20 ticks)
-[12:25:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-portal-confirm
-[12:25:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-portal-confirm  (30 ticks)
-[12:25:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-enter
-[12:25:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-enter  (160 ticks)
-[12:25:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-patron
-[12:25:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-patron  (90 ticks)
-[12:25:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-patron-take
-[12:25:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-patron-take  (24 ticks)
-[12:25:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-round
-[12:26:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-round  (220 ticks)
-[12:26:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-hits [tour swings]
-[12:26:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-hits [tour swings]  (48 ticks)
-[12:26:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-clear [tour kills the wave]
-[12:26:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-clear [tour kills the wave]  (54 ticks)
-[12:26:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-reward
-[12:26:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-reward  (90 ticks)
-[12:26:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-reward-take
-[12:26:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-reward-take  (25 ticks)
-[12:26:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-legendary [tour is given ten blessings]
-[12:26:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-legendary [tour is given ten blessings]  (90 ticks)
-[12:26:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-legendary [tour is given ten blessings]-take
-[12:26:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-legendary [tour is given ten blessings]-take  (25 ticks)
-[12:26:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-blood-moon [tour skips ahead]
-[12:26:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-blood-moon [tour skips ahead]  (190 ticks)
-[12:26:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-titans [tour skips ahead]
-[12:26:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-titans [tour skips ahead]  (190 ticks)
-[12:26:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-swarm [tour skips ahead]
-[12:26:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-swarm [tour skips ahead]  (190 ticks)
-[12:26:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-volatile [tour skips ahead]
-[12:27:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-volatile [tour skips ahead]  (190 ticks)
-[12:27:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-totality [tour skips ahead]
-[12:27:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-totality [tour skips ahead]  (190 ticks)
-[12:27:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-fog [tour skips ahead]
-[12:27:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-fog [tour skips ahead]  (190 ticks)
-[12:27:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord [tour skips ahead]
-[12:27:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord [tour skips ahead]  (30 ticks)
-[12:27:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-portrait [tour clears the rest]
-[12:27:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-portrait [tour clears the rest]  (90 ticks)
-[12:27:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-fights
-[12:27:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-fights  (150 ticks)
-[12:27:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-fights-on
-[12:27:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-fights-on  (70 ticks)
-[12:27:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-falls [tour kills it]
-[12:27:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-falls [tour kills it]  (52 ticks)
-[12:27:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-west [tour flies, and wakes every god]
-[12:27:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-west [tour flies, and wakes every god]  (280 ticks)
-[12:27:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-east
-[12:28:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-east  (60 ticks)
-[12:28:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-north
-[12:28:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-north  (60 ticks)
-[12:28:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-south
-[12:28:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-south  (60 ticks)
-[12:28:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-art
-[12:28:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-art  (80 ticks)
-[12:28:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-art-done
-[12:28:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-art-done  (15 ticks)
-[12:28:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-glyph
-[12:28:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-glyph  (80 ticks)
-[12:28:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-extract
-[12:28:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-extract  (59 ticks)
-[12:28:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> recap-close
-[12:28:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  recap-close  (40 ticks)
-[12:28:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-choose
-[12:28:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-choose  (20 ticks)
-[12:28:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-portal-confirm
-[12:28:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-portal-confirm  (30 ticks)
-[12:28:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-enter
-[12:28:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-enter  (160 ticks)
-[12:28:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-patron
-[12:28:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-patron  (90 ticks)
-[12:28:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-patron-take
-[12:28:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-patron-take  (22 ticks)
-[12:28:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-round
-[12:28:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-round  (48 ticks)
-[12:28:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-horde
-[12:28:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-horde  (90 ticks)
-[12:28:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-horde-is-real
-[12:28:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-horde-is-real  (20 ticks)
-[12:28:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-art [tour flies]
-[12:28:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-art [tour flies]  (260 ticks)
-[12:28:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-art-done
-[12:28:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-art-done  (20 ticks)
-[12:28:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer [tour skips ahead]
-[12:29:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer [tour skips ahead]  (30 ticks)
-[12:29:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-portrait [tour clears the rest]
-[12:29:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-portrait [tour clears the rest]  (90 ticks)
-[12:29:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-fights
-[12:29:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-fights  (150 ticks)
-[12:29:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-fights-on
-[12:29:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-fights-on  (70 ticks)
-[12:29:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-back
-[12:29:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-back  (20 ticks)
-[12:29:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-death [tour dies on purpose]
-[12:29:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-death [tour dies on purpose]  (40 ticks)
-[12:29:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> recap-close-2
-[12:29:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  recap-close-2  (60 ticks)
-[12:29:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> clear-lockout [tour lifts its own cooldown]
-[12:29:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  clear-lockout [tour lifts its own cooldown]  (20 ticks)
-[12:29:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records
-[12:29:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records  (40 ticks)
-[12:29:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records-runs
-[12:29:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records-runs  (30 ticks)
-[12:29:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records-close
-[12:29:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records-close  (10 ticks)
-[12:29:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-enter
-[12:32:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-enter  (3626 ticks)
-[12:32:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-pick-runner
-[12:32:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-pick-runner  (30 ticks)
-[12:32:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> induction-s4
-[12:32:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  induction-s4  (28 ticks)
-[12:32:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> induction-s3
-[12:32:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  induction-s3  (21 ticks)
-[12:32:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-come-up
-[12:32:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-come-up  (140 ticks)
-[12:32:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-charted [tour is given a week of walking]
-[12:32:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-charted [tour is given a week of walking]  (22 ticks)
-[12:32:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub
-[12:32:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub  (40 ticks)
-[12:32:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-chart
-[12:32:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-chart  (30 ticks)
-[12:32:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s4
-[12:32:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s4  (23 ticks)
-[12:32:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s4-click [a real click, through the fitted layout]
-[12:32:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s4-click [a real click, through the fitted layout]  (24 ticks)
-[12:32:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s3
-[12:32:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s3  (24 ticks)
-[12:32:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-close
-[12:32:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-close  (21 ticks)
-[12:32:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board
-[12:32:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board  (30 ticks)
-[12:32:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board-s4
-[12:32:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board-s4  (22 ticks)
-[12:32:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board-s3
-[12:32:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board-s3  (23 ticks)
-[12:32:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> skills
-[12:32:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  skills  (30 ticks)
-[12:32:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders
-[12:32:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders  (30 ticks)
-[12:32:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-s4
-[12:32:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-s4  (23 ticks)
-[12:32:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-s3
-[12:32:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-s3  (24 ticks)
-[12:32:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-close
-[12:33:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-close  (21 ticks)
-[12:33:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect [tour looks at every block]
-[12:33:04] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_0 by exit_0: 4572759 blocks, 0 wrong
-[12:33:07] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_0 by exit_0: 4572760 blocks, 0 wrong
-[12:33:09] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_1 by exit_4: 4573409 blocks, 0 wrong
-[12:33:12] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_2 by exit_1: 4573395 blocks, 0 wrong
-[12:33:14] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_3 by exit_2: 4573387 blocks, 0 wrong
-[12:33:17] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_4 by exit_1: 4572141 blocks, 0 wrong
-[12:33:20] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_5 by exit_6: 4571490 blocks, 0 wrong
-[12:33:22] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_6 by exit_6: 4571493 blocks, 0 wrong
-[12:33:25] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_7 by exit_5: 4572140 blocks, 0 wrong
-[12:33:28] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_8 by exit_3: 4572789 blocks, 0 wrong
-[12:33:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect [tour looks at every block]  (581 ticks)
-[12:33:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light [tour looks for dark places]
-[12:33:33] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light: 0 chunks with dark places after 1 looks
-[12:33:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light [tour looks for dark places]  (96 ticks)
-[12:33:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-far
-[12:33:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-far  (16 ticks)
-[12:33:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-nw [tour flies]
-[12:33:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-nw: lit after 270 ticks
-[12:33:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-nw [tour flies]  (296 ticks)
-[12:33:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-ne [tour flies]
-[12:33:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-ne: lit after 190 ticks
-[12:34:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-ne [tour flies]  (220 ticks)
-[12:34:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-se [tour flies]
-[12:34:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-se: lit after 180 ticks
-[12:34:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-se [tour flies]  (220 ticks)
-[12:34:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-sw [tour flies]
-[12:34:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-sw: lit after 180 ticks
-[12:34:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-sw [tour flies]  (220 ticks)
-[12:34:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-box [tour flies]
-[12:34:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-box: lit after 200 ticks
-[12:34:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-box [tour flies]  (233 ticks)
-[12:34:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-ground
-[12:34:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-ground  (40 ticks)
-[12:34:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> section-card
-[12:34:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  section-card  (48 ticks)
-[12:34:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> section-card-home
-[12:34:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  section-card-home  (30 ticks)
-[12:34:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-far
-[12:34:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-far  (12 ticks)
-[12:34:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-0 [tour flies]
-[12:34:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-0: lit after 230 ticks
-[12:34:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-0 [tour flies]  (255 ticks)
-[12:34:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-0 [tour flies]
-[12:34:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-0: lit after 90 ticks
-[12:35:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-0 [tour flies]  (130 ticks)
-[12:35:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-1 [tour flies]
-[12:35:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-1: lit after 260 ticks
-[12:35:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-1 [tour flies]  (288 ticks)
-[12:35:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-1 [tour flies]
-[12:35:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-1: lit after 100 ticks
-[12:35:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-1 [tour flies]  (130 ticks)
-[12:35:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-2 [tour flies]
-[12:35:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-2: lit after 340 ticks
-[12:35:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-2 [tour flies]  (373 ticks)
-[12:35:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-2 [tour flies]
-[12:35:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-2: lit after 130 ticks
-[12:35:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-2 [tour flies]  (151 ticks)
-[12:35:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-3 [tour flies]
-[12:36:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-3: lit after 270 ticks
-[12:36:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-3 [tour flies]  (295 ticks)
-[12:36:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-3 [tour flies]
-[12:36:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-3: lit after 180 ticks
-[12:36:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-3 [tour flies]  (206 ticks)
-[12:36:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-4 [tour flies]
-[12:36:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-4: lit after 220 ticks
-[12:36:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-4 [tour flies]  (244 ticks)
-[12:36:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-4 [tour flies]
-[12:36:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-4: lit after 210 ticks
-[12:36:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-4 [tour flies]  (234 ticks)
-[12:36:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-5 [tour flies]
-[12:36:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-5: lit after 190 ticks
-[12:36:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-5 [tour flies]  (211 ticks)
-[12:36:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-5 [tour flies]
-[12:36:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-5: lit after 200 ticks
-[12:36:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-5 [tour flies]  (225 ticks)
-[12:36:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-6 [tour flies]
-[12:37:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-6: lit after 230 ticks
-[12:37:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-6 [tour flies]  (255 ticks)
-[12:37:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-6 [tour flies]
-[12:37:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-6: lit after 140 ticks
-[12:37:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-6 [tour flies]  (160 ticks)
-[12:37:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-7 [tour flies]
-[12:37:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-7: lit after 270 ticks
-[12:37:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] NEAR  court-7: item at 136, 61, 346
-[12:37:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-7 [tour flies]  (302 ticks)
-[12:37:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-7 [tour flies]
-[12:37:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-7: lit after 100 ticks
-[12:37:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-7 [tour flies]  (130 ticks)
-[12:37:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-2-back [tour flies]
-[12:37:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-2-back: lit after 200 ticks
-[12:37:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-2-back [tour flies]  (224 ticks)
-[12:37:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-5-back [tour flies]
-[12:38:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-5-back: lit after 210 ticks
-[12:38:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-5-back [tour flies]  (230 ticks)
-[12:38:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> dead-glade [tour flies]
-[12:38:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  dead-glade: lit after 160 ticks
-[12:38:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  dead-glade [tour flies]  (183 ticks)
-[12:38:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-hole [tour flies]
-[12:38:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-hole [tour flies]  (130 ticks)
-[12:38:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-aerial [tour flies]
-[12:38:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-aerial [tour flies]  (420 ticks)
-[12:38:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-corridor
-[12:38:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-corridor  (120 ticks)
-[12:38:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-ground
-[12:38:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-ground  (60 ticks)
-[12:38:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-dusk [tour fast-forwards to the warning]
-[12:38:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-dusk [tour fast-forwards to the warning]  (150 ticks)
-[12:38:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> door-pose [tour fast-forwards to dusk]
-[12:38:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  door-pose [tour fast-forwards to dusk]  (29 ticks)
-[12:38:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> doors-closing
-[12:39:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  doors-closing  (95 ticks)
-[12:39:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> doors-sealed
-[12:39:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  doors-sealed  (110 ticks)
-[12:39:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> night-out
-[12:39:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  night-out  (50 ticks)
-[12:39:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-closeup [tour sees in the dark]
-[12:39:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-closeup [tour sees in the dark]  (80 ticks)
-[12:39:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-clear
-[12:39:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-clear  (22 ticks)
-[12:39:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-night-sky
-[12:39:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-night-sky  (150 ticks)
-[12:39:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-midnight [tour fast-forwards to midnight]
-[12:39:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-midnight [tour fast-forwards to midnight]  (150 ticks)
-[12:39:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-walls-moved
-[12:39:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-walls-moved  (60 ticks)
-[12:39:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect-after-midnight [tour looks at every block]
-[12:39:39] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect-after-midnight  doors_day_1 by exit_4: 4577415 blocks, 0 wrong
-[12:39:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect-after-midnight [tour looks at every block]  (98 ticks)
-[12:39:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light-after-midnight [tour looks for dark places]
-[12:39:44] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-midnight: 0 chunks with dark places after 1 looks
-[12:39:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light-after-midnight [tour looks for dark places]  (101 ticks)
-[12:39:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-sleep
-[12:39:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-sleep  (60 ticks)
-[12:39:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> box-came-up
-[12:39:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  box-came-up  (32 ticks)
-[12:39:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-morning
-[12:39:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-morning  (130 ticks)
-[12:39:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-quiet-dusk-2 [tour fast-forwards]
-[12:40:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-quiet-dusk-2 [tour fast-forwards]  (70 ticks)
-[12:40:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-quiet-dawn-2 [tour fast-forwards]
-[12:40:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-quiet-dawn-2 [tour fast-forwards]  (60 ticks)
-[12:40:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-dusk [tour fast-forwards]
-[12:40:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-dusk [tour fast-forwards]  (60 ticks)
-[12:40:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-starts
-[12:40:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-starts  (63 ticks)
-[12:40:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-wall
-[12:40:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-wall  (80 ticks)
-[12:40:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-breach
-[12:41:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-breach  (1039 ticks)
-[12:41:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-dawn [tour fast-forwards]
-[12:41:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-dawn [tour fast-forwards]  (80 ticks)
-[12:41:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-mended
-[12:41:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-mended  (39 ticks)
-[12:41:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect-after-raid [tour looks at every block]
-[12:41:15] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect-after-raid  doors_day_3 by exit_2: 4573773 blocks, 0 wrong
-[12:41:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect-after-raid [tour looks at every block]  (101 ticks)
-[12:41:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light-after-raid [tour looks for dark places]
-[12:41:21] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-raid: 0 chunks with dark places after 1 looks
-[12:41:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light-after-raid [tour looks for dark places]  (110 ticks)
-[12:41:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-way-out [tour opens it from outside]
-[12:41:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-way-out [tour opens it from outside]  (130 ticks)
-[12:41:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand
-[12:41:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand  (14 ticks)
-[12:41:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand-seen
-[12:41:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand-seen  (115 ticks)
-[12:41:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand-down
-[12:41:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand-down  (10 ticks)
-[12:41:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-escape
-[12:41:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-escape  (60 ticks)
-[12:41:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-s4
-[12:41:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-s4  (20 ticks)
-[12:41:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-s3
-[12:41:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-s3  (12 ticks)
-[12:41:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-close
-[12:41:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-close  (60 ticks)
-[12:41:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator
-[12:41:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator  (160 ticks)
-[12:41:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-gate
-[12:41:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-gate  (30 ticks)
-[12:41:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-build [tour builds a small arena]
-[12:41:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-build [tour builds a small arena]  (60 ticks)
-[12:41:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-console
-[12:41:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-console  (30 ticks)
-[12:41:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-check
-[12:42:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-check  (40 ticks)
-[12:42:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-playtest
-[12:42:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-playtest  (20 ticks)
-[12:42:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-patron
-[12:42:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-patron  (90 ticks)
-[12:42:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-patron-take
-[12:42:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-patron-take  (19 ticks)
-[12:42:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-round
-[12:42:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-round  (140 ticks)
-[12:42:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-console-again
-[12:42:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-console-again  (20 ticks)
-[12:42:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-stop-test
-[12:42:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-stop-test  (20 ticks)
-[12:42:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-publish-page
-[12:42:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-publish-page  (20 ticks)
-[12:42:17] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-save
-[12:42:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-save  (20 ticks)
-[12:42:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-details
-[12:42:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-details  (40 ticks)
-[12:42:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-publish
-[12:42:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-publish  (40 ticks)
-[12:42:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s4
-[12:42:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s4  (20 ticks)
-[12:42:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s4-markers [a real click]
-[12:42:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s4-markers [a real click]  (20 ticks)
-[12:42:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s3
-[12:42:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s3  (10 ticks)
-[12:42:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-art [tour builds something worth a picture]
-[12:42:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-art [tour builds something worth a picture]  (160 ticks)
-[12:42:33] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-art-done
-[12:42:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-art-done  (20 ticks)
-[12:42:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-leave
-[12:42:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-leave  (40 ticks)
-[12:42:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker-after
-[12:42:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker-after  (40 ticks)
-[12:42:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> player-maps
-[12:42:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  player-maps  (30 ticks)
-[12:42:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> play-published
-[12:42:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  play-published  (28 ticks)
-[12:42:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-patron
-[12:42:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-patron  (90 ticks)
-[12:42:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-patron-take
-[12:42:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-patron-take  (21 ticks)
-[12:42:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-round
-[12:42:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-round  (140 ticks)
-[12:42:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-art [tour flies]
-[12:42:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-art [tour flies]  (100 ticks)
-[12:42:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-art-done
-[12:42:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-art-done  (9 ticks)
-[12:42:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-home [tour banks the run]
-[12:43:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-home [tour banks the run]  (40 ticks)
-[12:43:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-recap-close
-[12:43:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-recap-close  (20 ticks)
-[12:43:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> scale-4
-[12:43:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  scale-4  (20 ticks)
-[12:43:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> s4-picker
-[12:43:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  s4-picker  (30 ticks)
+[12:54:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] starting: 185 steps
+[12:54:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> create-world
+[12:54:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  create-world  (65 ticks)
+[12:54:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> settle
+[12:54:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  settle  (120 ticks)
+[12:54:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker
+[12:54:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker  (40 ticks)
+[12:54:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker-close
+[12:54:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker-close  (10 ticks)
+[12:54:21] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-choose
+[12:54:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-choose  (20 ticks)
+[12:54:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-portal-confirm
+[12:54:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-portal-confirm  (30 ticks)
+[12:54:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-enter
+[12:54:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-enter  (160 ticks)
+[12:54:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-patron
+[12:54:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-patron  (90 ticks)
+[12:54:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-patron-take
+[12:54:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-patron-take  (24 ticks)
+[12:54:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-round
+[12:54:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-round  (220 ticks)
+[12:54:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-hits [tour swings]
+[12:54:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-hits [tour swings]  (48 ticks)
+[12:54:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-clear [tour kills the wave]
+[12:54:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-clear [tour kills the wave]  (55 ticks)
+[12:54:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-reward
+[12:54:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-reward  (90 ticks)
+[12:54:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-reward-take
+[12:54:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-reward-take  (24 ticks)
+[12:55:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-legendary [tour is given ten blessings]
+[12:55:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-legendary [tour is given ten blessings]  (90 ticks)
+[12:55:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-legendary [tour is given ten blessings]-take
+[12:55:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-legendary [tour is given ten blessings]-take  (24 ticks)
+[12:55:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-blood-moon [tour skips ahead]
+[12:55:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-blood-moon [tour skips ahead]  (190 ticks)
+[12:55:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-titans [tour skips ahead]
+[12:55:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-titans [tour skips ahead]  (190 ticks)
+[12:55:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-swarm [tour skips ahead]
+[12:55:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-swarm [tour skips ahead]  (190 ticks)
+[12:55:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-volatile [tour skips ahead]
+[12:55:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-volatile [tour skips ahead]  (190 ticks)
+[12:55:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-totality [tour skips ahead]
+[12:55:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-totality [tour skips ahead]  (190 ticks)
+[12:55:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> omen-fog [tour skips ahead]
+[12:56:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  omen-fog [tour skips ahead]  (190 ticks)
+[12:56:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord [tour skips ahead]
+[12:56:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord [tour skips ahead]  (30 ticks)
+[12:56:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-portrait [tour clears the rest]
+[12:56:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-portrait [tour clears the rest]  (90 ticks)
+[12:56:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-fights
+[12:56:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-fights  (150 ticks)
+[12:56:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-fights-on
+[12:56:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-fights-on  (70 ticks)
+[12:56:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> warlord-falls [tour kills it]
+[12:56:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  warlord-falls [tour kills it]  (54 ticks)
+[12:56:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-west [tour flies, and wakes every god]
+[12:56:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-west [tour flies, and wakes every god]  (280 ticks)
+[12:56:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-east
+[12:56:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-east  (60 ticks)
+[12:56:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-north
+[12:56:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-north  (60 ticks)
+[12:56:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> murals-south
+[12:56:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  murals-south  (60 ticks)
+[12:56:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-art
+[12:56:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-art  (80 ticks)
+[12:56:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-art-done
+[12:56:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-art-done  (13 ticks)
+[12:56:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-glyph
+[12:56:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-glyph  (80 ticks)
+[12:56:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> temple-extract
+[12:56:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  temple-extract  (56 ticks)
+[12:56:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> recap-close
+[12:56:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  recap-close  (40 ticks)
+[12:56:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-choose
+[12:57:00] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-choose  (20 ticks)
+[12:57:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-portal-confirm
+[12:57:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-portal-confirm  (30 ticks)
+[12:57:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-enter
+[12:57:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-enter  (160 ticks)
+[12:57:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-patron
+[12:57:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-patron  (90 ticks)
+[12:57:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-patron-take
+[12:57:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-patron-take  (23 ticks)
+[12:57:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-round
+[12:57:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-round  (47 ticks)
+[12:57:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-horde
+[12:57:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-horde  (90 ticks)
+[12:57:23] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-horde-is-real
+[12:57:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-horde-is-real  (20 ticks)
+[12:57:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-art [tour flies]
+[12:57:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-art [tour flies]  (260 ticks)
+[12:57:37] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-art-done
+[12:57:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-art-done  (20 ticks)
+[12:57:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer [tour skips ahead]
+[12:57:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer [tour skips ahead]  (30 ticks)
+[12:57:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-portrait [tour clears the rest]
+[12:57:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-portrait [tour clears the rest]  (90 ticks)
+[12:57:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-fights
+[12:57:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-fights  (150 ticks)
+[12:57:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> devourer-fights-on
+[12:57:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  devourer-fights-on  (70 ticks)
+[12:57:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-back
+[12:57:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-back  (20 ticks)
+[12:57:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> bridge-death [tour dies on purpose]
+[12:57:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  bridge-death [tour dies on purpose]  (40 ticks)
+[12:57:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> recap-close-2
+[12:58:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  recap-close-2  (60 ticks)
+[12:58:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> clear-lockout [tour lifts its own cooldown]
+[12:58:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  clear-lockout [tour lifts its own cooldown]  (20 ticks)
+[12:58:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records
+[12:58:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records  (40 ticks)
+[12:58:05] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records-runs
+[12:58:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records-runs  (30 ticks)
+[12:58:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> records-close
+[12:58:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  records-close  (10 ticks)
+[12:58:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-enter
+[12:59:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-enter  (1606 ticks)
+[12:59:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-pick-runner
+[12:59:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-pick-runner  (30 ticks)
+[12:59:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> induction-s4
+[12:59:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  induction-s4  (23 ticks)
+[12:59:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> induction-s3
+[12:59:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  induction-s3  (21 ticks)
+[12:59:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-come-up
+[12:59:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-come-up  (140 ticks)
+[12:59:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-charted [tour is given a week of walking]
+[12:59:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-charted [tour is given a week of walking]  (21 ticks)
+[12:59:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub
+[12:59:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub  (40 ticks)
+[12:59:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-chart
+[12:59:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-chart  (30 ticks)
+[12:59:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s4
+[12:59:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s4  (23 ticks)
+[12:59:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s4-click [a real click, through the fitted layout]
+[12:59:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s4-click [a real click, through the fitted layout]  (22 ticks)
+[12:59:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-s3
+[12:59:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-s3  (25 ticks)
+[12:59:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hub-close
+[12:59:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hub-close  (19 ticks)
+[12:59:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board
+[12:59:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board  (30 ticks)
+[12:59:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board-s4
+[12:59:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board-s4  (21 ticks)
+[12:59:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> trade-board-s3
+[12:59:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  trade-board-s3  (21 ticks)
+[12:59:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> skills
+[12:59:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  skills  (30 ticks)
+[12:59:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders
+[12:59:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders  (30 ticks)
+[12:59:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-s4
+[12:59:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-s4  (21 ticks)
+[12:59:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-s3
+[12:59:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-s3  (22 ticks)
+[12:59:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> orders-close
+[12:59:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  orders-close  (19 ticks)
+[12:59:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect [tour looks at every block]
+[13:00:01] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_0 by exit_0: 4572786 blocks, 0 wrong
+[13:00:04] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_0 by exit_0: 4572791 blocks, 0 wrong
+[13:00:07] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_1 by exit_4: 4573448 blocks, 0 wrong
+[13:00:09] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_2 by exit_1: 4573436 blocks, 0 wrong
+[13:00:12] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_3 by exit_2: 4573431 blocks, 0 wrong
+[13:00:14] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_4 by exit_1: 4572179 blocks, 0 wrong
+[13:00:17] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_5 by exit_6: 4571523 blocks, 0 wrong
+[13:00:20] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_6 by exit_6: 4571526 blocks, 0 wrong
+[13:00:22] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_7 by exit_5: 4572170 blocks, 0 wrong
+[13:00:25] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect  doors_day_8 by exit_3: 4572821 blocks, 0 wrong
+[13:00:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect [tour looks at every block]  (572 ticks)
+[13:00:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light [tour looks for dark places]
+[13:00:34] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light: 0 chunks lit wrongly after 1 looks, 964 microseconds each
+[13:00:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light [tour looks for dark places]  (182 ticks)
+[13:00:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-far
+[13:00:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-far  (14 ticks)
+[13:00:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-nw [tour flies]
+[13:00:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-nw: lit after 270 ticks
+[13:00:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-nw [tour flies]  (296 ticks)
+[13:00:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-ne [tour flies]
+[13:01:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-ne: lit after 200 ticks
+[13:01:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-ne [tour flies]  (226 ticks)
+[13:01:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-se [tour flies]
+[13:01:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-se: lit after 170 ticks
+[13:01:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-se [tour flies]  (220 ticks)
+[13:01:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-sw [tour flies]
+[13:01:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-sw: lit after 170 ticks
+[13:01:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-sw [tour flies]  (220 ticks)
+[13:01:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-box [tour flies]
+[13:01:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  glade-box: lit after 200 ticks
+[13:01:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-box [tour flies]  (229 ticks)
+[13:01:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> glade-ground
+[13:01:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  glade-ground  (40 ticks)
+[13:01:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> section-card
+[13:01:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  section-card  (48 ticks)
+[13:01:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> section-card-home
+[13:01:42] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  section-card-home  (30 ticks)
+[13:01:42] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-far
+[13:01:42] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-far  (12 ticks)
+[13:01:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-0 [tour flies]
+[13:01:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-0: lit after 220 ticks
+[13:01:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-0 [tour flies]  (245 ticks)
+[13:01:55] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-0 [tour flies]
+[13:01:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-0: lit after 90 ticks
+[13:02:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-0 [tour flies]  (130 ticks)
+[13:02:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-1 [tour flies]
+[13:02:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-1: lit after 260 ticks
+[13:02:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-1 [tour flies]  (285 ticks)
+[13:02:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-1 [tour flies]
+[13:02:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-1: lit after 90 ticks
+[13:02:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-1 [tour flies]  (130 ticks)
+[13:02:22] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-2 [tour flies]
+[13:02:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-2: lit after 340 ticks
+[13:02:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-2 [tour flies]  (373 ticks)
+[13:02:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-2 [tour flies]
+[13:02:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-2: lit after 130 ticks
+[13:02:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-2 [tour flies]  (151 ticks)
+[13:02:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-3 [tour flies]
+[13:03:02] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-3: lit after 260 ticks
+[13:03:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-3 [tour flies]  (285 ticks)
+[13:03:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-3 [tour flies]
+[13:03:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-3: lit after 180 ticks
+[13:03:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-3 [tour flies]  (203 ticks)
+[13:03:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-4 [tour flies]
+[13:03:24] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-4: lit after 210 ticks
+[13:03:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-4 [tour flies]  (233 ticks)
+[13:03:25] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-4 [tour flies]
+[13:03:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-4: lit after 200 ticks
+[13:03:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-4 [tour flies]  (223 ticks)
+[13:03:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-5 [tour flies]
+[13:03:45] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-5: lit after 180 ticks
+[13:03:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-5 [tour flies]  (201 ticks)
+[13:03:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-5 [tour flies]
+[13:03:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-5: lit after 190 ticks
+[13:03:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-5 [tour flies]  (213 ticks)
+[13:03:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-6 [tour flies]
+[13:04:08] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-6: lit after 220 ticks
+[13:04:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-6 [tour flies]  (243 ticks)
+[13:04:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-6 [tour flies]
+[13:04:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-6: lit after 130 ticks
+[13:04:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-6 [tour flies]  (150 ticks)
+[13:04:16] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-7 [tour flies]
+[13:04:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-7: lit after 260 ticks
+[13:04:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] NEAR  court-7: item at 139, 61, 347
+[13:04:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-7 [tour flies]  (290 ticks)
+[13:04:31] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> hall-7 [tour flies]
+[13:04:36] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  hall-7: lit after 100 ticks
+[13:04:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  hall-7 [tour flies]  (130 ticks)
+[13:04:38] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-2-back [tour flies]
+[13:04:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-2-back: lit after 190 ticks
+[13:04:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-2-back [tour flies]  (214 ticks)
+[13:04:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> court-5-back [tour flies]
+[13:04:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  court-5-back: lit after 190 ticks
+[13:04:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  court-5-back [tour flies]  (210 ticks)
+[13:04:59] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> dead-glade [tour flies]
+[13:05:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  dead-glade: lit after 150 ticks
+[13:05:08] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  dead-glade [tour flies]  (173 ticks)
+[13:05:08] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-hole [tour flies]
+[13:05:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-hole [tour flies]  (130 ticks)
+[13:05:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-aerial [tour flies]
+[13:05:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-aerial [tour flies]  (420 ticks)
+[13:05:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-corridor
+[13:05:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-corridor  (120 ticks)
+[13:05:41] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-ground
+[13:05:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-ground  (60 ticks)
+[13:05:44] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-dusk [tour fast-forwards to the warning]
+[13:05:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-dusk [tour fast-forwards to the warning]  (150 ticks)
+[13:05:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> door-pose [tour fast-forwards to dusk]
+[13:05:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  door-pose [tour fast-forwards to dusk]  (25 ticks)
+[13:05:53] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> doors-closing
+[13:05:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  doors-closing  (95 ticks)
+[13:05:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> doors-sealed
+[13:06:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  doors-sealed  (110 ticks)
+[13:06:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> night-out
+[13:06:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  night-out  (50 ticks)
+[13:06:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-closeup [tour sees in the dark]
+[13:06:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-closeup [tour sees in the dark]  (80 ticks)
+[13:06:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> griever-clear
+[13:06:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  griever-clear  (20 ticks)
+[13:06:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-night-sky
+[13:06:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-night-sky  (150 ticks)
+[13:06:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-midnight [tour fast-forwards to midnight]
+[13:06:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-midnight [tour fast-forwards to midnight]  (150 ticks)
+[13:06:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-walls-moved
+[13:06:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-walls-moved  (60 ticks)
+[13:06:29] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect-after-midnight [tour looks at every block]
+[13:06:33] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect-after-midnight  doors_day_1 by exit_4: 4577447 blocks, 0 wrong
+[13:06:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect-after-midnight [tour looks at every block]  (93 ticks)
+[13:06:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light-after-midnight [tour looks for dark places]
+[13:06:42] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-midnight: 0 chunks lit wrongly after 1 looks, 1452 microseconds each
+[13:06:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light-after-midnight [tour looks for dark places]  (184 ticks)
+[13:06:43] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-sleep
+[13:06:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-sleep  (60 ticks)
+[13:06:46] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> box-came-up
+[13:06:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  box-came-up  (31 ticks)
+[13:06:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-morning
+[13:06:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-morning  (130 ticks)
+[13:06:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-quiet-dusk-2 [tour fast-forwards]
+[13:06:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-quiet-dusk-2 [tour fast-forwards]  (62 ticks)
+[13:06:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-quiet-dawn-2 [tour fast-forwards]
+[13:07:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-quiet-dawn-2 [tour fast-forwards]  (60 ticks)
+[13:07:01] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-dusk [tour fast-forwards]
+[13:07:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-dusk [tour fast-forwards]  (60 ticks)
+[13:07:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-starts
+[13:07:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-starts  (61 ticks)
+[13:07:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-wall
+[13:07:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-wall  (80 ticks)
+[13:07:11] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-breach
+[13:08:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-breach  (1046 ticks)
+[13:08:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-dawn [tour fast-forwards]
+[13:08:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-dawn [tour fast-forwards]  (80 ticks)
+[13:08:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-raid-mended
+[13:08:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-raid-mended  (36 ticks)
+[13:08:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> inspect-after-raid [tour looks at every block]
+[13:08:13] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  inspect-after-raid  doors_day_3 by exit_2: 4573821 blocks, 0 wrong
+[13:08:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  inspect-after-raid [tour looks at every block]  (95 ticks)
+[13:08:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> light-after-raid [tour looks for dark places]
+[13:08:22] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-raid: 6 chunks lit wrongly at look 1, dark: 2 blocks, block light 14 where it should be 12 at 78, 64, 576
+[13:08:33] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-raid: 6 chunks lit wrongly at look 2, dark: 2 blocks, block light 14 where it should be 12 at 78, 64, 576
+[13:08:44] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-raid: 9 chunks lit wrongly at look 3, dark: 96 blocks, sky light 14 where it should be 13 at 0, 59, 320
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] LOOKED  light-after-raid: 10 chunks lit wrongly after 4 looks, 1239 microseconds each
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 96 blocks, sky light 14 where it should be 13 at 0, 59, 32
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 96 blocks, sky light 14 where it should be 13 at 0, 59, 320
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 96 blocks, sky light 14 where it should be 13 at 304, 59, 575
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 96 blocks, sky light 14 where it should be 13 at 512, 59, 575
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 2 blocks, block light 14 where it should be 12 at 78, 64, 576
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 4 blocks, block light 14 where it should be 12 at 83, 64, 576
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 11 blocks, block light 7 where it should be 6 at 76, 66, 623
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 15 blocks, block light 7 where it should be 6 at 80, 70, 623
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 13 blocks, block light 4 where it should be 6 at 76, 66, 624
+[13:08:55] [Server thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR]   FAULT dark: 17 blocks, block light 4 where it should be 6 at 80, 70, 624
+[13:08:55] [Server thread/ERROR] [co.jr.az.cl.to.ClientTour/]: [TOUR] FAIL  light-after-raid  - the light is wrong in 10 chunks
+[13:08:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  light-after-raid [tour looks for dark places]  (849 ticks)
+[13:08:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-way-out [tour opens it from outside]
+[13:09:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-way-out [tour opens it from outside]  (130 ticks)
+[13:09:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand
+[13:09:03] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand  (11 ticks)
+[13:09:04] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand-seen
+[13:09:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand-seen  (115 ticks)
+[13:09:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-last-stand-down
+[13:09:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-last-stand-down  (9 ticks)
+[13:09:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> maze-escape
+[13:09:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  maze-escape  (60 ticks)
+[13:09:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-s4
+[13:09:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-s4  (20 ticks)
+[13:09:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-s3
+[13:09:14] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-s3  (11 ticks)
+[13:09:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> victory-close
+[13:09:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  victory-close  (60 ticks)
+[13:09:18] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator
+[13:09:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator  (160 ticks)
+[13:09:26] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-gate
+[13:09:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-gate  (30 ticks)
+[13:09:27] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-build [tour builds a small arena]
+[13:09:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-build [tour builds a small arena]  (60 ticks)
+[13:09:30] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-console
+[13:09:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-console  (30 ticks)
+[13:09:32] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-check
+[13:09:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-check  (40 ticks)
+[13:09:34] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-playtest
+[13:09:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-playtest  (20 ticks)
+[13:09:35] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-patron
+[13:09:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-patron  (90 ticks)
+[13:09:39] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-patron-take
+[13:09:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-patron-take  (18 ticks)
+[13:09:40] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> playtest-round
+[13:09:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  playtest-round  (140 ticks)
+[13:09:47] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-console-again
+[13:09:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-console-again  (20 ticks)
+[13:09:48] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-stop-test
+[13:09:49] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-stop-test  (20 ticks)
+[13:09:50] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-publish-page
+[13:09:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-publish-page  (20 ticks)
+[13:09:51] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-save
+[13:09:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-save  (20 ticks)
+[13:09:52] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-details
+[13:09:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-details  (40 ticks)
+[13:09:54] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-publish
+[13:09:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-publish  (40 ticks)
+[13:09:56] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s4
+[13:09:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s4  (20 ticks)
+[13:09:57] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s4-markers [a real click]
+[13:09:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s4-markers [a real click]  (20 ticks)
+[13:09:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> console-s3
+[13:09:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  console-s3  (10 ticks)
+[13:09:58] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-art [tour builds something worth a picture]
+[13:10:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-art [tour builds something worth a picture]  (160 ticks)
+[13:10:06] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-art-done
+[13:10:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-art-done  (20 ticks)
+[13:10:07] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> creator-leave
+[13:10:09] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  creator-leave  (40 ticks)
+[13:10:10] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> picker-after
+[13:10:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  picker-after  (40 ticks)
+[13:10:12] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> player-maps
+[13:10:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  player-maps  (30 ticks)
+[13:10:13] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> play-published
+[13:10:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  play-published  (27 ticks)
+[13:10:15] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-patron
+[13:10:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-patron  (90 ticks)
+[13:10:19] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] -> published-patron-take
+[13:10:20] [Render thread/INFO] [co.jr.az.cl.to.ClientTour/]: [TOUR] PASS  published-patron-take  (21 ticks)
