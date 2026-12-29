@@ -1,4 +1,4 @@
-PASS  create-world  (85 ticks)
+PASS  create-world  (80 ticks)
 PASS  settle  (120 ticks)
 SHOT  01_picker
 PASS  picker  (40 ticks)
@@ -9,18 +9,18 @@ SHOT  10_temple_arrival
 PASS  temple-enter  (160 ticks)
 SHOT  14_blessing_patron
 PASS  temple-patron  (90 ticks)
-PASS  temple-patron-take  (29 ticks)
+PASS  temple-patron-take  (28 ticks)
 SHOT  11_temple_round
 PASS  temple-round  (220 ticks)
 SHOT  17_temple_combat
 PASS  temple-hits [tour swings]  (48 ticks)
-PASS  temple-clear [tour kills the wave]  (60 ticks)
+PASS  temple-clear [tour kills the wave]  (58 ticks)
 SHOT  15_blessing_reward
 PASS  temple-reward  (90 ticks)
-PASS  temple-reward-take  (28 ticks)
+PASS  temple-reward-take  (30 ticks)
 SHOT  16_blessing_legendary
 PASS  temple-legendary [tour is given ten blessings]  (90 ticks)
-PASS  temple-legendary [tour is given ten blessings]-take  (29 ticks)
+PASS  temple-legendary [tour is given ten blessings]-take  (27 ticks)
 SHOT  18_omen_blood_moon
 PASS  omen-blood-moon [tour skips ahead]  (190 ticks)
 SHOT  18_omen_titans
@@ -41,7 +41,7 @@ PASS  warlord-fights  (150 ticks)
 SHOT  19_warlord_fighting_2
 PASS  warlord-fights-on  (70 ticks)
 SHOT  19_warlord_falls
-PASS  warlord-falls [tour kills it]  (55 ticks)
+PASS  warlord-falls [tour kills it]  (56 ticks)
 SHOT  28_murals_west
 PASS  murals-west [tour flies, and wakes every god]  (280 ticks)
 SHOT  28_murals_east
@@ -52,7 +52,7 @@ SHOT  28_murals_south
 PASS  murals-south  (60 ticks)
 SHOT  a0_art_temple
 PASS  temple-art  (80 ticks)
-PASS  temple-art-done  (19 ticks)
+PASS  temple-art-done  (17 ticks)
 SHOT  12_temple_between_rounds
 PASS  temple-glyph  (80 ticks)
 SHOT  13_temple_recap
@@ -64,21 +64,22 @@ SHOT  20_bridge_arrival
 PASS  bridge-enter  (160 ticks)
 SHOT  26_blessing_bridge
 PASS  bridge-patron  (90 ticks)
-PASS  bridge-patron-take  (25 ticks)
-PASS  bridge-round  (48 ticks)
+PASS  bridge-patron-take  (26 ticks)
+PASS  bridge-round  (49 ticks)
 SHOT  21_bridge_round
 PASS  bridge-horde  (90 ticks)
 PASS  bridge-horde-is-real  (20 ticks)
-PASS  devourer [tour skips ahead]  (43 ticks)
+SHOT  a1_art_bridge
+PASS  bridge-art [tour flies]  (260 ticks)
+PASS  bridge-art-done  (20 ticks)
+PASS  devourer [tour skips ahead]  (30 ticks)
 SHOT  27_devourer
 PASS  devourer-portrait [tour clears the rest]  (90 ticks)
 SHOT  27_devourer_fighting
 PASS  devourer-fights  (150 ticks)
 SHOT  27_devourer_fighting_2
 PASS  devourer-fights-on  (70 ticks)
-SHOT  a1_art_bridge
-PASS  bridge-art [tour flies]  (260 ticks)
-PASS  bridge-art-done  (20 ticks)
+PASS  bridge-back  (20 ticks)
 SHOT  22_bridge_death_recap
 PASS  bridge-death [tour dies on purpose]  (40 ticks)
 PASS  recap-close-2  (60 ticks)
@@ -87,30 +88,30 @@ SHOT  23_records
 PASS  records  (40 ticks)
 SHOT  24_records_your_runs
 PASS  records-runs  (30 ticks)
-PASS  records-close  (11 ticks)
+PASS  records-close  (10 ticks)
 SHOT  30_maze_induction
-PASS  maze-enter  (1596 ticks)
+PASS  maze-enter  (1472 ticks)
 SHOT  31_maze_induction_runner
-PASS  maze-pick-runner  (34 ticks)
+PASS  maze-pick-runner  (42 ticks)
 SHOT  96_s4_induction
-PASS  induction-s4  (29 ticks)
+PASS  induction-s4  (31 ticks)
 PASS  induction-s3  (24 ticks)
 SHOT  32_glade_day
 PASS  maze-come-up  (140 ticks)
 SHOT  33_hub_status
 PASS  hub  (40 ticks)
 SHOT  34_hub_chart
-PASS  hub-chart  (30 ticks)
+PASS  hub-chart  (31 ticks)
 SHOT  97_s4_hub_chart
-PASS  hub-s4  (32 ticks)
+PASS  hub-s4  (30 ticks)
 SHOT  97b_s4_hub_status
-PASS  hub-s4-click [a real click, through the fitted layout]  (22 ticks)
+PASS  hub-s4-click [a real click, through the fitted layout]  (25 ticks)
 PASS  hub-s3  (23 ticks)
-PASS  hub-close  (22 ticks)
+PASS  hub-close  (20 ticks)
 SHOT  35_trade_board
 PASS  trade-board  (30 ticks)
 SHOT  98_s4_trade_board
-PASS  trade-board-s4  (26 ticks)
+PASS  trade-board-s4  (22 ticks)
 PASS  trade-board-s3  (24 ticks)
 SHOT  36_skills
 PASS  skills  (30 ticks)
@@ -118,14 +119,14 @@ SHOT  37_orders
 PASS  orders  (30 ticks)
 SHOT  99_s4_orders
 PASS  orders-s4  (25 ticks)
-PASS  orders-s3  (25 ticks)
+PASS  orders-s3  (26 ticks)
 PASS  orders-close  (20 ticks)
 SHOT  42_maze_aerial
 PASS  maze-aerial [tour flies]  (420 ticks)
 SHOT  43_maze_corridor
 PASS  maze-corridor  (120 ticks)
 PASS  maze-ground  (60 ticks)
-PASS  door-pose [tour fast-forwards to dusk]  (21 ticks)
+PASS  door-pose [tour fast-forwards to dusk]  (22 ticks)
 SHOT  38_doors_closing
 PASS  doors-closing  (95 ticks)
 SHOT  39_doors_sealed
@@ -134,7 +135,7 @@ SHOT  40_night_griever
 PASS  night-out  (50 ticks)
 SHOT  44_griever_closeup
 PASS  griever-closeup [tour sees in the dark]  (80 ticks)
-PASS  griever-clear  (21 ticks)
+PASS  griever-clear  (20 ticks)
 SHOT  41_maze_victory
 PASS  maze-escape  (60 ticks)
 SHOT  9a_s4_victory
@@ -167,16 +168,16 @@ SHOT  9b_s4_console_publish
 PASS  console-s4  (20 ticks)
 SHOT  9c_s4_console_markers
 PASS  console-s4-markers [a real click]  (20 ticks)
-PASS  console-s3  (13 ticks)
+PASS  console-s3  (12 ticks)
 PASS  creator-leave  (40 ticks)
 SHOT  51_picker_after_runs
 PASS  picker-after  (40 ticks)
 SHOT  52_player_maps
 PASS  player-maps  (30 ticks)
-PASS  play-published  (32 ticks)
+PASS  play-published  (27 ticks)
 SHOT  58b_published_patron
 PASS  published-patron  (90 ticks)
-PASS  published-patron-take  (22 ticks)
+PASS  published-patron-take  (24 ticks)
 SHOT  58_published_run
 PASS  published-round  (140 ticks)
 SHOT  59_published_recap
@@ -197,4 +198,4 @@ SHOT  95_s4_creator_gate
 PASS  s4-gate  (30 ticks)
 PASS  scale-3  (20 ticks)
 PASS  end  (20 ticks)
-[TOUR] RESULT: 124 passed, 0 failed
+[TOUR] RESULT: 125 passed, 0 failed
