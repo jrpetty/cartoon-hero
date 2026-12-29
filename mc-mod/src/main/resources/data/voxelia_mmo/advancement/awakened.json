@@ -1,0 +1,27 @@
+{
+  "parent": "voxelia_mmo:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:blaze_powder"
+    },
+    "title": {
+      "translate": "advancements.voxelia_mmo.awakened.title"
+    },
+    "description": {
+      "translate": "advancements.voxelia_mmo.awakened.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

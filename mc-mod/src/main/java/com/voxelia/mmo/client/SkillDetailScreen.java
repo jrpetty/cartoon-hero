@@ -42,6 +42,7 @@ public final class SkillDetailScreen extends Screen {
     private record Hit(int x1, int y1, int x2, int y2, List<Component> tip) {}
 
     private final ScreenMenu menu = new ScreenMenu();
+    private final PanelFit fit = new PanelFit();
     private final List<Hit> hits = new ArrayList<>();
     private Skill skill;
     private int[] backLink = new int[4];
@@ -66,6 +67,13 @@ public final class SkillDetailScreen extends Screen {
         int h = TITLE_H + 4 + 32 + 3 + 9 + 2 + 5 + 12 + 29 + 4 + ROW_H + MAX_ROWS * ROW_H + 11 + 3 + FOOTER_H;
         int x = (this.width - PANEL_W) / 2 - menu.panelShift(this.font, PANEL_W, this.width);
         int y = (this.height - h) / 2;
+
+        // Too small a GUI for the panel (4:3 / 5:4 at auto scale): shrink it to fit and map
+        // the mouse into layout space; tooltips still draw at the real pointer.
+        boolean fitted = fit.begin(g, PANEL_W, h, this.width, this.height);
+        final int screenMouseX = mouseX, screenMouseY = mouseY;
+        mouseX = (int) Math.floor(fit.x(mouseX));
+        mouseY = (int) Math.floor(fit.y(mouseY));
         boolean live = !menu.isOpen();
         int accent = 0xFF000000 | skill.color();
         int readable = VoxeliaUi.readable(skill.color());
@@ -174,7 +182,7 @@ public final class SkillDetailScreen extends Screen {
         }
         // Short tables leave room for the question players actually ask: how much more?
         if (shown <= 4 && !maxed) {
-            drawNextLevelEstimate(g, lx, ry + shown * ROW_H + 18, rows, span - into, rate);
+            drawNextLevelEstimate(g, lx, ry + shown * ROW_H + 18, rows, span - into, rate, y + h - FOOTER_H - 1);
         }
 
         // ── Right: the ability card, then live perks ────────────────────────
@@ -216,6 +224,7 @@ public final class SkillDetailScreen extends Screen {
         g.drawString(this.font, link, linkX, fy, overLink ? VoxeliaUi.brighten(VoxeliaUi.LINK, 40) : VoxeliaUi.LINK);
 
         menu.renderDropdown(g, this.font, ScreenMenu.Page.SKILL_DETAIL, mouseX, mouseY);
+        fit.end(g, fitted);
         g.pose().popPose();
         super.render(g, mouseX, mouseY, partialTick);
         g.flush(); // finish the panel before any tooltip, or its text bleeds through
@@ -223,7 +232,7 @@ public final class SkillDetailScreen extends Screen {
         if (!live) return;
         for (Hit hit : hits) {
             if (mouseX >= hit.x1 && mouseX < hit.x2 && mouseY >= hit.y1 && mouseY < hit.y2) {
-                g.renderComponentTooltip(this.font, hit.tip, mouseX, mouseY);
+                g.renderComponentTooltip(this.font, hit.tip, screenMouseX, screenMouseY);
                 break;
             }
         }
@@ -247,9 +256,12 @@ public final class SkillDetailScreen extends Screen {
             g.fill(x0, trackY, filled, trackY + 1, 0x50FFFFFF);
         }
 
-        // Talent-point ticks under the track.
+        // Talent-point ticks under the track — thinned out if a server's settings put
+        // them closer than 3 px apart, so the track stays readable.
         int per = Math.max(1, ClientTalents.levelsPerPoint());
-        for (int lv = per; lv <= max; lv += per) {
+        int every = per;
+        while (w * every / (float) (max - 1) < 3f) every += per;
+        for (int lv = every; lv <= max; lv += every) {
             int px = pos(x0, w, lv);
             boolean got = level >= lv;
             g.fill(px, trackY + 4, px + 1, trackY + 7, got ? 0xFFFFCE54 : 0xFF3A4652);
@@ -357,7 +369,8 @@ public final class SkillDetailScreen extends Screen {
             g.drawString(this.font, "Unlocks at Lv " + at + "  ·  " + togo + " to go", x + 12, sy, 0xFFEF7A78);
         } else if (selected) {
             String key = VoxeliaUi.trim(this.font, VoxeliaKeys.USE_ABILITY.getTranslatedKeyMessage().getString(), 40);
-            g.drawString(this.font, "✔ Selected  ·  press [" + key + "] to use", x + 2, sy, VoxeliaUi.LINK);
+            g.drawString(this.font, VoxeliaUi.trim(this.font, "✔ Selected  ·  press [" + key + "] to use", w - 2),
+                x + 2, sy, VoxeliaUi.LINK);
         } else {
             String label = "Select";
             int bw = this.font.width(label) + 14;
@@ -377,18 +390,21 @@ public final class SkillDetailScreen extends Screen {
      * "NEXT LEVEL — 300 XP to go" and, for each simple source, roughly how many of
      * it that is at the player's real rate ("≈ 75 hunger points eaten").
      */
-    private void drawNextLevelEstimate(GuiGraphics g, int x, int y, List<XpRates.Row> rows, int remaining, double rate) {
+    private void drawNextLevelEstimate(GuiGraphics g, int x, int y, List<XpRates.Row> rows, int remaining,
+                                       double rate, int maxY) {
+        if (y + ROW_H + 9 > maxY) return;
         g.drawString(this.font, "NEXT LEVEL", x, y, VoxeliaUi.MUTED);
         String left = String.format(Locale.ROOT, "%,d XP to go", remaining);
         g.drawString(this.font, left, x + COL_W - this.font.width(left), y, VoxeliaUi.TEXT);
         int line = 0;
         for (XpRates.Row row : rows) {
-            if (line >= 3) break;
+            if (line >= 3 || y + ROW_H + 1 + line * ROW_H + 9 > maxY) break; // never into the footer
             if (row.unit() == null) continue; // only plain per-action sources can be counted
             Matcher m = LEADING_INT.matcher(row.xp());
             if (!m.find()) continue;
-            double each = Integer.parseInt(m.group(1)) * Math.max(0.01, rate);
-            int count = (int) Math.ceil(remaining / each);
+            // The server rounds each award and pays at least 1, so count in whole awards.
+            int each = Math.max(1, (int) Math.round(Integer.parseInt(m.group(1)) * rate));
+            int count = (int) Math.ceil(remaining / (double) each);
             String text = String.format(Locale.ROOT, "≈ %,d ", count);
             int tx = x + 4;
             g.drawString(this.font, text, tx, y + ROW_H + 1 + line * ROW_H, VoxeliaUi.GOLD);
@@ -433,6 +449,8 @@ public final class SkillDetailScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        mouseX = fit.x(mouseX);
+        mouseY = fit.y(mouseY);
         if (button == 0) {
             if (menu.mouseClicked(mouseX, mouseY, ScreenMenu.Page.SKILL_DETAIL)) return true;
             if (in(backLink, mouseX, mouseY)) {
@@ -464,8 +482,10 @@ public final class SkillDetailScreen extends Screen {
             Minecraft.getInstance().setScreen(new SkillsScreen()); // ESC steps back, not out
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_A) { page(-1); return true; }
-        if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_D) { page(1); return true; }
+        // Arrow keys only: A/D are movement keys, and a held strafe key's repeats would
+        // spin through every page the moment this screen opened.
+        if (keyCode == GLFW.GLFW_KEY_LEFT) { page(-1); return true; }
+        if (keyCode == GLFW.GLFW_KEY_RIGHT) { page(1); return true; }
         if (VoxeliaKeys.OPEN_MENU.matches(keyCode, scanCode)) {
             Minecraft.getInstance().setScreen(new SkillsScreen());
             return true;
@@ -478,6 +498,12 @@ public final class SkillDetailScreen extends Screen {
         return false;
     }
 
+    /**
+     * No vanilla backdrop at all — no blur and no dimming. Screen.render draws the
+     * background first, and these screens call super.render after drawing their panel,
+     * so the vanilla backdrop used to land ON TOP of the panel and dim everything but
+     * the item icons. The live game shows through, crisp.
+     */
     @Override
-    protected void renderBlurredBackground(float partialTick) {}
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
 }

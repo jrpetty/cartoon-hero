@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -66,6 +67,10 @@ public final class XpFeed {
             if (xp > lastXp[i]) {
                 int before = SkillCurve.levelForXp(lastXp[i]);
                 int after = SkillCurve.levelForXp(xp);
+                if (after - before > 3) { // an admin grant or a proxy switching servers, not play
+                    lastXp[i] = xp;
+                    continue;
+                }
                 if (now - lastGainMs[i] > RUN_MS) { // a new run of gains
                     runAmount[i] = 0;
                     runFromLevel[i] = before;
@@ -85,6 +90,17 @@ public final class XpFeed {
         maybeWelcome(now);
     }
 
+    /** Forgets everything (on disconnect), so the next world starts clean. */
+    public static void reset() {
+        seeded = false;
+        welcomed = false;
+        Arrays.fill(lastGainMs, 0L);
+        Arrays.fill(runAmount, 0);
+        Arrays.fill(levelUpMs, 0L);
+        Arrays.fill(shownLevel, 0);
+        Arrays.fill(shownFrac, 0f);
+    }
+
     /** First steps: a new character gets one friendly toast pointing at the Skills key. */
     private static void maybeWelcome(long now) {
         if (welcomed || now - seededAt < 4000L) return;
@@ -94,8 +110,7 @@ public final class XpFeed {
         if (total > 0) return;
         String key = VoxeliaUi.trim(net.minecraft.client.Minecraft.getInstance().font,
             VoxeliaKeys.OPEN_MENU.getTranslatedKeyMessage().getString(), 40);
-        MilestoneToasts.tip("Welcome to Voxelia",
-            "Everything you do trains a skill  ·  press [" + key + "] to see yours",
+        MilestoneToasts.tip("Welcome to Voxelia", "Everything trains a skill  ·  press [" + key + "]",
             SkillIcons.character(), 0xFFCE54);
     }
 

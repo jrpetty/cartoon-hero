@@ -1,0 +1,27 @@
+{
+  "parent": "voxelia_mmo:seasoned",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond"
+    },
+    "title": {
+      "translate": "advancements.voxelia_mmo.veteran.title"
+    },
+    "description": {
+      "translate": "advancements.voxelia_mmo.veteran.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

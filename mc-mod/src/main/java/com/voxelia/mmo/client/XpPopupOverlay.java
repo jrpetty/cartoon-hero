@@ -44,12 +44,13 @@ public final class XpPopupOverlay implements LayeredDraw.Layer {
         // the offhand slot, the hotbar attack indicator, the sidebar and the corner HUD.
         int guiW = g.guiWidth(), guiH = g.guiHeight();
         int cx = guiW / 2;
+        // Vanilla puts the offhand slot on the off-hand side and the hotbar attack
+        // indicator on the main-hand side (Gui.renderItemHotbar); keep clear of both.
         boolean leftHanded = mc.player.getMainArm() == HumanoidArm.LEFT;
         boolean offhand = !mc.player.getOffhandItem().isEmpty();
-        int rightX = cx + 91 + 6
-            + (mc.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR ? 22 : 0)
-            + (leftHanded && offhand ? 29 : 0);
-        int leftX2 = cx - 91 - 6 - (!leftHanded && offhand ? 29 : 0);
+        boolean indicator = mc.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR;
+        int rightX = cx + 91 + 6 + (indicator && !leftHanded ? 22 : 0) + (leftHanded && offhand ? 29 : 0);
+        int leftX2 = cx - 91 - 6 - (indicator && leftHanded ? 22 : 0) - (!leftHanded && offhand ? 29 : 0);
         int bottom = guiH - 2;
         int[][] obstacles = {
             SkillSidebarOverlay.bounds(mc.font, guiW, guiH),
@@ -62,6 +63,14 @@ public final class XpPopupOverlay implements LayeredDraw.Layer {
         int x, w, roomPx;
         if (rightRoom >= H || rightRoom >= leftRoom) { x = rightX; w = rightW; roomPx = rightRoom; }
         else { x = leftX2 - leftW; w = leftW; roomPx = leftRoom; }
+        if (roomPx < H) {
+            // Neither side has room (a 4:3 screen at auto GUI scale, say): stack above the
+            // hotbar instead, clear of the hearts and armour rows, and keep it to two cards.
+            w = Math.min(W, guiW - 6);
+            x = cx - w / 2;
+            bottom = guiH - 22 - 52;
+            roomPx = 2 * H + GAP;
+        }
         int fits = Math.min(gains.size(), (roomPx + GAP) / (H + GAP));
         if (fits <= 0) return;
         if (fits < gains.size()) gains = gains.subList(gains.size() - fits, gains.size());

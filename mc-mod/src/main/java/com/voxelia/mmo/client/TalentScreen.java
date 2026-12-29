@@ -46,6 +46,7 @@ public final class TalentScreen extends Screen {
     private final List<SkillRow> skillRows = new ArrayList<>();
     private final List<Card> cards = new ArrayList<>();
     private final ScreenMenu menu = new ScreenMenu();
+    private final PanelFit fit = new PanelFit();
     // 100ms hover crossfades + instant spend feedback state.
     private final float[] cardHoverA = new float[Talent.values().length];
     private final float[] rowHoverA = new float[Skill.values().length];
@@ -90,6 +91,13 @@ public final class TalentScreen extends Screen {
         int h = TITLE_H + 4 + contentH + 4 + FOOTER_H;
         int x = (this.width - PANEL_W) / 2 - menu.panelShift(this.font, PANEL_W, this.width);
         int y = (this.height - h) / 2;
+
+        // Too small a GUI for the panel (4:3 / 5:4 at auto scale): shrink it to fit and map
+        // the mouse into layout space; tooltips still draw at the real pointer.
+        boolean fitted = fit.begin(g, PANEL_W, h, this.width, this.height);
+        final int screenMouseX = mouseX, screenMouseY = mouseY;
+        mouseX = (int) Math.floor(fit.x(mouseX));
+        mouseY = (int) Math.floor(fit.y(mouseY));
 
         VoxeliaUi.panel(g, x, y, PANEL_W, h);
         VoxeliaUi.titleBar(g, this.font, x, y, PANEL_W, "VOXELIA");
@@ -261,17 +269,18 @@ public final class TalentScreen extends Screen {
         g.drawString(this.font, VoxeliaUi.trim(this.font, hint, rightEdge - (x + PAD)), x + PAD, footY + 3, hintColor);
 
         menu.renderDropdown(g, this.font, ScreenMenu.Page.TALENTS, mouseX, mouseY);
+        fit.end(g, fitted);
         g.pose().popPose();
         super.render(g, mouseX, mouseY, partialTick);
         g.flush(); // finish the panel before any tooltip, or its text bleeds through
 
         if (menu.isOpen()) return; // the dropdown owns the pointer while it's down
-        if (hoveredCard != null) renderCardTooltip(g, hoveredCard.talent, max, mouseX, mouseY);
+        if (hoveredCard != null) renderCardTooltip(g, hoveredCard.talent, max, screenMouseX, screenMouseY);
         else if (hoveredSkill != null && hoveredSkill.skill != selectedSkill) {
             g.renderComponentTooltip(this.font, List.of(
                 Component.literal(hoveredSkill.skill.display()).withStyle(ChatFormatting.GOLD),
                 Component.literal(ClientTalents.available(hoveredSkill.skill) + " point(s) to spend")
-                    .withStyle(ChatFormatting.GREEN)), mouseX, mouseY);
+                    .withStyle(ChatFormatting.GREEN)), screenMouseX, screenMouseY);
         }
     }
 
@@ -320,9 +329,14 @@ public final class TalentScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        mouseX = fit.x(mouseX);
+        mouseY = fit.y(mouseY);
         if (button == 0) {
             if (menu.mouseClicked(mouseX, mouseY, ScreenMenu.Page.TALENTS)) return true;
             if (mouseX >= refundBtn[0] && mouseX < refundBtn[2] && mouseY >= refundBtn[1] && mouseY < refundBtn[3]) {
+                if (refundArmed == selectedSkill && Util.getMillis() - refundArmedMs < 300) {
+                    return true; // too quick: a double-click, not a considered second click
+                }
                 if (refundArmed == selectedSkill) {
                     PacketDistributor.sendToServer(new RefundTalentsPacket(selectedSkill.ordinal()));
                     refundArmed = null;
@@ -350,8 +364,14 @@ public final class TalentScreen extends Screen {
                         flashTalent = c.talent;
                         flashRank = ClientTalents.rank(c.talent);
                         flashMs = Util.getMillis();
+                        boolean maxing = flashRank + 1 >= ClientTalents.maxRank();
+                        Minecraft.getInstance().getSoundManager().play(maxing
+                            ? SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.6f, 0.5f)
+                            : SimpleSoundInstance.forUI(SoundEvents.ENCHANTMENT_TABLE_USE, 1.3f, 0.7f));
                     } else {
                         denyMs = Util.getMillis(); // no point to spend → blink the points pill red
+                        Minecraft.getInstance().getSoundManager()
+                            .play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f));
                     }
                     return true;
                 }
@@ -373,7 +393,12 @@ public final class TalentScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-    // Disable the vanilla menu blur so the game stays crisp behind the panel.
+    /**
+     * No vanilla backdrop at all — no blur and no dimming. Screen.render draws the
+     * background first, and these screens call super.render after drawing their panel,
+     * so the vanilla backdrop used to land ON TOP of the panel and dim everything but
+     * the item icons. The live game shows through, crisp.
+     */
     @Override
-    protected void renderBlurredBackground(float partialTick) {}
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
 }

@@ -2,6 +2,8 @@ package com.voxelia.mmo.client;
 
 import com.voxelia.mmo.skill.Skill;
 
+import java.util.Arrays;
+
 /** Client-side ability state: which ability is selected + per-ability cooldown for the HUD. */
 public final class ClientAbilities {
     private ClientAbilities() {}
@@ -84,6 +86,15 @@ public final class ClientAbilities {
     }
 
     public static void clientTick() { clientTick++; }
+
+    /** The client tick counter cooldowns are measured against (frozen while paused). */
+    public static long clientTicks() { return clientTick; }
+
+    /** Clears cooldowns (on disconnect) so one server's timers don't carry into the next. */
+    public static void reset() {
+        Arrays.fill(cooldownEnd, 0L);
+        Arrays.fill(cooldownTotal, 0);
+    }
 
     public static void setCooldown(int ordinal, int durationTicks) {
         if (ordinal < 0 || ordinal >= COUNT) return;

@@ -13,7 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ServerChatEvent;
 
-/** Prefixes chat with the player's level + title, e.g. [Lv 42 • Master Miner] Steve: hi */
+/** Prefixes chat with the player's level + title, e.g. [Lv 260 • Expert Miner] Steve: hi */
 @EventBusSubscriber(modid = VoxeliaMMO.MOD_ID)
 public final class ChatTitleEvents {
     private ChatTitleEvents() {}

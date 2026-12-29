@@ -1,0 +1,27 @@
+{
+  "parent": "voxelia_mmo:seasoned",
+  "display": {
+    "icon": {
+      "id": "minecraft:totem_of_undying"
+    },
+    "title": {
+      "translate": "advancements.voxelia_mmo.renaissance.title"
+    },
+    "description": {
+      "translate": "advancements.voxelia_mmo.renaissance.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

@@ -52,8 +52,8 @@ public final class SkillStats {
                 VoxeliaConfig.defenseKnockbackResistPerLevel() * lm1 * m,
                 unlocked(VoxeliaConfig.lastStandLevel(), level) ? ", Last Stand" : "");
             case COOKING -> unlocked(VoxeliaConfig.cookingWellFedLevel(), level)
-                ? "Well Fed active (saturation + regen on eat)"
-                : "Well Fed locked (unlocks at level " + VoxeliaConfig.cookingWellFedLevel() + ")";
+                ? "Well Fed: meals heal & fill more"
+                : "Well Fed at level " + VoxeliaConfig.cookingWellFedLevel();
             case ALCHEMY -> String.format(Locale.ROOT, "+%.0f%% potion duration on drink",
                 VoxeliaConfig.alchemyDurationPerLevel() * level * 100 * m);
             case ARCHERY -> String.format(Locale.ROOT, "+%.1f Power Shot damage on fully-drawn arrows",

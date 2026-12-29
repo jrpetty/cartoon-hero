@@ -1,11 +1,12 @@
 # Voxelia MMO — NeoForge mod
 
 A **NeoForge mod for Minecraft Java Edition** that adds a complete MMO
-progression layer: **11 skills** with XP and levels, per-skill **talent trees**,
-**active abilities** with cooldowns, a **500-level** climb per skill, a **death XP
-penalty**, and a full set of UI surfaces (skills screen, talent tree, character
-profile, corner HUD, scoreboard sidebar). Builds to a standard mod **`.jar`**
-via Gradle.
+progression layer: **11 skills** that level from 1 to 500, a **talent tree** and a
+**signature ability** per skill, **anti-farming rules** that keep a multiplayer
+leaderboard fair, and a polished set of surfaces — skills hub, per-skill detail
+pages, talent tree, character profile, leaderboards, an ability wheel, XP popups,
+a corner HUD and a scoreboard sidebar. Builds to a standard mod **`.jar`** via
+Gradle.
 
 - **Minecraft:** 1.21.1
 - **NeoForge:** 21.1.x (default `21.1.172`)
@@ -16,33 +17,61 @@ via Gradle.
 
 Every skill levels **1 → 500** on its own XP curve, stored as a persisted player
 data attachment (kept on death). Each has passive per-level rewards **and** a
-signature active ability (select with `G`, fire with `R`).
+signature active ability (pick it with `G` — tap to cycle, hold for the wheel —
+and fire it with `R`). Exact XP per action for every source is in
+[`XpRates`](src/main/java/com/voxelia/mmo/skill/XpRates.java) and on each skill's
+in-game detail page.
 
 | Skill | Trains from | Per-level rewards | Ability (cooldown) |
 | --- | --- | --- | --- |
-| **Mining** | stone & ores | break speed, Fortune on ores | Miner's Focus — Haste + Night Vision (60s) |
-| **Foraging** | logs & leaves | break speed, Fortune on wood | Overgrowth — bonemeal burst around you (45s) |
+| **Mining** | stone, and ores by rarity (coal 12 … diamond 60, ancient debris 80) | break speed, Fortune on ores | Miner's Focus — Haste + Night Vision (60s) |
+| **Foraging** | logs (8), mushroom blocks, leaves (1) | break speed, Fortune on wood | Overgrowth — bonemeal burst around you (45s) |
 | **Combat** | killing mobs | attack damage, life steal on kills | Frenzy — Strength + Speed (50s) |
-| **Farming** | harvesting crops | max health | Hearty Meal — Regen + Saturation (60s) |
+| **Farming** | ripe crops, melons and pumpkins, nether wart, cocoa, berry picking, grown sugar cane / cactus / bamboo / kelp | max health | Hearty Meal — Regen + Saturation (60s) |
 | **Acrobatics** | fall damage (pays well — falls are slow, risky XP) | higher jumps, softer landings | Leap — dash (6s) |
 | **Fishing** | catching fish (40 XP a catch, 60 for treasure) | luck, treasure catches (chance scales to level 500) | Maelstrom — whirlpool that drags mobs in (90s) |
 | **Excavation** | shovel blocks | dig speed, Fortune on shovel blocks | Excavate — mass-dig burst (180s) |
-| **Defense** | taking damage | armor + toughness, Last Stand at low HP | Bulwark — deflect damage for a few seconds (300s) |
+| **Defense** | taking hits from creatures | armor + toughness, Last Stand at low HP | Bulwark — deflect damage for a few seconds (300s) |
 | **Cooking** | eating, and taking cooked food out of a furnace or smoker | saturation, Well Fed regen | Feast — party-wide feast buff (600s) |
-| **Alchemy** | brewing and drinking potions | potion duration | Panacea — cleanse + resist (180s) |
-| **Archery** | bow & crossbow hits | Power Shot damage on full draws | Volley — arrow storm (150s) |
+| **Alchemy** | brewing potions (45) and drinking ones with effects (20) | potion duration | Panacea — cleanse + resist (180s) |
+| **Archery** | arrow hits (half the damage dealt) | Power Shot damage on full draws | Volley — arrow storm (150s) |
 
-Fortune never applies with Silk Touch (no dupes). Abilities are deliberately
-**powerful but long-cooldown** — ultimates, not spam buttons.
+Fortune never applies with Silk Touch or to a block a player placed (no dupes).
+Abilities are deliberately **powerful but long-cooldown** — ultimates, not spam
+buttons.
+
+## Fair play (anti-farming)
+
+Built for public servers with leaderboards. Every rule has a config switch in the
+`integrity` section.
+
+| Farm | Rule |
+| --- | --- |
+| Place a block, break it, repeat | Blocks a player placed pay **no XP and no skill Fortune** when broken. Placements are remembered per chunk and follow pistons, explosions and falling sand. |
+| Hit a claim-protected block forever | Breaks refused by claim/protection mods pay nothing. |
+| Plant a seed, break it, replant | Crops pay **only when ripe**. |
+| Mob grinders and breeders | Spawner and bred mobs pay a fraction (`farmedMobXpMultiplier`, default ¼); spawn eggs and `/summon` pay nothing. |
+| AFK in a berry bush / on magma | Defense trains only from hits by creatures. |
+| AFK fish farm | After `overfishingLimit` (10) catches in one spot, Fishing XP stops until you cast somewhere new. |
+| Tower-jump farm | Acrobatics pays nothing for landing within a few blocks of a landing from the last minute. |
+| Cycle a potion through a brewing stand | A potion pays brewing XP once — the stand marks what it brewed. Water bottles pay nothing. |
+| Chorus fruit on a full stomach | Eating pays per hunger point actually restored. |
+| Creative mode | Creative and spectator play never trains skills. |
+
+Abilities respect servers too: **Excavate** breaks blocks as real player breaks
+(protection mods and spawn protection apply), **Maelstrom** leaves other players
+alone unless PvP is on and never grabs your own pets, and **Overgrowth** respects
+spawn protection.
 
 ## Progression systems
 
 | System | What it does |
 | --- | --- |
-| **Talents** | Each skill has its own 5-talent tree (max rank 5 each). You earn **1 talent point per 20 levels** in that skill — 25 points by level 500, exactly enough to **max every talent** in that skill's tree. Spend them on the Talent screen (Menu ▸ Talent Tree). `/voxelia talent reset` refunds everything. |
-| **Death penalty** | Dying costs **20% of every skill's XP** (config). Levels genuinely drop — the respawn message tells you what you lost. |
-| **Character level & titles** | Your character level is the average of all skills. Chat shows `[Lv 42 • Master Miner ✦✦] Name`, ranked Novice → Grandmaster. |
-| **Level-up feedback** | Chat line, sound, particles, and a "+XP" flash on the HUD — no full-screen popup. Earning a talent point announces itself in chat and on the action bar, so points don't sit unspent. |
+| **Talents** | Each skill has its own 5-talent tree (max rank 5 each). You earn **1 talent point per 20 levels** in that skill — 25 points by level 500, exactly enough to **max every talent** in that skill's tree. Spend them on the Talent screen (Menu ▸ Talent Tree); refund one skill's talents there with two clicks, or everything with `/voxelia talent reset`. |
+| **Death penalty** | By default (`deathPenaltyMode = PROGRESS`) dying costs **20% of your progress toward each skill's next level** — it stings, but never costs a level or a talent point. `TOTAL` takes 20% of every skill's total XP instead (one death at a high level can cost dozens of levels); `NONE` turns it off. |
+| **Character level & titles** | Your character level is the average of all skills. Chat shows `[Lv 260 • Expert Miner] Name` — the noun is your best skill, and the rank climbs Novice → Apprentice (50) → Adept (125) → Expert (250) → Master (375) → Grandmaster (500). |
+| **Level-up feedback** | Chat line, sound and particles — no full-screen popup — plus an **XP popup** beside the hotbar (skill icon, "+N", an easing progress bar, and a gold "▲ Mining 143" card when a level lands) and a "+N" flash on the corner HUD. Earning a talent point announces itself in chat and on the action bar. |
+| **Ability feedback** | Casting glows the screen edge in the skill's colour; buff abilities (Frenzy, Miner's Focus, Bulwark…) count down an "active" timer on the HUD; your selected ability chimes and pulses the moment it's ready again. |
 | **Live perk readout** | Hover any skill card on the Skills screen to see exactly what it's granting you right now — "+12.5% break speed, +25% Fortune on ores, Haste w/ pickaxe" — with the server's own numbers, talent ranks folded in. No chat needed. |
 | **Perk unlocks** | Every level-gated perk announces itself with a slim toast at the top of the screen and a chat line: each skill's **signature ability** (all at level **75** in that skill — Leap at Acrobatics 75, Volley at Archery 75, and so on) plus the four passives — **Haste** (Mining 25), **Telekinesis** (Mining 100), **Last Stand** (Defense 20) and **Well Fed** (Cooking 20). The toast names the perk and tells you how to use it, and reads the real levels from config. |
 | **Leaderboards** | The server records everyone who has ever played to `voxelia_leaderboard.json` in the world folder, so boards rank **offline players too**. Read them in-game at Menu ▸ Leaderboards, or with `/voxelia top <skill\|character>`. |
@@ -63,9 +92,13 @@ Menu ▾
   Leaderboards
   ───────────────
   Skill Sidebar   On/Off
-  Corner HUD      On/Off
+  Corner HUD      Full / Ability / Off
   HUD Corner      Top Left →  (click to cycle the four corners)
+  XP Popups       On/Off
 ```
+
+When there isn't room beside the panel (common at 1080p, GUI scale 4) the panel
+slides aside so the dropdown never covers it.
 
 The same Menu button sits on every Voxelia panel, so you can hop between the three
 screens and flip the display toggles without ever leaving the UI. ESC closes the
@@ -73,14 +106,18 @@ dropdown; ESC again closes the screen.
 
 | Surface | Open with | Shows |
 | --- | --- | --- |
-| **Skills screen** | `K` / `/voxelia menu` | Card per skill with its item icon, XP bar and tooltip (live perks, ability status, next talent point); locked abilities wear a padlock; click an unlocked card to select its ability; Character card opens the profile |
-| **Talent screen** | Menu ▸ Talent Tree | Skill list (with unspent-point pills), the selected skill's 5 talents, and a footer that tells you where your next point lands |
+| **Skills screen** | `K` / `/voxelia menu` | Card per skill with its item icon, XP bar and tooltip (live perks, ability status, next talent point); locked abilities wear a padlock; **click a card for that skill's detail page**, right-click to select its ability; Character card opens the profile |
+| **Skill detail** | Click a skill card or profile tile | Big header and XP bar; a 1–500 timeline of every talent point, the ability and passives (hover for details, next unlock labelled); a "How to train" table with the XP each action pays at your real rate; the ability's description, cooldown, status and a Select button; live perks; a next-level estimate. ← / → page through skills |
+| **Ability wheel** | Hold `G` | Every ability around the crosshair with icon, padlock or cooldown; point and release (or click) to select |
+| **Talent screen** | Menu ▸ Talent Tree | Skill list (with unspent-point pills), the selected skill's 5 talents, a footer that tells you where your next point lands, and a two-click Refund for that skill |
 | **Character profile** | Menu ▸ Character Profile, or `/voxelia profile` | Your skin's face and title, career stats (best skill, talents, XP, playtime, kills, deaths), a tile per skill, and your nearest unlock and talent point |
-| **Corner HUD** | Menu ▸ Corner HUD / HUD Corner (or `/voxelia hud`, `/voxelia hudpos`) | Per-skill levels + XP bars, selected ability with live cooldown — or progress toward your first unlock. Steps aside while a Voxelia screen is open |
+| **Corner HUD** | Menu ▸ Corner HUD / HUD Corner (or `/voxelia hud`, `/voxelia hudpos`) | Full mode: per-skill levels + easing XP bars and the selected ability; Ability mode: just the ability (active timer, cooldown, READY, or progress toward your first unlock). Steps aside while a Voxelia screen is open |
+| **XP popups** | Automatic (Menu ▸ XP Popups) | A card per skill that just gained XP, beside the hotbar; steers clear of the sidebar and HUD |
 | **Sidebar** | Menu ▸ Skill Sidebar (or `/voxelia sidebar`; off by default) | Vanilla-scoreboard-style list of all skill levels + Character line |
 | **Leaderboards** | Menu ▸ Leaderboards, or `/voxelia leaderboards` | Server top ten per skill (or overall) with podium medals, your own rank in the footer |
 
-New players (zero XP) get a one-line pointer to `K` on first login.
+New players (zero XP) get a one-line pointer to `K` on first login, and a welcome
+toast a few seconds later.
 
 ## Commands
 
@@ -106,16 +143,20 @@ Only three — everything that isn't an ability lives in the Skills screen's Men
 | --- | --- |
 | `K` | Skills menu (the hub) |
 | `R` | Use selected ability |
-| `G` | Cycle selected ability |
+| `G` | Tap: cycle to the next ability. Hold: open the ability wheel |
 
 ## Config
 
-- **`config/voxelia_mmo-common.toml`** — every XP rate and reward coefficient,
-  talent rules (`maxRank` — points per level are derived so a maxed skill fills
-  its tree exactly), every ability cooldown, and the death penalty
-  (`deathXpLossPercent`).
-- **`config/voxelia_mmo-client.toml`** — HUD visibility/panel/corner/offsets and
-  the sidebar toggle.
+- **`config/voxelia_mmo-common.toml`** — the global XP rate and every reward
+  coefficient, talent rules (`maxRank` — points per level are derived so a maxed
+  skill fills its tree exactly), every ability's unlock level and cooldown, the
+  death penalty (`deathXpLossPercent`, `deathPenaltyMode`), and the anti-farming
+  rules (`integrity`: `ignorePlacedBlocks`, `farmedMobXpMultiplier`,
+  `overfishingLimit`, `acrobaticsRepeatGuard`). The server syncs what clients
+  need to show real numbers.
+- **`config/voxelia_mmo-client.toml`** — HUD visibility, mode (`FULL`/`ABILITY`),
+  panel, corner and offsets, the sidebar toggle, XP popups and the ability-ready
+  chime.
 
 ## Build the jar
 

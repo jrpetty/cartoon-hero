@@ -16,6 +16,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import java.util.Arrays;
+
 /**
  * The feel of using an ability: a brief edge glow in the skill's colour when it
  * fires, an "active" window the HUD counts down for buff abilities, and a soft
@@ -30,7 +32,7 @@ public final class AbilityFx implements LayeredDraw.Layer {
     private static final long GLOW_MS = 700L;
 
     private static final long[] castMs = new long[N];
-    private static final long[] activeUntilMs = new long[N];
+    private static final long[] activeUntilTick = new long[N];
     private static final long[] wasCooling = new long[N];
     private static final long[] readyMs = new long[N];
     private static Skill lastCast;
@@ -43,12 +45,22 @@ public final class AbilityFx implements LayeredDraw.Layer {
         castMs[ordinal] = now;
         lastCast = skill;
         int ticks = AbilityInfo.activeTicks(skill);
-        activeUntilMs[ordinal] = ticks > 0 ? now + ticks * 50L : 0L;
+        // Measured in client ticks like the cooldown, so a singleplayer pause freezes it too.
+        activeUntilTick[ordinal] = ticks > 0 ? ClientAbilities.clientTicks() + ticks : 0L;
+    }
+
+    /** Forgets every timer (on disconnect). */
+    public static void reset() {
+        Arrays.fill(castMs, 0L);
+        Arrays.fill(activeUntilTick, 0L);
+        Arrays.fill(wasCooling, 0L);
+        Arrays.fill(readyMs, 0L);
+        lastCast = null;
     }
 
     /** Milliseconds of the ability's effect left (0 when it isn't running). */
     public static long activeRemainingMs(Skill skill) {
-        return Math.max(0L, activeUntilMs[skill.ordinal()] - Util.getMillis());
+        return Math.max(0L, activeUntilTick[skill.ordinal()] - ClientAbilities.clientTicks()) * 50L;
     }
 
     /** 0..1 of the active window left, for the HUD bar. */

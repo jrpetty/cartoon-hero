@@ -167,7 +167,7 @@ public final class VoxeliaConfig {
         b.pop();
 
         b.comment("Social / display.").push("social");
-        SHOW_CHAT_TITLE = b.comment("Prefix chat with the player's level + title, e.g. [Lv 42 • Master Miner].")
+        SHOW_CHAT_TITLE = b.comment("Prefix chat with the player's level + title, e.g. [Lv 260 • Expert Miner].")
             .define("showChatTitle", true);
         b.pop();
 

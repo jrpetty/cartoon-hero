@@ -32,6 +32,11 @@ public final class ClientSkillData {
         @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             current = null;
+            // Everything else the client remembers about this server goes too.
+            XpFeed.reset();
+            AbilityFx.reset();
+            MilestoneToasts.reset();
+            ClientAbilities.reset();
         }
     }
 }

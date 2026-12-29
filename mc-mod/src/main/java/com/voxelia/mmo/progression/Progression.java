@@ -6,9 +6,11 @@ import com.voxelia.mmo.network.VoxeliaNetwork;
 import com.voxelia.mmo.registry.VoxeliaAttachments;
 import com.voxelia.mmo.skill.PlayerSkills;
 import com.voxelia.mmo.skill.Skill;
+import com.voxelia.mmo.skill.SkillCurve;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -33,47 +35,84 @@ public final class Progression {
         player.setData(VoxeliaAttachments.PLAYER_SKILLS.get(), skills);
 
         int after = skills.getLevel(skill);
-        if (after > before) onLevelUp(player, skill, after);
+        if (after > before) onLevelUp(player, skill, before, after);
 
         VoxeliaNetwork.syncTo(player);
     }
 
-    private static void onLevelUp(ServerPlayer player, Skill skill, int level) {
+    /**
+     * One big XP grant can jump several levels at once (low levels, treasure, admin
+     * grants). The level-up line is said once, for the new level; everything tied to a
+     * specific level — milestones, talent points, perk unlocks — is checked for every
+     * level crossed, so a jump past one can't swallow its announcement.
+     */
+    private static void onLevelUp(ServerPlayer player, Skill skill, int from, int level) {
         SkillEffects.apply(player);
         LeaderboardStore.record(player);
         VoxeliaNetwork.syncPerks(player);
+        // Hover the line to see what the skill gives you now. Every 50th level is a
+        // milestone: gold stars and a bigger sound. Level 500 tells the whole server.
+        boolean milestone = level / 50 > from / 50; // crossed a multiple of 50
+        Component perks = Component.literal(skill.display() + " " + level).withStyle(ChatFormatting.GOLD)
+            .append(Component.literal("\n" + SkillStats.describe(player, skill, level).replace(", ", "\n"))
+                .withStyle(ChatFormatting.AQUA));
+        Component line = Component.literal(milestone
+                ? "★ " + skill.display() + " reached level " + level + "! ★"
+                : skill.display() + " reached level " + level + "!")
+            .withStyle(style -> style.withColor(milestone ? ChatFormatting.GOLD : ChatFormatting.YELLOW)
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, perks)));
         player.sendSystemMessage(Component.literal("")
             .append(Component.literal("[Voxelia] ").withStyle(ChatFormatting.GOLD))
-            .append(Component.literal(skill.display() + " reached level " + level + "!")
-                .withStyle(ChatFormatting.YELLOW)));
-        player.level().playSound(null, player.blockPosition(),
-            SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);
+            .append(line));
+        if (milestone) {
+            player.level().playSound(null, player.blockPosition(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1.0f);
+        } else {
+            player.level().playSound(null, player.blockPosition(),
+                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);
+        }
+        if (level >= SkillCurve.MAX_LEVEL && from < SkillCurve.MAX_LEVEL && player.getServer() != null) {
+            Component mastered = Component.literal("")
+                .append(Component.literal("✦ ").withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(player.getGameProfile().getName()).withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(" has mastered " + skill.display() + " — level " + level + "! ✦")
+                    .withStyle(ChatFormatting.GOLD));
+            for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
+                other.sendSystemMessage(mastered);
+            }
+        }
+        VoxeliaAdvancements.checkLevels(player);
 
         // A talent point lands every N levels — say so, or it sits unnoticed.
         int per = TalentLogic.levelsPerPoint();
-        if (per > 0 && level % per == 0) {
+        int points = per > 0 ? level / per - from / per : 0;
+        if (points > 0) {
+            String earned = points == 1 ? "Talent point" : points + " talent points";
             player.sendSystemMessage(Component.literal("")
                 .append(Component.literal("[Voxelia] ").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal("Talent point earned in " + skill.display() + "! ")
+                .append(Component.literal(earned + " earned in " + skill.display() + "! ")
                     .withStyle(ChatFormatting.GREEN))
-                .append(Component.literal("Open your skills and pick Menu ▸ Talent Tree to spend it.")
+                .append(Component.literal("Open your skills and pick Menu ▸ Talent Tree to spend "
+                        + (points == 1 ? "it." : "them."))
                     .withStyle(ChatFormatting.GRAY)));
             player.displayClientMessage(
-                Component.literal("✦ +1 " + skill.display() + " talent point")
+                Component.literal("✦ +" + points + " " + skill.display() + " talent point" + (points == 1 ? "" : "s"))
                     .withStyle(ChatFormatting.GREEN), true);
             player.level().playSound(null, player.blockPosition(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.9f);
         }
 
         // Level-gated perks used to arrive in silence — announce each one.
-        for (Milestones.Kind kind : Milestones.at(skill, level)) {
-            PacketDistributor.sendToPlayer(player, new MilestonePacket(skill.ordinal(), kind.ordinal(), level));
-            player.sendSystemMessage(Component.literal("")
-                .append(Component.literal("[Voxelia] ").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(perkName(skill, kind) + " unlocked! ")
-                    .withStyle(ChatFormatting.AQUA))
-                .append(Component.literal("(" + skill.display() + " " + level + ")")
-                    .withStyle(ChatFormatting.GRAY)));
+        for (int lv = from + 1; lv <= level; lv++) {
+            for (Milestones.Kind kind : Milestones.at(skill, lv)) {
+                PacketDistributor.sendToPlayer(player, new MilestonePacket(skill.ordinal(), kind.ordinal(), lv));
+                player.sendSystemMessage(Component.literal("")
+                    .append(Component.literal("[Voxelia] ").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal(perkName(skill, kind) + " unlocked! ")
+                        .withStyle(ChatFormatting.AQUA))
+                    .append(Component.literal("(" + skill.display() + " " + lv + ")")
+                        .withStyle(ChatFormatting.GRAY)));
+            }
         }
 
         // celebratory particles

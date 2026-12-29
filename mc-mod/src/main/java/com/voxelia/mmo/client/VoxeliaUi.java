@@ -37,7 +37,8 @@ public final class VoxeliaUi {
         g.fill(x - 1, y, x, y + h + 1, 0xFF52667B);
         g.fill(x + w, y, x + w + 1, y + h + 1, 0xFF293847);
         g.fill(x - 1, y + h, x + w + 1, y + h + 1, 0xFF293847);
-        g.fillGradient(x, y, x + w, y + h, 0xE60E1620, 0xEE080D14);
+        // Near-opaque: the HUD under the screen (hearts, hotbar) must never read through text.
+        g.fillGradient(x, y, x + w, y + h, 0xFA0E1620, 0xFC080D14);
         g.fill(x, y, x + w, y + 1, 0x30FFFFFF);
     }
 

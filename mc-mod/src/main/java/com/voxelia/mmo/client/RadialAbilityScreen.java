@@ -187,6 +187,16 @@ public final class RadialAbilityScreen extends Screen {
         return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
+    /** The cycle key can be bound to a mouse button (a side button, say): releasing it selects too. */
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (releaseToSelect && VoxeliaKeys.CYCLE_ABILITY.matchesMouse(button)) {
+            choose(hovered);
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) { choose(hovered); return true; }
@@ -205,6 +215,7 @@ public final class RadialAbilityScreen extends Screen {
         return false;
     }
 
+    /** No vanilla backdrop: it would be drawn over the wheel and dim everything but the icons. */
     @Override
-    protected void renderBlurredBackground(float partialTick) {}
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
 }

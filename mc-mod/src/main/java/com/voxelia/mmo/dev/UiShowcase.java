@@ -178,6 +178,7 @@ public final class UiShowcase {
         Minecraft mc = Minecraft.getInstance();
         mc.setScreen(null);
         VoxeliaClientConfig.setShowHud(true);
+        VoxeliaClientConfig.setHudMode(VoxeliaClientConfig.HudMode.FULL); // settings now persist between runs
         VoxeliaClientConfig.setShowSidebar(true);
         ClientAbilities.select(Skill.COMBAT);
         // As if Frenzy had just been cast: its cooldown starts and its buff timer runs.

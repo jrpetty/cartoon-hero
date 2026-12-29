@@ -23,7 +23,7 @@ public enum Talent {
         "Better chance at extra drops from ores."),
     MINING_REACH      (Skill.MINING, "Deepreach",   "RCH", Category.REACH,     0.15, "reach",
         "Break blocks from farther away."),
-    MINING_AQUA       (Skill.MINING, "Aquaminer",   "AQA", Category.SUBMERGE,  0.20, "underwater mining speed",
+    MINING_AQUA       (Skill.MINING, "Aquaminer",   "AQA", Category.SUBMERGE,  0.20, "underwater mining",
         "Mine much faster underwater."),
     MINING_PRODIGY    (Skill.MINING, "Prodigy",     "XP",  Category.XP,        0.08, "Mining XP",
         "Level Mining faster."),

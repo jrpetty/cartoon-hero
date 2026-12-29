@@ -55,18 +55,28 @@ public final class VoxeliaClientConfig {
         SPEC = b.build();
     }
 
+    /**
+     * Sets a value AND writes the file. ConfigValue.set alone only changes it in memory
+     * (its javadoc says so), which is why the Menu's display toggles used to reset on restart.
+     */
+    private static <T> void persist(ModConfigSpec.ConfigValue<T> value, T newValue) {
+        if (value.get().equals(newValue)) return;
+        value.set(newValue);
+        value.save();
+    }
+
     public static boolean showHud() { return SHOW_HUD.get(); }
-    public static void setShowHud(boolean v) { SHOW_HUD.set(v); }
+    public static void setShowHud(boolean v) { persist(SHOW_HUD, v); }
     public static boolean hudPanel() { return HUD_PANEL.get(); }
     public static boolean showSidebar() { return SHOW_SIDEBAR.get(); }
-    public static void setShowSidebar(boolean v) { SHOW_SIDEBAR.set(v); }
+    public static void setShowSidebar(boolean v) { persist(SHOW_SIDEBAR, v); }
     public static Anchor anchor() { return ANCHOR.get(); }
-    public static void setAnchor(Anchor a) { ANCHOR.set(a); }
+    public static void setAnchor(Anchor a) { persist(ANCHOR, a); }
     public static int offsetX() { return OFFSET_X.get(); }
     public static int offsetY() { return OFFSET_Y.get(); }
     public static HudMode hudMode() { return HUD_MODE.get(); }
-    public static void setHudMode(HudMode m) { HUD_MODE.set(m); }
+    public static void setHudMode(HudMode m) { persist(HUD_MODE, m); }
     public static boolean xpPopups() { return XP_POPUPS.get(); }
-    public static void setXpPopups(boolean v) { XP_POPUPS.set(v); }
+    public static void setXpPopups(boolean v) { persist(XP_POPUPS, v); }
     public static boolean abilityReadyChime() { return READY_CHIME.get(); }
 }

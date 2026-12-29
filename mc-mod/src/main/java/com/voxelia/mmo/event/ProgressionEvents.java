@@ -7,6 +7,7 @@ import com.voxelia.mmo.progression.MobOrigin;
 import com.voxelia.mmo.progression.PlacedBlockTracker;
 import com.voxelia.mmo.progression.Progression;
 import com.voxelia.mmo.progression.SkillEffects;
+import com.voxelia.mmo.progression.VoxeliaAdvancements;
 import com.voxelia.mmo.registry.VoxeliaAttachments;
 import com.voxelia.mmo.skill.PlayerSkills;
 import com.voxelia.mmo.skill.Skill;
@@ -136,6 +137,7 @@ public final class ProgressionEvents {
             VoxeliaNetwork.syncTo(player);
             VoxeliaNetwork.syncTalents(player);
             VoxeliaNetwork.syncPerks(player);
+            VoxeliaAdvancements.checkLevels(player); // milestones reached before they existed
 
             // First steps: one welcome line until the player has earned any XP.
             if (player.getData(VoxeliaAttachments.PLAYER_SKILLS.get()).totalXp() == 0) {

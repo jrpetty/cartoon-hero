@@ -1,0 +1,27 @@
+{
+  "parent": "voxelia_mmo:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:experience_bottle"
+    },
+    "title": {
+      "translate": "advancements.voxelia_mmo.seasoned.title"
+    },
+    "description": {
+      "translate": "advancements.voxelia_mmo.seasoned.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

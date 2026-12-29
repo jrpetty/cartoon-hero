@@ -35,8 +35,7 @@ public final class MilestoneToasts {
         if (kindOrdinal < 0 || kindOrdinal >= kinds.length) return;
 
         // Stagger arrivals so two unlocks on one level-up don't land on top of each other.
-        long now = Util.getMillis();
-        long start = now;
+        long start = startBase();
         for (Toast t : ACTIVE) start = Math.max(start, t.start() + 400L);
         Skill skill = skills[skillOrdinal];
         Milestones.Kind kind = kinds[kindOrdinal];
@@ -60,9 +59,25 @@ public final class MilestoneToasts {
         ACTIVE.replaceAll(t -> t.withStart(t.start() + paused));
     }
 
+    /**
+     * Where a new toast's clock starts. While the queue is held (a Voxelia screen is
+     * open) it starts at the moment the hold began, so release() — which shifts every
+     * toast by the whole hold — puts it on screen right as the screen closes, not as
+     * long after as the screen had been open before it arrived.
+     */
+    private static long startBase() {
+        return heldSince >= 0 ? heldSince : Util.getMillis();
+    }
+
+    /** Forgets everything (on disconnect), so old toasts can't replay in the next world. */
+    public static void reset() {
+        ACTIVE.clear();
+        heldSince = -1;
+    }
+
     /** A client-side tip in the same chrome (the first-join welcome). */
     public static void tip(String title, String blurb, ItemStack icon, int accentRgb) {
-        long start = Util.getMillis();
+        long start = startBase();
         for (Toast t : ACTIVE) start = Math.max(start, t.start() + 400L);
         ACTIVE.add(new Toast(title, blurb, icon, accentRgb, start));
     }

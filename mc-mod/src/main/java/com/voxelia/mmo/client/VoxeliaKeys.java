@@ -55,35 +55,46 @@ public final class VoxeliaKeys {
         /** Holding the cycle key this long opens the ability wheel instead of cycling. */
         private static final long HOLD_MS = 220L;
         private static long cyclePressedAt = -1L;
-        private static boolean wheelOpened;
 
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
-            ClientAbilities.clientTick();
             Minecraft mc = Minecraft.getInstance();
+            // Ability cooldowns run on the server's game time, which stops while
+            // singleplayer is paused — so the client's countdown stops with it.
+            if (!mc.isPaused()) ClientAbilities.clientTick();
             Player player = mc.player;
-            if (player == null) return;
+            if (player == null) {
+                cyclePressedAt = -1L;
+                return;
+            }
             ClientAbilities.ensureUsable();
 
             if (mc.screen == null) {
                 while (OPEN_MENU.consumeClick()) mc.setScreen(new SkillsScreen());
             }
 
-            // Cycle key: a tap steps to the next ability, a hold opens the wheel. (Opening
-            // a screen releases every key, so the release after a hold never also cycles.)
-            while (CYCLE_ABILITY.consumeClick()) { /* edges are read from isDown() below */ }
+            // Cycle key: a tap steps to the next ability, a hold opens the wheel. A press
+            // only counts on a real click — never on isDown() alone, because closing any
+            // screen re-reads held keys (KeyMapping.setAll), which would look like a fresh
+            // press and cycle or reopen the wheel. Counting clicks also catches a tap that
+            // starts and ends between two ticks.
+            int clicks = 0;
+            while (CYCLE_ABILITY.consumeClick()) clicks++;
             boolean down = CYCLE_ABILITY.isDown();
             long now = Util.getMillis();
-            if (down && cyclePressedAt < 0 && mc.screen == null) {
-                cyclePressedAt = now;
-                wheelOpened = false;
-            } else if (down && cyclePressedAt >= 0 && !wheelOpened && mc.screen == null
-                && now - cyclePressedAt >= HOLD_MS) {
-                mc.setScreen(new RadialAbilityScreen(true));
-                wheelOpened = true;
-            } else if (!down && cyclePressedAt >= 0) {
-                if (!wheelOpened && mc.screen == null) cycleWithFeedback(player);
+            if (mc.screen != null) {
+                cyclePressedAt = -1L; // a screen owns the input; any hold in progress is over
+            } else if (cyclePressedAt < 0) {
+                if (clicks > 0) {
+                    if (down) cyclePressedAt = now;   // pressed and still held: time the hold
+                    else cycleWithFeedback(player);   // pressed and released inside one tick
+                }
+            } else if (!down) {
+                cycleWithFeedback(player);            // let go before the hold time: a tap
                 cyclePressedAt = -1L;
+            } else if (now - cyclePressedAt >= HOLD_MS) {
+                cyclePressedAt = -1L;
+                mc.setScreen(new RadialAbilityScreen(true));
             }
 
             while (USE_ABILITY.consumeClick()) {

@@ -37,6 +37,7 @@ public final class SkillsScreen extends Screen {
     private record Card(int x1, int y1, int x2, int y2, Skill skill) {}
     private final List<Card> cards = new ArrayList<>();
     private final ScreenMenu menu = new ScreenMenu();
+    private final PanelFit fit = new PanelFit();
     private int[] charCard = new int[4];
     // 100ms hover crossfades: one slot per skill card + one for the Character card.
     private final float[] hoverA = new float[Skill.values().length + 1];
@@ -65,6 +66,13 @@ public final class SkillsScreen extends Screen {
         int h = TITLE_H + GAP + rows * CARD_H + (rows - 1) * GAP + GAP + FOOTER_H;
         int x = (this.width - PANEL_W) / 2 - menu.panelShift(this.font, PANEL_W, this.width);
         int y = (this.height - h) / 2;
+
+        // Too small a GUI for the panel (4:3 / 5:4 at auto scale): shrink it to fit and map
+        // the mouse into layout space; tooltips still draw at the real pointer.
+        boolean fitted = fit.begin(g, PANEL_W, h, this.width, this.height);
+        final int screenMouseX = mouseX, screenMouseY = mouseY;
+        mouseX = (int) Math.floor(fit.x(mouseX));
+        mouseY = (int) Math.floor(fit.y(mouseY));
 
         VoxeliaUi.panel(g, x, y, PANEL_W, h);
         VoxeliaUi.titleBar(g, this.font, x, y, PANEL_W, "VOXELIA");
@@ -181,13 +189,14 @@ public final class SkillsScreen extends Screen {
         }
 
         menu.renderDropdown(g, this.font, ScreenMenu.Page.SKILLS, mouseX, mouseY);
+        fit.end(g, fitted);
         g.pose().popPose();
         super.render(g, mouseX, mouseY, partialTick);
         g.flush(); // finish the panel before any tooltip, or its text bleeds through
 
         if (menu.isOpen()) return; // the dropdown owns the pointer while it's down
         if (hovered != null) {
-            renderSkillTooltip(g, hovered.skill, selected, mouseX, mouseY);
+            renderSkillTooltip(g, hovered.skill, selected, screenMouseX, screenMouseY);
         } else if (overChar) {
             Skill top = all[0];
             for (Skill s : all) if (ClientSkillData.level(s) > ClientSkillData.level(top)) top = s;
@@ -202,7 +211,7 @@ public final class SkillsScreen extends Screen {
             tip.add(Component.literal("Abilities unlocked: " + unlockedCount + " / " + all.length)
                 .withStyle(ChatFormatting.GRAY));
             tip.add(Component.literal("Click for your full profile").withStyle(ChatFormatting.GREEN));
-            g.renderComponentTooltip(this.font, tip, mouseX, mouseY);
+            g.renderComponentTooltip(this.font, tip, screenMouseX, screenMouseY);
         }
     }
 
@@ -294,6 +303,8 @@ public final class SkillsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        mouseX = fit.x(mouseX);
+        mouseY = fit.y(mouseY);
         if (button == 0) {
             if (menu.mouseClicked(mouseX, mouseY, ScreenMenu.Page.SKILLS)) return true;
             if (in(charCard, mouseX, mouseY)) {
@@ -343,7 +354,12 @@ public final class SkillsScreen extends Screen {
         return false;
     }
 
-    // Disable the vanilla menu blur so the game stays crisp behind the panel.
+    /**
+     * No vanilla backdrop at all — no blur and no dimming. Screen.render draws the
+     * background first, and these screens call super.render after drawing their panel,
+     * so the vanilla backdrop used to land ON TOP of the panel and dim everything but
+     * the item icons. The live game shows through, crisp.
+     */
     @Override
-    protected void renderBlurredBackground(float partialTick) {}
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
 }

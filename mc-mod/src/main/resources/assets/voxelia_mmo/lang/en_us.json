@@ -37,5 +37,15 @@
   "advancements.voxelia_mmo.bubble_bubble.title": "Bubble, Bubble",
   "advancements.voxelia_mmo.bubble_bubble.description": "Brew a potion to train Alchemy.",
   "advancements.voxelia_mmo.on_target.title": "On Target",
-  "advancements.voxelia_mmo.on_target.description": "Land a shot with a bow or crossbow to train Archery."
+  "advancements.voxelia_mmo.on_target.description": "Land a shot with a bow or crossbow to train Archery.",
+  "advancements.voxelia_mmo.awakened.title": "Awakened",
+  "advancements.voxelia_mmo.awakened.description": "Unlock your first signature ability.",
+  "advancements.voxelia_mmo.seasoned.title": "Seasoned",
+  "advancements.voxelia_mmo.seasoned.description": "Reach level 100 in any skill.",
+  "advancements.voxelia_mmo.veteran.title": "Veteran",
+  "advancements.voxelia_mmo.veteran.description": "Reach level 250 in any skill.",
+  "advancements.voxelia_mmo.grandmaster.title": "Grandmaster",
+  "advancements.voxelia_mmo.grandmaster.description": "Master a skill: reach level 500.",
+  "advancements.voxelia_mmo.renaissance.title": "Renaissance",
+  "advancements.voxelia_mmo.renaissance.description": "Reach level 100 in every skill."
 }
