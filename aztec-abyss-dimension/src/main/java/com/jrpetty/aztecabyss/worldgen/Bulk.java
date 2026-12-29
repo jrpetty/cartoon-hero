@@ -8,6 +8,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * How this mod writes blocks when it is writing millions of them.
@@ -100,6 +103,30 @@ public final class Bulk {
         level.getChunkSource().addRegionTicket(LIGHTING, at, 0, at);
     }
 
+    /** The same, and has the eight round it fetched and kept as well. They arrive when they arrive. */
+    public static void keepRound(ServerLevel level, int cx, int cz) {
+        ChunkPos at = new ChunkPos(cx, cz);
+        level.getChunkSource().addRegionTicket(LIGHTING, at, 1, at);
+    }
+
+    /** Chunks with something different in them since the last time anybody asked. */
+    private static final Set<Long> CHANGED = new HashSet<>();
+
+    /** Makes a note that a block here is not what it was. */
+    public static void changed(BlockPos at) {
+        CHANGED.add(ChunkPos.asLong(at));
+    }
+
+    /** Every chunk that has been changed since this was last asked. */
+    public static List<Long> takeChanged() {
+        if (CHANGED.isEmpty()) {
+            return List.of();
+        }
+        List<Long> all = List.copyOf(CHANGED);
+        CHANGED.clear();
+        return all;
+    }
+
     /** Opens a cursor for a burst of writes. Cheap; make one per tick of work. */
     public static Writer writer(ServerLevel level) {
         return new Writer(level);
@@ -124,6 +151,8 @@ public final class Bulk {
         private LevelChunk chunk;
         private int chunkX = Integer.MIN_VALUE;
         private int chunkZ = Integer.MIN_VALUE;
+        /** Whether this chunk is down as changed already. */
+        private boolean noted;
 
         private Writer(ServerLevel level) {
             this.level = level;
@@ -153,11 +182,12 @@ public final class Bulk {
             }
             cursor.set(x, y, z);
             LevelChunk in = chunkAt(x, z);
-            if (!unwatched) {
-                level.setBlock(cursor, state, FLAGS);
-                return;
+            boolean different = unwatched ? in.setBlockState(cursor, state, false) != null
+                    : level.setBlock(cursor, state, FLAGS);
+            if (different && !noted) {
+                noted = true;
+                changed(cursor);
             }
-            in.setBlockState(cursor, state, false);
         }
 
         /** As {@link #set(int, int, int, BlockState)}, from a position. */
@@ -197,6 +227,7 @@ public final class Bulk {
                 chunk = level.getChunk(cx, cz);
                 chunkX = cx;
                 chunkZ = cz;
+                noted = false;
                 keep(level, cx, cz);
             }
             return chunk;

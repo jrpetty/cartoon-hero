@@ -177,9 +177,7 @@ public final class MazeBuilder {
     private static final int RELIGHT = SETTLE + MazeInspector.CHUNKS;
 
     private static int total() {
-        // Twice over the light, to put it right and to see that it is, and then
-        // twice more over anywhere that was not.
-        return RELIGHT + 4 * MazeInspector.CHUNKS;
+        return RELIGHT + MazeLight.STEPS;
     }
 
     /** Advances a running build for as long as a tick can spare. */
@@ -220,11 +218,8 @@ public final class MazeBuilder {
             } else if (cursor < RELIGHT) {
                 MazeInspector.settleChunk(level, cursor - SETTLE);
             } else {
-                ChunkPos at = MazeInspector.chunkAt((cursor - RELIGHT) % MazeInspector.CHUNKS);
-                if (at != null) {
-                    MazeLight.mendChunk(level, at.x, at.z, (cursor - RELIGHT) / MazeInspector.CHUNKS);
-                    lit = at;
-                }
+                ChunkPos at = MazeLight.mendStep(level, cursor - RELIGHT);
+                lit = at == null ? lit : at;
             }
             cursor++;
         } while (cursor < total() && System.nanoTime() < until);

@@ -16,7 +16,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -59,7 +61,7 @@ public final class MazeLight {
         this.level = level;
         // One under the lowest thing there is. That row is read, for what it does
         // to the one over it, and not judged.
-        this.low = MazeBuilder.BED_Y - 1;
+        this.low = GrieverHoles.BOTTOM_Y - 1;
         this.tall = level.getMaxBuildHeight() - low;
         this.state = new BlockState[W * W * tall];
         this.sky = new byte[W * W * tall];
@@ -85,9 +87,15 @@ public final class MazeLight {
         read(level.getChunk(cx + 1, cz), ox, oz, 16, 16, 0, 15);
         read(level.getChunk(cx, cz - 1), ox, oz, 0, 15, -1, -1);
         read(level.getChunk(cx, cz + 1), ox, oz, 0, 15, 16, 16);
+        // There is a gap under the floor that nobody can get into or see. Round
+        // the rim a little daylight finds its way in from the empty chunks outside,
+        // and the game does not keep proper account of the light in those.
+        int last = MazeData.SPAN - 1 >> 4;
+        boolean rim = cx <= 0 || cz <= 0 || cx >= last || cz >= last;
+        int lowest = rim ? MazeData.FLOOR_Y - low : 1;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                column(ox, oz, x, z, out);
+                column(ox, oz, x, z, lowest, out);
             }
         }
     }
@@ -108,10 +116,10 @@ public final class MazeLight {
         }
     }
 
-    private void column(int ox, int oz, int x, int z, Fault out) {
+    private void column(int ox, int oz, int x, int z, int lowest, Fault out) {
         boolean open = true;
         BlockState over = Blocks.AIR.defaultBlockState();
-        for (int y = tall - 1; y > 0; y--) {
+        for (int y = tall - 1; y >= lowest; y--) {
             int i = id(x, y, z);
             BlockState block = state[i];
             here.set(ox + x, low + y, oz + z);
@@ -223,23 +231,39 @@ public final class MazeLight {
         return wrong[0];
     }
 
+    /** How many steps the last stage of a build has. */
+    static final int STEPS = 4 * MazeInspector.CHUNKS;
+    /** How far in front chunks are sent for, so that their light has arrived by the time they are looked at. */
+    private static final int AHEAD = 96;
+
     /**
-     * The last stage of a build.
+     * The last stage of a build: twice over the light, to put it right and to see
+     * that it is, and then twice more over anywhere that was not.
      *
-     * @param pass 0 and 1 go over everything; after that, only what the one before was not happy with
+     * @return the chunk looked at, or null if there was no need to
      */
-    static void mendChunk(ServerLevel level, int cx, int cz, int pass) {
-        long id = ChunkPos.asLong(cx, cz);
-        if (pass > 1 && !DOUBTFUL.contains(id)) {
-            return;
+    static ChunkPos mendStep(ServerLevel level, int step) {
+        int pass = step / MazeInspector.CHUNKS;
+        int index = step % MazeInspector.CHUNKS;
+        for (int i = index == 0 ? 0 : AHEAD; i <= AHEAD && pass < 2; i++) {
+            ChunkPos soon = index + i < MazeInspector.CHUNKS ? MazeInspector.chunkAt(index + i) : null;
+            if (soon != null) {
+                Bulk.keepRound(level, soon.x, soon.z);
+            }
         }
-        int wrong = of(level).mend(level, cx, cz);
+        ChunkPos at = MazeInspector.chunkAt(index);
+        if (at == null || pass > 1 && !DOUBTFUL.contains(at.toLong())) {
+            return null;
+        }
+        long id = at.toLong();
+        int wrong = of(level).mend(level, at.x, at.z);
         mended += wrong;
         if (wrong > 0) {
             DOUBTFUL.add(id);
         } else {
             DOUBTFUL.remove(id);
         }
+        return at;
     }
 
     /** How many blocks the build had to have lit again, for the log. Starts the count over. */
@@ -247,12 +271,62 @@ public final class MazeLight {
         int n = mended;
         mended = 0;
         DOUBTFUL.clear();
+        // All of that has just been looked at.
+        Bulk.takeChanged();
+        DUE.clear();
         return n;
     }
 
     static void forget() {
         own = null;
         mended();
+    }
+
+    /** Chunks to look at again, and when: the time, and how many times they have been sent for. */
+    private static final Map<Long, long[]> DUE = new LinkedHashMap<>();
+
+    /**
+     * Looks again wherever the maze has just been changed.
+     *
+     * <p>Light does not cross into a chunk that is not loaded, and most of what
+     * moves at midnight is nowhere near anybody. So each place that changed is
+     * fetched along with everything round it, and gone over once it is all there. A
+     * few at a time: midnight is busy enough.
+     */
+    private static void follow(ServerLevel level) {
+        long now = level.getGameTime();
+        for (long id : Bulk.takeChanged()) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int cx = ChunkPos.getX(id) + dx;
+                    int cz = ChunkPos.getZ(id) + dz;
+                    DUE.put(ChunkPos.asLong(cx, cz), new long[]{now, 0L});
+                }
+            }
+        }
+        int sent = 0;
+        for (var it = DUE.entrySet().iterator(); it.hasNext() && sent < 3; ) {
+            var e = it.next();
+            long[] when = e.getValue();
+            if (when[0] > now) {
+                continue;
+            }
+            int cx = ChunkPos.getX(e.getKey());
+            int cz = ChunkPos.getZ(e.getKey());
+            MazeLight light = of(level);
+            boolean there = when[1] > 0L && light.loaded(cx, cz);
+            if (there && light.mend(level, cx, cz) == 0 || when[1] >= 8L) {
+                it.remove();
+            } else {
+                Bulk.keepRound(level, cx, cz);
+                when[0] = now + 40L;
+                when[1]++;
+                sent++;
+            }
+            if (there) {
+                return;
+            }
+        }
     }
 
     /** Chunk offsets out to six away, nearest first. */
@@ -274,6 +348,7 @@ public final class MazeLight {
      * turn. Walls move every night, and a hole in a wall is lit in a hurry.
      */
     static void patrol(ServerLevel level) {
+        follow(level);
         if (level.getGameTime() % 4L != 0L) {
             return;
         }
@@ -299,6 +374,8 @@ public final class MazeLight {
         private final ServerLevel level;
         private final MazeLight light;
         private final List<String> found = new ArrayList<>();
+        private final long[] asked = new long[MazeInspector.CHUNKS];
+        private int sent;
         private int next;
         private long nanos;
 
@@ -309,16 +386,33 @@ public final class MazeLight {
 
         /** Does a little more. True once every chunk has been looked at. */
         public boolean step(int chunks) {
+            long now = level.getGameTime();
+            // A chunk is there before its light is. So they are sent for well in
+            // front, and none is looked at until it has been there a while.
+            for (; sent < Math.min(MazeInspector.CHUNKS, next + 20 * chunks); sent++) {
+                ChunkPos soon = MazeInspector.chunkAt(sent);
+                asked[sent] = now;
+                if (soon != null) {
+                    Bulk.keepRound(level, soon.x, soon.z);
+                }
+            }
             long from = System.nanoTime();
             for (int i = 0; i < chunks && next < MazeInspector.CHUNKS; i++) {
-                ChunkPos at = MazeInspector.chunkAt(next++);
+                if (now < asked[next] + 40L) {
+                    break;
+                }
+                ChunkPos at = MazeInspector.chunkAt(next);
+                if (at != null && !light.loaded(at.x, at.z)) {
+                    Bulk.keepRound(level, at.x, at.z);
+                    break;
+                }
+                next++;
                 if (at == null) {
                     continue;
                 }
                 String wrong = light.look(at.x, at.z);
                 if (wrong != null) {
                     found.add(wrong);
-                    Bulk.keep(level, at.x, at.z);
                 }
             }
             nanos += System.nanoTime() - from;

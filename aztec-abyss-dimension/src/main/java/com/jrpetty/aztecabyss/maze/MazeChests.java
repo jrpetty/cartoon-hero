@@ -1,6 +1,7 @@
 package com.jrpetty.aztecabyss.maze;
 
 import com.jrpetty.aztecabyss.config.AbyssConfig;
+import com.jrpetty.aztecabyss.worldgen.Bulk;
 import com.jrpetty.aztecabyss.worldgen.Deco;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -92,6 +93,9 @@ public final class MazeChests extends SavedData {
                     full.clearContent();
                 }
                 level.setBlock(old, Blocks.AIR.defaultBlockState(), 2);
+                if (was.is(Blocks.LANTERN)) {
+                    Bulk.changed(old);
+                }
             }
         }
         placed.clear();
@@ -177,6 +181,7 @@ public final class MazeChests extends SavedData {
         if (level.getBlockState(lamp).canBeReplaced() && stands(level, lamp)) {
             wipe(level, lamp);
             level.setBlock(lamp, Blocks.LANTERN.defaultBlockState(), 2);
+            Bulk.changed(lamp);
             placed.add(lamp);
         }
         int[] court = MazePlan.court(section);
@@ -225,6 +230,7 @@ public final class MazeChests extends SavedData {
             }
             wipe(level, lamp);
             level.setBlock(lamp, Blocks.LANTERN.defaultBlockState(), 2);
+            Bulk.changed(lamp);
             placed.add(lamp);
             mine.add(end);
         }

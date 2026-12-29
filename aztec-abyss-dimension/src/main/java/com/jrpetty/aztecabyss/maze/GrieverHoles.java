@@ -44,6 +44,8 @@ public final class GrieverHoles {
     /** Rows stamped per hole while the map is being built. */
     private static final int ROWS_PER_HOLE = 12;
     public static final int SLICES = COUNT * ROWS_PER_HOLE;
+    /** The bedrock under the water at the bottom of one: the lowest block in the maze. */
+    static final int BOTTOM_Y = MazeData.FLOOR_Y - ROWS_PER_HOLE;
 
     /** How far below the corridor floor the chamber sits. */
     private static final int DEPTH = 9;

@@ -58,7 +58,7 @@ checked.
 - **fix** **Black patches in broad daylight.** The game works out light after the
   blocks have gone in, and some of the Maze was being put away before its turn
   came. It is kept until it has been lit, every block's light is checked when the
-  Maze is built, and the light round each player is checked as they go.
+  Maze is built, and again wherever a wall moves and round each player as they go.
 - **fix** **Parts of the Maze could not be walked to**, and some days had no route
   to the way out until one was cut through the walls. The plan is now one
   connected piece with every moving wall shut, so no night can strand anybody.
