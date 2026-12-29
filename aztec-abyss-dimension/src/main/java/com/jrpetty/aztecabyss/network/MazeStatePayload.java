@@ -25,7 +25,12 @@ import net.minecraft.resources.ResourceLocation;
  * countdown never visibly stutters. Everything else is a number the server
  * already had in hand.
  *
- * <p>Nineteen fields is past what {@code StreamCodec.composite} will take, so
+ * <p>{@code weather} is the night's, in the order the server lists them: clear,
+ * fog, rain. {@code wayOut} is where the open gate is, packed, and nought for as
+ * long as nobody has found it: the exit is the one thing a client is never told
+ * early, whatever it asks.
+ *
+ * <p>This many fields is past what {@code StreamCodec.composite} will take, so
  * the codec is written out by hand. Order in {@code write} and {@code read}
  * must match; there is a comment at each end saying so.
  */
@@ -37,7 +42,8 @@ public record MazeStatePayload(
         int carrying, int runSeconds,
         int larder, int orderCommitted, int orderRemaining,
         int gladePct, int myPct,
-        int escapeSeconds, boolean raid)
+        int escapeSeconds, boolean raid,
+        int dayLimit, int weather, long wayOut)
         implements CustomPacketPayload {
 
     public static final Type<MazeStatePayload> TYPE =
@@ -68,6 +74,9 @@ public record MazeStatePayload(
         buf.writeVarInt(p.myPct);
         buf.writeVarInt(p.escapeSeconds);
         buf.writeBoolean(p.raid);
+        buf.writeVarInt(p.dayLimit);
+        buf.writeVarInt(p.weather);
+        buf.writeLong(p.wayOut);
     }
 
     private static MazeStatePayload read(RegistryFriendlyByteBuf buf) {
@@ -81,7 +90,8 @@ public record MazeStatePayload(
                 buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readBoolean());
+                buf.readVarInt(), buf.readBoolean(),
+                buf.readVarInt(), buf.readVarInt(), buf.readLong());
     }
 
     /** Seconds until the doors move next - to sealing by day, to opening by night. */

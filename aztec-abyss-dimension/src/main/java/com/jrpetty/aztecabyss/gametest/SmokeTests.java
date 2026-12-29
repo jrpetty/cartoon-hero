@@ -169,6 +169,65 @@ public final class SmokeTests {
                 problems.add("layout " + layout + " names exit \"" + layout.exit() + "\" which does not exist");
             }
         }
+        // Nothing that is put in the maze stands on anything else that is.
+        for (int i = 0; i < GrieverHoles.COUNT; i++) {
+            BlockPos h = GrieverHoles.hole(i);
+            int cx = h.getX() / MazeData.CELL;
+            int cz = h.getZ() / MazeData.CELL;
+            if (com.jrpetty.aztecabyss.maze.MazePlan.courtAt(cx, cz) >= 0
+                    || com.jrpetty.aztecabyss.maze.MazePlan.roadAt(cx, cz) == 1
+                    || com.jrpetty.aztecabyss.maze.DeadGlade.coversCell(cx, cz)) {
+                problems.add("Griever hole " + i + " is in a court, a road or the Dead Glade at " + cx + "," + cz);
+            }
+        }
+        finish(helper, problems);
+    }
+
+    /**
+     * Every cell can be got to on any day, and every day has a way out from all
+     * four doors. A hundred and twenty days is more than any game can open on
+     * and still have left to run.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMazeDayCanBeSolved(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        MazeData.load();
+        java.util.BitSet seen = new java.util.BitSet();
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        int[] start = MazeBuilder.DOOR_CELLS[0];
+        queue.add(start);
+        seen.set(start[1] * MazeData.GRID + start[0]);
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = c[0] + d[0];
+                int z = c[1] + d[1];
+                if (MazeData.isOpen(c[0], c[1], x, z, null) && !MazeData.inGlade(x, z)
+                        && !com.jrpetty.aztecabyss.maze.DeadGlade.coversCell(x, z)
+                        && !seen.get(z * MazeData.GRID + x)) {
+                    seen.set(z * MazeData.GRID + x);
+                    queue.add(new int[]{x, z});
+                }
+            }
+        }
+        for (int x = 0; x < MazeData.GRID; x++) {
+            for (int z = 0; z < MazeData.GRID; z++) {
+                if (!seen.get(z * MazeData.GRID + x) && !MazeData.inGlade(x, z)
+                        && !com.jrpetty.aztecabyss.maze.DeadGlade.coversCell(x, z) && problems.size() < 20) {
+                    problems.add("cell " + x + "," + z + " cannot be got to with every moving wall shut");
+                }
+            }
+        }
+        for (int day = 0; day < 120; day++) {
+            String exit = com.jrpetty.aztecabyss.maze.MazeDoors.exitOn(day);
+            MazeData.Layout layout = new MazeData.Layout("day " + day, exit, 0,
+                    List.copyOf(com.jrpetty.aztecabyss.maze.MazeDoors.dayState(day)));
+            for (int[] door : MazeBuilder.DOOR_CELLS) {
+                if (!MazeData.exitReachable(layout, door[0], door[1])) {
+                    problems.add("day " + day + ": " + exit + " cannot be reached from " + door[0] + "," + door[1]);
+                }
+            }
+        }
         finish(helper, problems);
     }
 
@@ -200,6 +259,14 @@ public final class SmokeTests {
         MazeInductionPayload.STREAM_CODEC.encode(buf, ind);
         if (!MazeInductionPayload.STREAM_CODEC.decode(buf).cards().equals(ind.cards())) {
             problems.add("MazeInductionPayload did not round-trip");
+        }
+
+        var maze = new com.jrpetty.aztecabyss.network.MazeStatePayload(3, 1200, 12000, 6000, true, 21, "Runner", 4,
+                1, 3, -1, 12, 95, 40, 6, 14, 31, 22, 600, true, 8, 2, new BlockPos(-3, 61, 412).asLong());
+        buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
+        com.jrpetty.aztecabyss.network.MazeStatePayload.STREAM_CODEC.encode(buf, maze);
+        if (!com.jrpetty.aztecabyss.network.MazeStatePayload.STREAM_CODEC.decode(buf).equals(maze)) {
+            problems.add("MazeStatePayload did not round-trip");
         }
 
         OpenMapPickerPayload pick = new OpenMapPickerPayload(1, List.of(3, 0, 7),

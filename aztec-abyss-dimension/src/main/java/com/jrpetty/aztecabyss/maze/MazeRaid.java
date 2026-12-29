@@ -130,6 +130,16 @@ public final class MazeRaid {
         return active;
     }
 
+    /** Whether there is a hole in the wall at this moment. */
+    public static boolean breached() {
+        return breached;
+    }
+
+    /** The middle of the stretch being battered. Only means anything during a raid. */
+    public static BlockPos where() {
+        return segmentCentre();
+    }
+
     /** How many raids this game ended with the wall never opened. */
     private static int heldCount;
 

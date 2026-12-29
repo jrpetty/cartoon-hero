@@ -104,7 +104,7 @@ public final class MazeHud {
         // Measure first: rows that do not apply take no space.
         boolean stung = s.stings() > 0 || s.changingSeconds() >= 0;
         boolean load = s.carrying() > 0 || s.runSeconds() >= 0;
-        int rows = 3 + (stung ? 1 : 0) + (load ? 1 : 0) + 1;
+        int rows = 5 + (stung ? 1 : 0) + (load ? 1 : 0) + 1;
         int h = 8 + rows * 11 + 4;
 
         g.fill(x, y, x + w, y + h, PANEL);
@@ -121,7 +121,13 @@ public final class MazeHud {
         // Day, and the threat multiplier at the right edge.
         // Day one is day one: the server counts from zero, every line a
         // player reads counts from one.
-        g.drawString(font, "DAY " + (s.day() + 1), tx, ty, TEXT, true);
+        String day = "DAY " + (s.day() + 1);
+        g.drawString(font, day, tx, ty, TEXT, true);
+        if (s.dayLimit() > 0) {
+            // The last three are said in red, because after those there are none.
+            g.drawString(font, " of " + s.dayLimit(), tx + font.width(day), ty,
+                    s.dayLimit() - s.day() <= 3 ? RED : TEXT_FAINT, true);
+        }
         String threat = "☠ " + (s.threatX10() / 10) + "." + (s.threatX10() % 10) + "×";
         g.drawString(font, threat, x + w - 6 - font.width(threat), ty,
                 s.threatX10() >= 20 ? RED : TEXT_DIM, true);
@@ -142,6 +148,14 @@ public final class MazeHud {
             clockColour = pulse(RED, 0.55f + 0.45f * (float) Math.sin(age / 3.0));
         }
         g.drawString(font, clockText, tx, ty, clockColour, true);
+        ty += 11;
+
+        // Where this is, in the colour of its walls.
+        int place = MazeMood.place();
+        g.fill(tx, ty + 1, tx + 5, ty + 6, MazeMood.hueOf(place));
+        g.drawString(font, MazeMood.nameOf(place), tx + 9, ty, TEXT, true);
+        String sky = s.weather() == 1 ? "fog" : s.weather() == 2 ? "rain" : "";
+        g.drawString(font, sky, x + w - 6 - font.width(sky), ty, TEXT_DIM, true);
         ty += 11;
 
         // Trade.
@@ -187,6 +201,10 @@ public final class MazeHud {
             g.drawString(font, line.toString(), tx, ty, BLUE, true);
             ty += 11;
         }
+
+        // What to be doing about all that.
+        g.drawString(font, "› " + MazeAtmosphere.objective(s), tx, ty, GOLD, true);
+        ty += 11;
 
         // The settlement's ledger, and the way in to the rest of the UI.
         g.drawString(font, "larder " + s.larder() + " · chart " + s.gladePct() + "%",

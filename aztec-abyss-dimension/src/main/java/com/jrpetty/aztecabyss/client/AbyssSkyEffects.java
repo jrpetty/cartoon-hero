@@ -148,12 +148,12 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
         return true;
     }
 
-    private static void additive() {
+    static void additive() {
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
     }
 
-    private static void upload(BufferBuilder b) {
+    static void upload(BufferBuilder b) {
         MeshData mesh = b.build();
         if (mesh != null) {
             BufferUploader.drawWithShader(mesh);
@@ -161,7 +161,7 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
     }
 
     /** Elevations, in degrees, the dome's rings are cut at. Close together where the colour moves fastest. */
-    private static final float[] RINGS = {-90, -40, -18, -7, 0, 4, 9, 15, 23, 33, 46, 62, 90};
+    static final float[] RINGS = {-90, -40, -18, -7, 0, 4, 9, 15, 23, 33, 46, 62, 90};
 
     /**
      * The gradient everything else is laid on: the glow at the horizon, falling
@@ -191,7 +191,7 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
         upload(b);
     }
 
-    private static void domeVertex(BufferBuilder b, Matrix4f m, float az, float el, int argb) {
+    static void domeVertex(BufferBuilder b, Matrix4f m, float az, float el, int argb) {
         float c = Mth.cos(el);
         b.addVertex(m, Mth.sin(az) * c * R, Mth.sin(el) * R, -Mth.cos(az) * c * R).setColor(argb);
     }
@@ -214,7 +214,7 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
         return argb(r, g, b, 1.0f);
     }
 
-    private static int argb(float r, float g, float b, float a) {
+    static int argb(float r, float g, float b, float a) {
         return ((int) (Mth.clamp(a, 0, 1) * 255) << 24) | ((int) (Mth.clamp(r, 0, 1) * 255) << 16)
                 | ((int) (Mth.clamp(g, 0, 1) * 255) << 8) | (int) (Mth.clamp(b, 0, 1) * 255);
     }
@@ -254,7 +254,7 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
     }
 
     /** A square facing the camera at the centre of {@code m}'s sky, {@code size} across, turned by {@code spin}. */
-    private static void billboard(Matrix4f m, ResourceLocation texture, float size, float spin,
+    static void billboard(Matrix4f m, ResourceLocation texture, float size, float spin,
                                   float r, float g, float b, float a) {
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, texture);
@@ -289,25 +289,29 @@ public class AbyssSkyEffects extends DimensionSpecialEffects {
             if (alpha <= 0.02f) {
                 continue;
             }
-            int colour = argb(1.0f, 0.82f + 0.16f * hue, 0.70f + 0.30f * hue, alpha);
-            float ce = Mth.cos(el);
-            float se = Mth.sin(el);
-            float sa = Mth.sin(az);
-            float ca = Mth.cos(az);
-            float x = sa * ce * R;
-            float y = se * R;
-            float z = -ca * ce * R;
-            // The square's own right and up, so it faces the middle from anywhere on the dome.
-            float rx = ca * size;
-            float rz = sa * size;
-            float ux = -sa * se * size;
-            float uy = ce * size;
-            float uz = ca * se * size;
-            b.addVertex(m, x - rx - ux, y - uy, z - rz - uz).setColor(colour);
-            b.addVertex(m, x + rx - ux, y - uy, z + rz - uz).setColor(colour);
-            b.addVertex(m, x + rx + ux, y + uy, z + rz + uz).setColor(colour);
-            b.addVertex(m, x - rx + ux, y + uy, z - rz + uz).setColor(colour);
+            starVertices(b, m, az, el, size, argb(1.0f, 0.82f + 0.16f * hue, 0.70f + 0.30f * hue, alpha));
         }
         upload(b);
+    }
+
+    /** One star: a small square on the inside of the dome. */
+    static void starVertices(BufferBuilder b, Matrix4f m, float az, float el, float size, int colour) {
+        float ce = Mth.cos(el);
+        float se = Mth.sin(el);
+        float sa = Mth.sin(az);
+        float ca = Mth.cos(az);
+        float x = sa * ce * R;
+        float y = se * R;
+        float z = -ca * ce * R;
+        // The square's own right and up, so it faces the middle from anywhere on the dome.
+        float rx = ca * size;
+        float rz = sa * size;
+        float ux = -sa * se * size;
+        float uy = ce * size;
+        float uz = ca * se * size;
+        b.addVertex(m, x - rx - ux, y - uy, z - rz - uz).setColor(colour);
+        b.addVertex(m, x + rx - ux, y - uy, z + rz - uz).setColor(colour);
+        b.addVertex(m, x + rx + ux, y + uy, z + rz + uz).setColor(colour);
+        b.addVertex(m, x - rx + ux, y + uy, z - rz + uz).setColor(colour);
     }
 }

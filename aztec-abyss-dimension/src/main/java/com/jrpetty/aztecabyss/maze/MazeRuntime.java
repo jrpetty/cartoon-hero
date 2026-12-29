@@ -1132,20 +1132,34 @@ public final class MazeRuntime {
         }
     }
 
+    /** Where the open gate is, for the column of light over it. Nought until somebody has been through it. */
+    public static long openGate(ServerLevel level) {
+        MazeData.Layout layout = MazeClock.get(level).escapeUntil() > 0L ? todaysLayout(level) : null;
+        MazeData.Exit ex = layout == null ? null : MazeData.exit(layout.exit());
+        return ex == null ? 0L : PortalAnnex.gatePos(ex).asLong();
+    }
+
     /** Somebody has found it. Starts the clock, once. */
-    private static void openTheWayOut(ServerLevel level, ServerPlayer first) {
+    public static void openTheWayOut(ServerLevel level, ServerPlayer first) {
         MazeClock clock = MazeClock.get(level);
         if (clock.escapeUntil() > 0L) {
             return;
         }
         int seconds = AbyssConfig.MAZE_ESCAPE_SECONDS.get();
+        MazeData.Layout layout = todaysLayout(level);
+        MazeData.Exit ex = layout == null ? null : MazeData.exit(layout.exit());
         clock.openEscape(level.getGameTime() + seconds * 20L, standingDay(level, clock));
         for (ServerPlayer p : level.players()) {
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
                     Component.literal("§6§lTHE WAY OUT IS OPEN")));
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
                     Component.literal("§f" + first.getGameProfile().getName()
-                            + "§7 found it — " + (seconds / 60) + " minutes")));
+                            + "§7 found it. §f" + (seconds / 60) + " minutes§7. Follow the light.")));
+            if (ex != null) {
+                p.displayClientMessage(Component.literal("§6✦ The way out is past "
+                        + MazePlan.coloured(MazePlan.sectionOfExit(ex))
+                        + "§6. §7There is a light standing over it, and it will not stay."), false);
+            }
             level.playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE,
                     SoundSource.AMBIENT, 2.0F, 1.4F);
         }

@@ -416,8 +416,13 @@ public class RequisitionScreen extends AbyssScreen {
         String foot;
         int colour = TEXT_FAINT;
         if (spent == 0) {
-            foot = "§cNothing filed. The Box comes up empty tomorrow.";
-            colour = RED;
+            // The first morning's delivery is staples, whatever anybody files.
+            boolean early = ClientMazeState.active() && ClientMazeState.state().day() + 1
+                    < com.jrpetty.aztecabyss.maze.MazeOrders.REQUISITION_FROM_DAY;
+            foot = early ? "§7Nothing filed yet. The first orders come up on the morning of day "
+                    + (com.jrpetty.aztecabyss.maze.MazeOrders.REQUISITION_FROM_DAY + 1) + "."
+                    : "§cNothing filed. Tomorrow's crate will have nothing of yours in it.";
+            colour = early ? TEXT_FAINT : RED;
         } else if (hovered >= 0 && hovered < list.size()) {
             Row r = list.get(hovered);
             if (r.yours() > 0 && r.yours() != r.glade()) {

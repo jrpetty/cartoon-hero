@@ -62,5 +62,8 @@ public final class ClientSetup {
         event.register(
                 ResourceLocation.fromNamespaceAndPath(com.jrpetty.aztecabyss.AztecAbyssConstants.MOD_ID, "abyss"),
                 new AbyssSkyEffects());
+        event.register(
+                ResourceLocation.fromNamespaceAndPath(com.jrpetty.aztecabyss.AztecAbyssConstants.MOD_ID, "maze"),
+                new MazeSkyEffects());
     }
 }

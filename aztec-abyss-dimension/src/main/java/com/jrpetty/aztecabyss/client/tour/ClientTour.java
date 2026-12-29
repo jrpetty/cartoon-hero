@@ -159,7 +159,7 @@ public final class ClientTour {
     private static volatile boolean roundCleared;
     private static volatile boolean flag;
 
-    private static Step step(String name) {
+    static Step step(String name) {
         Step s = new Step(name);
         STEPS.add(s);
         return s;
@@ -373,6 +373,7 @@ public final class ClientTour {
         step("maze-come-up").act(mc -> key(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER))
                 .until(() -> Minecraft.getInstance().screen == null, 200)
                 .hold(140).shot("32_glade_day");
+        MazeTour.walkedChart();
         step("hub").act(mc -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new com.jrpetty.aztecabyss.network.RequestMazeHubPayload()))
                 .until(() -> screenIs("MazeHubScreen"), 200).hold(40).shot("33_hub_status");
@@ -397,7 +398,13 @@ public final class ClientTour {
         step("orders-s3").act(mc -> guiScale(mc, 3)).hold(10);
         step("orders-close").act(mc -> mc.setScreen(null)).hold(10);
 
+        // ---- Every block of it, and every way out -------------------------------
+        MazeTour.inspect("inspect", true);
+
         // ---- What the maze looks like, from above and from inside ---------------
+        MazeTour.glade();
+        MazeTour.arrival();
+        MazeTour.sections();
         step("maze-aerial [tour flies]").act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.renderDistance().set(12);
@@ -433,13 +440,14 @@ public final class ClientTour {
                     });
                 }).hold(60);
 
+        MazeTour.dusk();
         step("door-pose [tour fast-forwards to dusk]").act(mc -> server("dusk", sp -> {
                     ServerLevel maze = sp.serverLevel();
-                    // Inside the Glade, sixteen blocks south of the north door, looking up at it.
+                    // Inside the Glade, a good way south of the north door, looking up at it.
                     int[] door = com.jrpetty.aztecabyss.maze.MazeBuilder.DOOR_CELLS[0];
                     double x = door[0] * com.jrpetty.aztecabyss.maze.MazeData.CELL + 3.0;
-                    double z = (door[1] + 1) * com.jrpetty.aztecabyss.maze.MazeData.CELL + 16.0;
-                    look(sp, x, com.jrpetty.aztecabyss.maze.MazeData.FLOOR_Y + 1, z, 180.0F, -16.0F);
+                    double z = (door[1] + 1) * com.jrpetty.aztecabyss.maze.MazeData.CELL + 25.0;
+                    look(sp, x, com.jrpetty.aztecabyss.maze.MazeData.FLOOR_Y + 1, z, 180.0F, -20.0F);
                     var clock = com.jrpetty.aztecabyss.maze.MazeClock.get(maze);
                     int to = com.jrpetty.aztecabyss.maze.MazeClock.dayTicks() - clock.phase() - 40;
                     if (to > 0) {
@@ -490,6 +498,11 @@ public final class ClientTour {
                         m.discard();
                     }
                 })).hold(20);
+        MazeTour.night();
+        MazeTour.sleep(1);
+        MazeTour.quietNight(2);
+        MazeTour.raid(3);
+        MazeTour.wayOut();
         step("maze-escape").act(mc -> server("escape", sp -> {
                     ServerLevel maze = sp.serverLevel();
                     var layout = com.jrpetty.aztecabyss.maze.MazeRuntime.todaysLayout(maze);
@@ -1027,11 +1040,17 @@ public final class ClientTour {
         LOG.info("[TOUR] {}", line);
     }
 
-    private static void fail(String name, String why) {
+    static void fail(String name, String why) {
         FAILED.incrementAndGet();
         String line = "FAIL  " + name + "  - " + why;
         REPORT.add(line);
         LOG.error("[TOUR] {}", line);
+    }
+
+    /** A line in the report that is neither a pass nor a failure. */
+    static void note(String line) {
+        REPORT.add(line);
+        LOG.info("[TOUR] {}", line);
     }
 
     private static void shoot(Minecraft mc, String name) {
@@ -1178,7 +1197,7 @@ public final class ClientTour {
     }
 
     /** Runs something on the integrated server as the tour's player. */
-    private static void server(String what, Consumer<ServerPlayer> body) {
+    static void server(String what, Consumer<ServerPlayer> body) {
         Minecraft mc = Minecraft.getInstance();
         IntegratedServer srv = mc.getSingleplayerServer();
         if (srv == null || mc.player == null) {
@@ -1225,7 +1244,7 @@ public final class ClientTour {
         });
     }
 
-    private static void look(ServerPlayer sp, double x, double y, double z, float yaw, float pitch) {
+    static void look(ServerPlayer sp, double x, double y, double z, float yaw, float pitch) {
         sp.teleportTo(sp.serverLevel(), x, y, z, java.util.Set.of(), yaw, pitch);
     }
 

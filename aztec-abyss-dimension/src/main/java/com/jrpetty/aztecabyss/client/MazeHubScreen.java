@@ -2,6 +2,7 @@ package com.jrpetty.aztecabyss.client;
 
 import com.jrpetty.aztecabyss.maze.MazeBuilder;
 import com.jrpetty.aztecabyss.maze.MazeData;
+import com.jrpetty.aztecabyss.maze.MazePlan;
 import com.jrpetty.aztecabyss.network.MazeHubPayload;
 import com.jrpetty.aztecabyss.network.MazeStatePayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,21 +23,16 @@ import java.util.Locale;
  * <p>The maze grew its UI the way settlements grow lanes: a screen here, a
  * command there, a chat print where neither fit. By the time it was finished
  * there were four screens and eleven commands and no front door. This is the
- * front door - M opens it, bare {@code /maze} opens it, and the screens that
+ * front door - M opens it, and the screens that
  * already work (the trade sheet, the order slate) are reached from here rather
  * than rebuilt here.
  *
  * <h2>The chart page</h2>
  *
- * <p>The centrepiece, and the reason this screen exists. Runners have been
- * charting the maze since the charts system landed, and the game acknowledged
- * it as a <em>percentage</em> - a number, for a map. The chart page draws the
- * actual grid: every cell anybody has walked, tinted by the section colour
- * banded into that corridor's real walls, brighter where <em>you</em> have
- * personally been, gold where a Builder left a mark. The Glade square, the
- * four doors, and you - a pulsing blip - are drawn from the same pure grid
- * arithmetic the builder itself uses, so the picture cannot drift from the
- * place.
+ * <p>The centrepiece, and the reason this screen exists: every corridor anybody
+ * has walked, drawn with the openings it really has, in the colour of its own
+ * walls and brighter where <em>you</em> have personally been. See
+ * {@link MazeChartSheet}. The doors, the torches and you are drawn over it.
  *
  * <p>What it deliberately does not show: the exit. The chart is what the
  * Gladers <em>know</em>, and the way out is the one thing the maze never lets
@@ -61,18 +57,6 @@ public class MazeHubScreen extends AbyssScreen {
     private static final int GOLD = 0xFFF0C75A;
     private static final int RED = 0xFFE05555;
     private static final int GREEN = UiKit.GREEN;
-
-    /**
-     * The eight section hues, in {@link MazeBuilder#sectionOf} order, at full
-     * strength - the "you walked this" tint. The Glade-only tint is the same
-     * hue at just over half strength: shared knowledge is visible, your own
-     * footsteps are vivid. Muted versions of the terracotta the builder bands
-     * into the real walls, so the chart and the corridor agree about colour.
-     */
-    private static final int[] SECTION = {
-            0xFFB05F52, 0xFFC07C48, 0xFFC4B058, 0xFF8BB054,
-            0xFF58B0A4, 0xFF5C9CC4, 0xFF8662B0, 0xFFB062A0,
-    };
 
     private final BitSet glade;
     private final BitSet mine;
@@ -124,7 +108,8 @@ public class MazeHubScreen extends AbyssScreen {
                 .bounds(cx - 101, y, 96, 20).build());
         // Going home is a button, not a command - and asks twice, because it
         // is the one button here that takes you out of the game.
-        Button leave = Button.builder(Component.literal(confirmingLeave ? "Sure? Click again" : "Leave the maze"),
+        Button leave = Button.builder(Component.literal(confirmingLeave
+                        ? roster.size() <= 1 ? "Ends the game. Sure?" : "Sure? Click again" : "Leave the maze"),
                 b -> {
                     if (confirmingLeave) {
                         ask(com.jrpetty.aztecabyss.network.MazeHubActionPayload.LEAVE);
@@ -139,6 +124,10 @@ public class MazeHubScreen extends AbyssScreen {
         if (!leave.active) {
             leave.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                     Component.literal("Only from inside the Glade.")));
+        } else if (roster.size() <= 1) {
+            leave.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                    "You are the only one here. The game ends when the last person walks out; the Glade and"
+                            + " your trade are kept.")));
         }
         addRenderableWidget(leave);
         addRenderableWidget(Button.builder(Component.literal("Close"),
@@ -187,7 +176,7 @@ public class MazeHubScreen extends AbyssScreen {
         if (s != null) {
             // Day one is day one. The server counts from zero; every line a
             // player reads - the bar, the chat, the Hall - counts from one.
-            String head = "DAY " + (s.day() + 1) + "   ·   "
+            String head = "DAY " + (s.day() + 1) + (s.dayLimit() > 0 ? " OF " + s.dayLimit() : "") + "   ·   "
                     + (s.doorsOpen() ? "doors seal " : "dawn ")
                     + MazeHud.mmss(ClientMazeState.doorSeconds());
             g.drawCenteredString(this.font, Component.literal(head), cx, 22,
@@ -197,7 +186,7 @@ public class MazeHubScreen extends AbyssScreen {
         if (tab == Tab.STATUS) {
             renderStatus(g, s);
         } else {
-            renderChart(g, s);
+            renderChart(g, s, mouseX, mouseY);
         }
     }
 
@@ -314,96 +303,119 @@ public class MazeHubScreen extends AbyssScreen {
     // Chart page
     // ------------------------------------------------------------------
 
-    private void renderChart(GuiGraphics g, MazeStatePayload s) {
-        int grid = MazeData.GRID;
-        // As many pixels a cell as the window has room for, up to three - the
-        // map, its compass and its legend all have to fit above the buttons.
-        // A clipped map is worse than a small one.
-        int top = 74;
-        int px = Math.max(1, Math.min(3, Math.min((this.height - top - 84) / grid, (this.width - 60) / grid)));
-        int side = grid * px;
-        int left = this.width / 2 - side / 2;
+    /** Baked the first time the page is turned to. */
+    private MazeChartSheet sheet;
 
-        // Plate under the map, one cell of margin all round.
-        UiKit.panel(g, left - 6, top - 6, side + 12, side + 12, UiKit.PANEL_DEEP, CARD_EDGE);
-
-        for (int cz = 0; cz < grid; cz++) {
-            for (int cxCell = 0; cxCell < grid; cxCell++) {
-                int i = cz * grid + cxCell;
-                int colour;
-                if (MazeData.inGlade(cxCell, cz)) {
-                    colour = 0xFF1E2B1E;
-                } else if (mine.get(i)) {
-                    colour = SECTION[MazeBuilder.sectionOf(cxCell, cz)];
-                } else if (glade.get(i)) {
-                    colour = MazeHud.pulse(SECTION[MazeBuilder.sectionOf(cxCell, cz)], 0.45f);
-                } else {
-                    colour = 0xFF101018;
-                }
-                if (marks.get(i)) {
-                    colour = GOLD;
-                }
-                int x0 = left + cxCell * px;
-                int y0 = top + cz * px;
-                g.fill(x0, y0, x0 + px, y0 + px, colour);
-            }
+    @Override
+    public void removed() {
+        super.removed();
+        if (sheet != null) {
+            sheet.close();
+            sheet = null;
         }
+    }
 
-        // The four doors, from the builder's own table - green notches in the
-        // Glade's rim, so "which door is which" is answerable from the map.
+    private void renderChart(GuiGraphics g, MazeStatePayload s, int mouseX, int mouseY) {
+        if (sheet == null) {
+            sheet = new MazeChartSheet(glade, mine, marks);
+        }
+        int column = 176;
+        int top = 64;
+        int side = Math.min(this.height - top - 46, this.width - column - 70);
+        int left = (this.width - side - column - 22) / 2 + 6;
+        UiKit.panel(g, left - 8, top - 8, side + 16, side + 16, UiKit.PANEL_DEEP, CARD_EDGE);
+        sheet.draw(g, left, top, side);
+        float px = side / (float) MazeData.GRID;
+
+        // The four doors, from the builder's own table, so "which door is which"
+        // is answerable from the map.
         for (int[] door : MazeBuilder.DOOR_CELLS) {
-            int x0 = left + door[0] * px;
-            int y0 = top + door[1] * px;
-            g.fill(x0 - 1, y0 - 1, x0 + px + 1, y0 + px + 1, GREEN);
+            int x0 = left + Math.round((door[0] + 0.5f) * px);
+            int y0 = top + Math.round((door[1] + 0.5f) * px);
+            g.fill(x0 - 2, y0 - 2, x0 + 2, y0 + 2, GREEN);
         }
 
-        // The Chartwrights' torches, burning where they were planted. Each is
-        // a soul-flame cyan point with a cross of dimmer glow, flickering on
-        // its own phase so a row of them ripples instead of blinking as one.
-        // Block-precise: a torch is a spot, not a cell, and at two pixels a
-        // cell the difference between "this junction" and "this corridor" is
-        // visible and worth having.
+        // The Chartwrights' torches, burning where they were planted. Each
+        // flickers on its own phase so a row of them ripples instead of
+        // blinking as one.
         for (var wp : waypoints) {
-            int wx = left + clampPix(wp.getX() * px / MazeData.CELL, side - px);
-            int wy = top + clampPix(wp.getZ() * px / MazeData.CELL, side - px);
+            int wx = left + clampPix(Math.round(wp.getX() * px / MazeData.CELL), side - 1);
+            int wy = top + clampPix(Math.round(wp.getZ() * px / MazeData.CELL), side - 1);
             float flick = 0.72f + 0.28f * (float) Math.sin((age() + wp.getX() * 5 + wp.getZ() * 3) / 3.0);
             int halo = MazeHud.pulse(0xFF2E6E80, flick);
-            g.fill(wx - 1, wy, wx + px + 1, wy + px, halo);
-            g.fill(wx, wy - 1, wx + px, wy + px + 1, halo);
-            g.fill(wx, wy, wx + px, wy + px, MazeHud.pulse(0xFF9FF2FF, flick));
+            g.fill(wx - 2, wy - 1, wx + 2, wy + 1, halo);
+            g.fill(wx - 1, wy - 2, wx + 1, wy + 2, halo);
+            g.fill(wx - 1, wy - 1, wx + 1, wy + 1, MazeHud.pulse(0xFF9FF2FF, flick));
         }
 
-        // You, breathing.
+        // You, breathing, and which way you are facing.
         if (minecraft != null && minecraft.player != null) {
-            var at = minecraft.player.blockPosition();
-            int pcx = Math.max(0, Math.min(grid - 1, at.getX() / MazeData.CELL));
-            int pcz = Math.max(0, Math.min(grid - 1, at.getZ() / MazeData.CELL));
-            int x0 = left + pcx * px;
-            int y0 = top + pcz * px;
-            int blip = MazeHud.pulse(0xFFFFFFFF, 0.6f + 0.4f * (float) Math.sin(age() / 4.0));
-            g.fill(x0 - 1, y0 - 1, x0 + px + 1, y0 + px + 1, blip);
+            var p = minecraft.player;
+            float bx = left + net.minecraft.util.Mth.clamp((float) p.getX() / MazeData.SPAN, 0, 1) * side;
+            float by = top + net.minecraft.util.Mth.clamp((float) p.getZ() / MazeData.SPAN, 0, 1) * side;
+            int blip = MazeHud.pulse(0xFFFFFFFF, 0.65f + 0.35f * (float) Math.sin(age() / 4.0));
+            g.pose().pushPose();
+            g.pose().translate(bx, by, 0);
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(p.getYRot()));
+            // An arrowhead, pointing down the page at a yaw of nothing: that is south.
+            g.fill(-4, -3, 4, -2, 0xFF000000);
+            for (int i = 0; i < 6; i++) {
+                int half = 3 - i / 2;
+                g.fill(-half - 1, i - 2, half + 1, i - 1, 0xFF000000);
+                g.fill(-half, i - 2, half, i - 1, blip);
+            }
+            g.pose().popPose();
         }
 
         // Compass. North is -Z, which is the top of this drawing already.
-        g.drawCenteredString(this.font, "N", this.width / 2, top - 15, TEXT_DIM);
-        g.drawCenteredString(this.font, "S", this.width / 2, top + side + 8, TEXT_DIM);
-        g.drawString(this.font, "W", left - 18, top + side / 2 - 4, TEXT_DIM, false);
-        g.drawString(this.font, "E", left + side + 12, top + side / 2 - 4, TEXT_DIM, false);
+        g.drawCenteredString(this.font, "N", left + side / 2, top - 6, TEXT);
+        g.drawCenteredString(this.font, "S", left + side / 2, top + side - 2, TEXT);
+        g.drawString(this.font, "W", left - 6, top + side / 2 - 4, TEXT, true);
+        g.drawString(this.font, "E", left + side + 1, top + side / 2 - 4, TEXT, true);
 
-        // Legend, and the two percentages the grid is a picture of.
-        String legend = "§7bright §fyours §7· dim §fknown §7· "
-                + "§6◆ marked §7· §agreen §fdoors §7· §b✦ torches";
-        g.drawCenteredString(this.font, Component.literal(legend),
-                this.width / 2, top + side + 20, TEXT_DIM);
-        if (s != null) {
-            g.drawCenteredString(this.font, Component.literal(
-                            s.myPct() + "% walked by you · "
-                                    + s.gladePct() + "% known to the Glade"),
-                    this.width / 2, top + side + 32, TEXT_FAINT);
+        // Beside it, the eight sections and how well anybody knows them.
+        int x = left + side + 22;
+        int over = -1;
+        if (mouseX >= left && mouseY >= top && mouseX < left + side && mouseY < top + side) {
+            over = MazeMood.placeOf(new net.minecraft.core.BlockPos(
+                    (int) ((mouseX - left) * (long) MazeData.SPAN / side), 0,
+                    (int) ((mouseY - top) * (long) MazeData.SPAN / side)));
         }
-        String hint = "The way out is never on the chart. That is the game.";
-        g.drawCenteredString(this.font, Component.literal(hint),
-                this.width / 2, top + side + 44, TEXT_FAINT);
+        int y = card(g, x, top - 8, column, 32 + MazePlan.SECTIONS * 17, "THE EIGHT SECTIONS") + 1;
+        for (int i = 0; i < MazePlan.SECTIONS; i++) {
+            int hue = MazePlan.hue(i);
+            if (over == i) {
+                g.fill(x + 5, y - 2, x + column - 5, y + 13, UiKit.alpha(hue, 0x38));
+            }
+            g.fill(x + 10, y + 1, x + 16, y + 7, hue);
+            g.drawString(this.font, MazePlan.name(i), x + 21, y, over == i ? TEXT : TEXT_DIM, true);
+            String pct = sheet.known[i] + "%";
+            g.drawString(this.font, pct, x + column - 10 - this.font.width(pct), y,
+                    sheet.known[i] > 0 ? TEXT : TEXT_FAINT, true);
+            g.fill(x + 21, y + 10, x + column - 10, y + 11, UiKit.EDGE);
+            g.fill(x + 21, y + 10, x + 21 + (column - 31) * sheet.known[i] / 100, y + 11, hue);
+            y += 17;
+        }
+        y += 8;
+        if (s != null) {
+            g.drawString(this.font, Component.literal("§f" + s.myPct() + "%§7 yours   §f" + s.gladePct()
+                    + "%§7 the Glade's"), x + 10, y, TEXT_DIM, true);
+            y += 14;
+        }
+        String[][] legend = {
+                {"§7bright: walked by you"}, {"§7dim: walked by somebody"}, {"§6■ §7a wall that moves"},
+                {"§a■ §7door   §b✦ §7torch   §6◆ §7mark"}, {"§4● §7where they come up"}};
+        for (String[] row : legend) {
+            if (y > this.height - 44) {
+                break;
+            }
+            g.drawString(this.font, Component.literal(row[0]), x + 10, y, TEXT_FAINT, true);
+            y += 11;
+        }
+        if (y <= this.height - 44) {
+            g.drawString(this.font, Component.literal("§8The way out is never on it."), x + 10, y + 3,
+                    TEXT_FAINT, true);
+        }
     }
 
     /** Keeps a block-precise pixel inside the map plate. */
