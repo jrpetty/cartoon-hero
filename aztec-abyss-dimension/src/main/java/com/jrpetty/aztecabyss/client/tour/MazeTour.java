@@ -9,6 +9,7 @@ import com.jrpetty.aztecabyss.maze.MazeClock;
 import com.jrpetty.aztecabyss.maze.MazeData;
 import com.jrpetty.aztecabyss.maze.MazeDoors;
 import com.jrpetty.aztecabyss.maze.MazeInspector;
+import com.jrpetty.aztecabyss.maze.MazeLight;
 import com.jrpetty.aztecabyss.maze.MazePlan;
 import com.jrpetty.aztecabyss.maze.MazeRaid;
 import com.jrpetty.aztecabyss.maze.MazeRuntime;
@@ -151,18 +152,33 @@ final class MazeTour {
     /** Gives the light time to follow the walls, and fails if it has not. */
     static void lit(String name) {
         int[] looks = {0};
+        long[] rest = {0L};
         boolean[] over = {false};
-        ClientTour.step(name + " [tour looks for dark places]").every(60, mc -> ClientTour.server(name, sp -> {
-            if (over[0]) {
+        MazeLight.Sweep[] sweep = {null};
+        ClientTour.step(name + " [tour looks for dark places]").every(2, mc -> ClientTour.server(name, sp -> {
+            long now = sp.serverLevel().getGameTime();
+            if (over[0] || now < rest[0]) {
                 return;
             }
-            List<String> found = MazeInspector.dark(sp.serverLevel());
+            if (sweep[0] == null) {
+                sweep[0] = new MazeLight.Sweep(sp.serverLevel());
+            }
+            if (!sweep[0].step(24)) {
+                return;
+            }
+            List<String> found = sweep[0].found();
+            long each = sweep[0].microsEach();
+            sweep[0] = null;
             looks[0]++;
-            if (!found.isEmpty() && looks[0] < 8) {
+            if (!found.isEmpty() && looks[0] < 4) {
+                // Not always a fault: something may have only just moved.
+                ClientTour.note("LOOKED  " + name + ": " + found.size() + " chunks lit wrongly at look " + looks[0]
+                        + ", " + found.get(0));
+                rest[0] = now + 60L;
                 return;
             }
-            ClientTour.note("LOOKED  " + name + ": " + found.size() + " chunks with dark places after "
-                    + looks[0] + " looks");
+            ClientTour.note("LOOKED  " + name + ": " + found.size() + " chunks lit wrongly after "
+                    + looks[0] + " looks, " + each + " microseconds each");
             for (String f : found.subList(0, Math.min(found.size(), 40))) {
                 ClientTour.note("  FAULT " + f);
             }
@@ -170,7 +186,7 @@ final class MazeTour {
                 ClientTour.fail(name, "the light is wrong in " + found.size() + " chunks");
             }
             over[0] = true;
-        })).until(() -> over[0], 2400);
+        })).until(() -> over[0], 6000);
     }
 
     /** The same question of what this client is drawing, near enough to be in a picture. */
@@ -183,9 +199,7 @@ final class MazeTour {
                 return good[0];
             }
             BlockPos at = mc.player.blockPosition();
-            List<String> found = new ArrayList<>(MazeInspector.dark(mc.level,
-                    Math.max(0, at.getX() - 24), Math.max(0, at.getZ() - 24),
-                    Math.min(MazeData.SPAN - 1, at.getX() + 24), Math.min(MazeData.SPAN - 1, at.getZ() + 24)));
+            List<String> found = MazeLight.near(mc.level, at, 40);
             // And everything drawn that is going to be.
             if (!mc.levelRenderer.hasRenderedAllSections()) {
                 if (ticks[0] < 500) {

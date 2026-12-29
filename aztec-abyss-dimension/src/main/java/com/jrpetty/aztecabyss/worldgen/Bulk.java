@@ -2,8 +2,12 @@ package com.jrpetty.aztecabyss.worldgen;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+
+import java.util.Comparator;
 
 /**
  * How this mod writes blocks when it is writing millions of them.
@@ -76,7 +80,24 @@ public final class Bulk {
      */
     public static final int FLAGS = 2 | 16;
 
+    /** How long a chunk that has been written to is kept, in ticks. */
+    private static final int KEEP = 400;
+    private static final TicketType<ChunkPos> LIGHTING =
+            TicketType.create("aztecabyss_lighting", Comparator.comparingLong(ChunkPos::toLong), KEEP);
+
     private Bulk() {
+    }
+
+    /**
+     * Keeps a chunk in memory for long enough that its light gets worked out.
+     *
+     * <p>That happens on another thread, some time after the blocks go in. A chunk
+     * nobody is near is put away again on the very next tick, and one that is put
+     * away first is saved with the light it had before, and stays like that.
+     */
+    public static void keep(ServerLevel level, int cx, int cz) {
+        ChunkPos at = new ChunkPos(cx, cz);
+        level.getChunkSource().addRegionTicket(LIGHTING, at, 0, at);
     }
 
     /** Opens a cursor for a burst of writes. Cheap; make one per tick of work. */
@@ -131,11 +152,12 @@ public final class Bulk {
                 return;
             }
             cursor.set(x, y, z);
+            LevelChunk in = chunkAt(x, z);
             if (!unwatched) {
                 level.setBlock(cursor, state, FLAGS);
                 return;
             }
-            chunkAt(x, z).setBlockState(cursor, state, false);
+            in.setBlockState(cursor, state, false);
         }
 
         /** As {@link #set(int, int, int, BlockState)}, from a position. */
@@ -175,6 +197,7 @@ public final class Bulk {
                 chunk = level.getChunk(cx, cz);
                 chunkX = cx;
                 chunkZ = cz;
+                keep(level, cx, cz);
             }
             return chunk;
         }

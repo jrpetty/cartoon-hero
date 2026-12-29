@@ -109,6 +109,7 @@ public final class MazeRuntime {
         MazeNotes.clearAll();
         Griever.forgetStalker();
         MazeNight.clearWeather();
+        MazeLight.forget();
     }
 
     /** Everything kept about people rather than about the maze. */
@@ -313,6 +314,7 @@ public final class MazeRuntime {
         // sampled once a second is not a beat.
         Griever.tickRisen(level);
         tickDoorAnim(level);
+        MazeLight.patrol(level);
 
         // Is what is standing what should be standing? One question covers the
         // midnight reshape, a server restart and the first day of a new game.

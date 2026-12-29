@@ -1,13 +1,12 @@
 package com.jrpetty.aztecabyss.maze;
 
+import com.jrpetty.aztecabyss.worldgen.Bulk;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,7 +20,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * Walks the finished maze looking for anything that is not right.
@@ -55,7 +53,6 @@ public final class MazeInspector {
 
     private static final Map<Block, Boolean> TOUCHY = new IdentityHashMap<>();
     private static int reshaped;
-    private static int relit;
     private static final Map<String, Integer> REMOVED = new LinkedHashMap<>();
 
     private MazeInspector() {
@@ -83,6 +80,13 @@ public final class MazeInspector {
         return cx >= 0 && cz >= 0 && cx < side && cz < side || PortalAnnex.touchesChunk(cx, cz);
     }
 
+    /** The chunk with this number, or null if there is nothing of the maze in it. */
+    static ChunkPos chunkAt(int index) {
+        int cx = FIRST + index % ACROSS;
+        int cz = FIRST + index / ACROSS;
+        return wanted(cx, cz) ? new ChunkPos(cx, cz) : null;
+    }
+
     /** What this block should be, given what is round it: itself, itself in another shape, or nothing. */
     private static BlockState shouldBe(ServerLevel level, BlockPos at, BlockState state) {
         return state.canSurvive(level, at)
@@ -102,6 +106,7 @@ public final class MazeInspector {
             return;
         }
         LevelChunk chunk = level.getChunk(cx, cz);
+        Bulk.keep(level, cx, cz);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         // Down and then up, because what hangs comes away from the bottom and what
         // stands comes away from the top. Again if anything moved.
@@ -145,10 +150,10 @@ public final class MazeInspector {
 
     /** Says what settling did, once it is done. */
     static void settled() {
-        LOG.info("Maze settled: {} blocks joined up, {} lit again, {} taken out{}", reshaped, relit, REMOVED.size(),
+        LOG.info("Maze settled: {} blocks joined up, {} lit again, {} taken out{}", reshaped, MazeLight.mended(),
+                REMOVED.size(),
                 REMOVED.isEmpty() ? "" : " - " + REMOVED.keySet().stream().limit(12).toList());
         reshaped = 0;
-        relit = 0;
         REMOVED.clear();
     }
 
@@ -332,85 +337,6 @@ public final class MazeInspector {
         }
         VoxelShape shape = state.getCollisionShape(level, at);
         return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
-    }
-
-    /**
-     * Everywhere with nothing between it and the sky that is not in full light.
-     *
-     * <p>The walls move fourteen thousand blocks at a time and the light follows
-     * when it can. Somewhere it never caught up is a black patch on a sunlit
-     * wall. Works on either side: the server's idea of the light, or a client's.
-     *
-     * @return one line for each chunk with any in it; empty if the light is right
-     */
-    public static List<String> dark(Level level, int minX, int minZ, int maxX, int maxZ) {
-        Map<Long, int[]> bad = new LinkedHashMap<>();
-        underSky(level, minX, minZ, maxX, maxZ, at -> {
-            int light = level.getBrightness(LightLayer.SKY, at);
-            int[] seen = bad.computeIfAbsent(ChunkPos.asLong(at), k -> new int[]{0, 15, 0, 0, 0});
-            seen[0]++;
-            if (light < seen[1]) {
-                seen[1] = light;
-                seen[2] = at.getX();
-                seen[3] = at.getY();
-                seen[4] = at.getZ();
-            }
-        });
-        List<String> out = new ArrayList<>();
-        bad.values().forEach(s -> out.add("dark: " + s[0] + " blocks under open sky, down to " + s[1] + " at "
-                + s[2] + ", " + s[3] + ", " + s[4]));
-        return out;
-    }
-
-    /** Every block with nothing over it that is not fully lit. */
-    private static void underSky(Level level, int minX, int minZ, int maxX, int maxZ, Consumer<BlockPos> dark) {
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                if (!level.hasChunk(x >> 4, z >> 4)) {
-                    continue;
-                }
-                for (int y = level.getMaxBuildHeight() - 1; y > FLOOR; y--) {
-                    BlockState state = level.getBlockState(at.set(x, y, z));
-                    if (!state.isAir() && (state.getLightBlock(level, at) > 0 || state.useShapeForLightOcclusion())) {
-                        break;
-                    }
-                    if (level.getBrightness(LightLayer.SKY, at) < 15) {
-                        dark.accept(at);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Has the light worked out again wherever it was left wrong.
-     *
-     * <p>Millions of blocks go in faster than the light engine was written to
-     * expect, and now and then it drops one. Asking about that one again is
-     * enough.
-     */
-    static void relight(ServerLevel level, int index) {
-        int cx = FIRST + index % ACROSS;
-        int cz = FIRST + index / ACROSS;
-        if (!wanted(cx, cz)) {
-            return;
-        }
-        level.getChunk(cx, cz);
-        underSky(level, cx << 4, cz << 4, (cx << 4) + 15, (cz << 4) + 15, at -> {
-            relit++;
-            level.getChunkSource().getLightEngine().checkBlock(at.immutable());
-        });
-    }
-
-    /** The whole maze, as the server has it. */
-    public static List<String> dark(ServerLevel level) {
-        for (int cx = 0; cx <= MazeData.SPAN - 1 >> 4; cx++) {
-            for (int cz = 0; cz <= MazeData.SPAN - 1 >> 4; cz++) {
-                level.getChunk(cx, cz);
-            }
-        }
-        return dark(level, 0, 0, MazeData.SPAN - 1, MazeData.SPAN - 1);
     }
 
     /** Whether somebody can stand on the maze floor in this column. */

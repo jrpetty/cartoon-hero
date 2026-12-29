@@ -9,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -176,8 +177,9 @@ public final class MazeBuilder {
     private static final int RELIGHT = SETTLE + MazeInspector.CHUNKS;
 
     private static int total() {
-        // Twice over the light: once to put it right, and once to see that it is.
-        return RELIGHT + 2 * MazeInspector.CHUNKS;
+        // Twice over the light, to put it right and to see that it is, and then
+        // twice more over anywhere that was not.
+        return RELIGHT + 4 * MazeInspector.CHUNKS;
     }
 
     /** Advances a running build for as long as a tick can spare. */
@@ -195,6 +197,7 @@ public final class MazeBuilder {
         long until = System.nanoTime() + NANOS_PER_TICK;
         Bulk.Writer w = Bulk.writer(level);
         int cell = 0;
+        ChunkPos lit = null;
         do {
             if (cursor < ANNEX) {
                 cell = cursor % CELLS;
@@ -217,7 +220,11 @@ public final class MazeBuilder {
             } else if (cursor < RELIGHT) {
                 MazeInspector.settleChunk(level, cursor - SETTLE);
             } else {
-                MazeInspector.relight(level, (cursor - RELIGHT) % MazeInspector.CHUNKS);
+                ChunkPos at = MazeInspector.chunkAt((cursor - RELIGHT) % MazeInspector.CHUNKS);
+                if (at != null) {
+                    MazeLight.mendChunk(level, at.x, at.z, (cursor - RELIGHT) / MazeInspector.CHUNKS);
+                    lit = at;
+                }
             }
             cursor++;
         } while (cursor < total() && System.nanoTime() < until);
@@ -233,8 +240,10 @@ public final class MazeBuilder {
             level.setBlock(BUILT_MARKER, BEDROCK, 2);
             return;
         }
-        light = level.getChunkSource().getLightEngine().waitForPendingTasks(
-                cell % MazeData.GRID * MazeData.CELL >> 4, cell / MazeData.GRID * MazeData.CELL >> 4);
+        if (lit == null) {
+            lit = new ChunkPos(cell % MazeData.GRID * MazeData.CELL >> 4, cell / MazeData.GRID * MazeData.CELL >> 4);
+        }
+        light = level.getChunkSource().getLightEngine().waitForPendingTasks(lit.x, lit.z);
     }
 
     /** One of the big set pieces. */
