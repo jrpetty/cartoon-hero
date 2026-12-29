@@ -104,7 +104,7 @@ public final class MazeBuilder {
      * <p>17: forty-block walls, eight sections, roads and courts, a joined-up
      * maze, a rebuilt Glade, and every exit and shelter redone.
      */
-    private static final int GEOMETRY_VERSION = 17;
+    private static final int GEOMETRY_VERSION = 18;
 
     /**
      * One distinctive block per version. The list has to grow with the number,

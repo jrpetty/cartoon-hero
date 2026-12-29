@@ -135,6 +135,11 @@ public final class MazeRaid {
         return breached;
     }
 
+    /** For the HUD: nought, or 1 to 4 for the wall being battered (N, E, S, W), or 5 to 8 once it is open. */
+    public static int state() {
+        return !active ? 0 : 1 + face + (breached ? 4 : 0);
+    }
+
     /** The middle of the stretch being battered. Only means anything during a raid. */
     public static BlockPos where() {
         return segmentCentre();

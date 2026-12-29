@@ -238,9 +238,9 @@ public class MazeSkyEffects extends DimensionSpecialEffects {
         double dx = at.getX() + 0.5 - camera.getPosition().x;
         double dz = at.getZ() + 0.5 - camera.getPosition().z;
         float az = (float) Mth.atan2(dx, -dz);
-        float wide = (float) Mth.clamp(Math.atan2(7.0, Math.sqrt(dx * dx + dz * dz)), 0.028, 0.22);
+        float wide = (float) Mth.clamp(Math.atan2(7.0, Math.sqrt(dx * dx + dz * dz)), 0.050, 0.24);
         int hue = MazePlan.hue(MazePlan.sectionAt(at));
-        float r = 0.6f + (hue >> 16 & 0xFF) / 640.0f;
+        float r = 0.70f + (hue >> 16 & 0xFF) / 640.0f;
         float g = 0.5f + (hue >> 8 & 0xFF) / 640.0f;
         float b = 0.3f + (hue & 0xFF) / 640.0f;
         float beat = open * (0.85f + 0.15f * Mth.sin(time * 0.13f));
@@ -248,8 +248,8 @@ public class MazeSkyEffects extends DimensionSpecialEffects {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (int layer = 0; layer < 3; layer++) {
-            float w = wide * (layer == 0 ? 0.35f : layer == 1 ? 1.0f : 2.8f);
-            float a = beat * (layer == 0 ? 0.95f : layer == 1 ? 0.50f : 0.22f);
+            float w = wide * (layer == 0 ? 0.30f : layer == 1 ? 1.0f : 3.2f);
+            float a = beat * (layer == 0 ? 0.98f : layer == 1 ? 0.62f : 0.30f);
             for (int i = 0; i < 12; i++) {
                 float e0 = (-4 + i * 7.6f) * Mth.DEG_TO_RAD;
                 float e1 = (-4 + (i + 1) * 7.6f) * Mth.DEG_TO_RAD;

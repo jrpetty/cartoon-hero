@@ -9,6 +9,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 /**
@@ -88,7 +89,51 @@ public final class MazeHud {
         MazeStatePayload s = ClientMazeState.state();
         GuiGraphics g = event.getGuiGraphics();
         drawPanel(g, mc, s);
+        int w = 182;
+        g.fill((g.guiWidth() - w) / 2 - 3, 4, (g.guiWidth() + w) / 2 + 3, 15, PANEL);
+        drawDay(g, s, (g.guiWidth() - w) / 2, 7, w, 5);
         drawBanners(g, mc, s);
+    }
+
+    /** The server's own bar says in words what the panel and the strip already say. It is for when they are off. */
+    @SubscribeEvent
+    public static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (ClientMazeState.active() && ClientAbyssState.isHudVisible()
+                && event.getBossEvent().getName().getString().contains("§fDay §e")) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * One whole day from dawn to dawn, and how far through it this is: daylight,
+     * where the doors seal, the dark, and the middle of it, when the walls move.
+     */
+    static void drawDay(GuiGraphics g, MazeStatePayload s, int x, int y, int w, int h) {
+        int total = Math.max(1, s.dayLen() + s.nightLen());
+        int now = Math.min(total, s.phase() + ClientMazeState.ticksSince());
+        int seal = x + (int) ((long) w * s.dayLen() / total);
+        int mid = x + (int) ((long) w * (s.dayLen() + s.nightLen() / 2) / total);
+        int morning = x + (seal - x) / 5;
+        int evening = seal - (seal - x) / 6;
+        UiKit.hGradient(g, x, y, morning, y + h, 0xFFE9A45C, 0xFF8CC3DC);
+        g.fill(morning, y, evening, y + h, 0xFF8CC3DC);
+        UiKit.hGradient(g, evening, y, seal, y + h, 0xFF8CC3DC, 0xFFDD6A33);
+        UiKit.hGradient(g, seal, y, mid, y + h, 0xFF2B2140, 0xFF7A1F22);
+        UiKit.hGradient(g, mid, y, x + w, y + h, 0xFF7A1F22, 0xFF26304E);
+        int at = x + (int) ((long) w * now / total);
+        // What has gone is gone.
+        g.fill(x, y, at, y + h, 0xB4000000);
+        g.fill(seal, y - 2, seal + 1, y + h + 2, doorColour(s));
+        g.fill(mid, y - 1, mid + 1, y + h + 1, RED);
+        // The sun, or the moon.
+        int c = y + h / 2;
+        int light = s.isNight() ? 0xFFDDE4F2 : 0xFFFFE08A;
+        g.fill(at - 3, c - 4, at + 4, c + 5, 0xFF000000);
+        g.fill(at - 2, c - 3, at + 3, c + 4, light);
+        g.fill(at - 3, c - 2, at + 4, c + 3, light);
+        if (s.isNight()) {
+            g.fill(at + 1, c - 1, at + 4, c + 2, 0xFF1B2136);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -225,11 +270,12 @@ public final class MazeHud {
         if (s.escapeSeconds() >= 0) {
             int shown = Math.max(0, s.escapeSeconds() - ClientMazeState.ticksSince() / 20);
             banner(g, mc, cx, y, "THE WAY OUT IS OPEN — " + mmss(shown),
-                    pulse(GOLD, 0.7f + 0.3f * (float) Math.sin(age / 5.0)));
+                    pulse(GOLD, 0.88f + 0.12f * (float) Math.sin(age / 5.0)));
             y += 24;
         }
-        if (s.raid()) {
-            banner(g, mc, cx, y, "THE WALL IS UNDER ATTACK", RED);
+        if (s.raid() != 0) {
+            String wall = "THE " + MazeAtmosphere.wall(s.raid()).toUpperCase(java.util.Locale.ROOT) + " WALL IS ";
+            banner(g, mc, cx, y, wall + (s.raid() > 4 ? "DOWN" : "UNDER ATTACK"), RED);
             y += 24;
         }
         // The seal warning, only while it is still your problem: doors open,

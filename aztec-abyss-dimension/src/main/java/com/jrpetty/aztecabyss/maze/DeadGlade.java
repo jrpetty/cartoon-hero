@@ -433,16 +433,6 @@ public final class DeadGlade {
                 "§6THE CHARTS", "§0Everything", "§0we mapped.", "§8Read them.");
     }
 
-    /** A bough: logs laid end to end, each touching the last. Returns where it stopped. */
-    private static BlockPos limb(Bulk.Writer w, Block wood, int x, int y, int z, double dx, double dy, double dz, int n) {
-        BlockPos at = new BlockPos(x, y, z);
-        for (int i = 1; i <= n; i++) {
-            at = new BlockPos((int) Math.round(x + dx * i), (int) Math.round(y + dy * i), (int) Math.round(z + dz * i));
-            w.set(at, s(wood));
-        }
-        return at;
-    }
-
     /** The tree in the middle of the camp. It has been dead longer than they have. */
     private static void gallowsTree(Bulk.Writer w, int x, int z) {
         Block wood = Blocks.DARK_OAK_WOOD;
@@ -455,12 +445,15 @@ public final class DeadGlade {
         for (int[] root : new int[][]{{-1, 0, 2}, {0, 2, 1}, {2, 1, 3}, {1, -1, 2}, {-1, 1, 1}, {2, 0, 1}, {0, -1, 1}}) {
             w.column(x + root[0], z + root[1], Y, Y + root[2], s(wood));
         }
-        limb(w, wood, x, Y + 13, z, -0.8, 0.6, 0.2, 5);
-        limb(w, wood, x, Y + 16, z, 0.6, 0.8, -0.5, 4);
-        limb(w, wood, x, Y + 11, z, 0.3, 0.6, 0.9, 6);
-        limb(w, wood, x + 1, Y + 9, z, 0.9, 0.4, -0.5, 5);
-        BlockPos over = limb(w, wood, x, Y + 9, z, -1.0, 0.25, -0.4, 7);
-        BlockPos other = limb(w, wood, x + 1, Y + 10, z + 1, 0.9, 0.2, 0.5, 5);
+        double[][] boughs = {{0, 13, -0.8, 0.6, 0.2, 5}, {0, 16, 0.6, 0.8, -0.5, 4}, {0, 11, 0.3, 0.6, 0.9, 6},
+                {1, 9, 0.9, 0.4, -0.5, 5}, {0, 15, -0.3, 0.7, -0.8, 4}};
+        for (double[] b : boughs) {
+            BlockPos tip = DeadWood.limb(w, wood, x + (int) b[0], Y + (int) b[1], z, b[2], b[3], b[4], (int) b[5]);
+            DeadWood.twig(w, Blocks.DARK_OAK_FENCE, tip, 2);
+        }
+        DeadWood.twig(w, Blocks.DARK_OAK_FENCE, new BlockPos(x, Y + 17, z), 2);
+        BlockPos over = DeadWood.limb(w, wood, x, Y + 9, z, -1.0, 0.25, -0.4, 7);
+        BlockPos other = DeadWood.limb(w, wood, x + 1, Y + 10, z + 1, 0.9, 0.2, 0.5, 5);
         for (BlockPos end : new BlockPos[]{over, other}) {
             for (int i = 1; i <= 3; i++) {
                 w.set(end.below(i), Deco.chain(Direction.Axis.Y));
@@ -514,11 +507,7 @@ public final class DeadGlade {
         for (int[] a : at) {
             int x = minBlock() + a[0];
             int z = minBlockZ() + a[1];
-            int seed = Deco.hash(x, 0, z, 0x7B);
-            w.column(x, z, Y + 1, Y + a[2], MazeStone.upright(Blocks.SPRUCE_LOG));
-            double turn = (seed & 1023) / 1023.0 * Math.PI * 2.0;
-            limb(w, Blocks.SPRUCE_WOOD, x, Y + a[2] - 2, z, Math.cos(turn), 0.5, Math.sin(turn), 2);
-            limb(w, Blocks.SPRUCE_WOOD, x, Y + a[2] - 3, z, -Math.cos(turn), 0.6, -Math.sin(turn), 2);
+            DeadWood.snag(w, Blocks.SPRUCE_WOOD, Blocks.SPRUCE_FENCE, x, Y + 1, z, a[2], 0x7B);
         }
     }
 

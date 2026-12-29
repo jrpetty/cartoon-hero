@@ -407,6 +407,7 @@ public final class ClientTour {
         MazeTour.sections();
         step("maze-aerial [tour flies]").act(mc -> {
                     mc.options.hideGui = true;
+                    mc.options.fov().set(70);
                     mc.options.renderDistance().set(12);
                     server("aerial", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);

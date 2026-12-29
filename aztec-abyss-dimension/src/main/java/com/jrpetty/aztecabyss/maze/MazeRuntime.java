@@ -1120,11 +1120,9 @@ public final class MazeRuntime {
         }
         int seconds = (int) (left / 20L);
         for (ServerPlayer p : level.players()) {
-            p.displayClientMessage(Component.literal(
-                    "§6§lTHE WAY OUT §8— §f" + (seconds / 60) + ":"
-                            + (seconds % 60 < 10 ? "0" : "") + (seconds % 60)), true);
-            // The last thirty seconds get a sound, because a number on the action
-            // bar is easy to stop looking at when something is chasing you.
+            // The number itself is on the HUD, and on the bar for whoever has that
+            // turned off. The last thirty seconds get a sound as well, because a
+            // number is easy to stop looking at when something is chasing you.
             if (seconds <= 30) {
                 level.playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND,
                         SoundSource.AMBIENT, 0.8F, seconds <= 10 ? 1.8F : 1.2F);
@@ -1331,7 +1329,9 @@ public final class MazeRuntime {
         // the layout's internal name, which no player ever needed to read.
         String clockText = (left / 60) + ":" + String.format("%02d", left % 60);
         int limit = AbyssConfig.MAZE_DAY_LIMIT.get();
-        String title = "§fDay §e" + (clock.day() + 1) + (limit > 0 ? "§7/" + limit : "")
+        int gate = escapeSecondsLeft(level);
+        String title = (gate < 0 ? "" : "§6§lTHE WAY OUT §f" + (gate / 60) + ":"
+                + String.format("%02d", gate % 60) + " §7· ") + "§fDay §e" + (clock.day() + 1) + (limit > 0 ? "§7/" + limit : "")
                 + " §7· " + (doorsOpen
                         ? "§aDoors seal in §f" + clockText
                         : "§cSealed §7· dawn in §f" + clockText)

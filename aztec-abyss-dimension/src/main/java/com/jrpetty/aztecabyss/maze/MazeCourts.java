@@ -6,11 +6,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.ArrayDeque;
 
 /**
  * The eight courts: one open square in the middle of each section, with the one
@@ -22,13 +26,18 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * turns past the tree" is a sentence.
  *
  * <p>Three cells by three, sixteen blocks of clear floor, open to the full height
- * of the walls. Every centrepiece leaves room to go round it, or through.
+ * of the walls. Every centrepiece leaves a way round it four blocks wide and
+ * three high, which is what a Griever takes up: a landmark it could not get past
+ * would be somewhere to stand and wait for morning.
  */
 public final class MazeCourts {
 
     /** Clear floor runs 1 to 16 on both axes of a court eighteen across. */
     static final int SIZE = MazeData.CELL * 3;
     private static final int Y = MazeData.FLOOR_Y;
+    /** How far in from the walls a court is kept clear, and how high. */
+    static final int WAY = 4;
+    static final int HEADROOM = 3;
 
     private static final Direction[] FLAT = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
@@ -45,12 +54,12 @@ public final class MazeCourts {
 
     /** The stone that says where you are. Its signs do not come off. */
     public static BlockPos waystone(int section) {
-        return new BlockPos(originX(section) + 3, Y + 1, originZ(section) + 3);
+        return new BlockPos(originX(section) + WAY + 1, Y + 1, originZ(section) + WAY + 1);
     }
 
     /** Where the section's cache is put out each morning. */
     public static BlockPos cache(int section) {
-        return new BlockPos(originX(section) + 14, Y + 1, originZ(section) + 14);
+        return new BlockPos(originX(section) + 16 - WAY, Y + 1, originZ(section) + 16 - WAY);
     }
 
     /** Part of a waystone, and not to be taken down. */
@@ -112,6 +121,10 @@ public final class MazeCourts {
             return w.state(ox + lx, Y + h, oz + lz);
         }
 
+        BlockPos at(int lx, int h, int lz) {
+            return new BlockPos(ox + lx, Y + h, oz + lz);
+        }
+
         float dice(int lx, int h, int lz, int more) {
             return Deco.hashUnit(ox + lx, h, oz + lz, salt + more);
         }
@@ -138,7 +151,132 @@ public final class MazeCourts {
             case MazePlan.HOLLOW -> geode(p);
             default -> cherry(p);
         }
+        clearWay(level, p);
+        knit(level, p);
+        BlockPos cache = cache(section);
+        for (int h = 0; h < 2; h++) {
+            level.setBlock(cache.above(h), Blocks.AIR.defaultBlockState(), 2);
+        }
         stone(level, section);
+    }
+
+    /** Whether this is part of the way round the outside, which nothing may stand in. */
+    private static boolean onTheWay(int lx, int h, int lz) {
+        return h >= 1 && h <= HEADROOM && (lx <= WAY || lz <= WAY || lx > 16 - WAY || lz > 16 - WAY);
+    }
+
+    private static boolean inTheWay(ServerLevel level, BlockPos at, BlockState state) {
+        VoxelShape shape = state.getCollisionShape(level, at);
+        return !shape.isEmpty() && shape.max(Direction.Axis.Y) > 0.6;
+    }
+
+    /** Takes out whatever the landmark put in the way round it. */
+    private static void clearWay(ServerLevel level, Pen p) {
+        for (int lx = 1; lx <= 16; lx++) {
+            for (int lz = 1; lz <= 16; lz++) {
+                for (int h = HEADROOM; h >= 1; h--) {
+                    if (onTheWay(lx, h, lz) && inTheWay(level, p.at(lx, h, lz), p.get(lx, h, lz))) {
+                        p.set(lx, h, lz, Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Joins up whatever only meets the rest of the landmark at a corner.
+     *
+     * <p>Everything in here is a curve worked out in fractions and then rounded to
+     * blocks, and rounding leaves a rib or an icicle as a line of blocks with
+     * daylight between them. So: everything that can be got to from the floor or
+     * the walls through a face is standing up. Whatever is left is joined to that
+     * with one more block of itself, until there is nothing left.
+     */
+    private static void knit(ServerLevel level, Pen p) {
+        int tall = MazeData.WALL_TOP_Y - Y + 1;
+        boolean[][][] held = new boolean[SIZE][tall][SIZE];
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        for (int lx = 0; lx < SIZE; lx++) {
+            for (int lz = 0; lz < SIZE; lz++) {
+                boolean rim = lx == 0 || lz == 0 || lx == SIZE - 1 || lz == SIZE - 1;
+                for (int h = 0; h < (rim ? tall : 1); h++) {
+                    if (!p.get(lx, h, lz).isAir()) {
+                        held[lx][h][lz] = true;
+                        queue.add(new int[]{lx, h, lz});
+                    }
+                }
+            }
+        }
+        int[] join;
+        do {
+            while (!queue.isEmpty()) {
+                int[] c = queue.poll();
+                for (Direction d : Direction.values()) {
+                    int lx = c[0] + d.getStepX();
+                    int h = c[1] + d.getStepY();
+                    int lz = c[2] + d.getStepZ();
+                    if (lx >= 0 && h >= 0 && lz >= 0 && lx < SIZE && h < tall && lz < SIZE
+                            && !held[lx][h][lz] && !p.get(lx, h, lz).isAir()) {
+                        held[lx][h][lz] = true;
+                        queue.add(new int[]{lx, h, lz});
+                    }
+                }
+            }
+            join = join(level, p, held, tall, 2);
+            if (join == null) {
+                join = join(level, p, held, tall, 3);
+            }
+            if (join != null) {
+                held[join[0]][join[1]][join[2]] = true;
+                queue.add(join);
+            }
+        } while (join != null);
+    }
+
+    /**
+     * Puts in one block between something loose and something that is not.
+     *
+     * @param apart 2 to look along the edges of blocks, 3 to look across their corners
+     * @return where it went, or null if there is nothing loose left that close
+     */
+    private static int[] join(ServerLevel level, Pen p, boolean[][][] held, int tall, int apart) {
+        for (int h = 1; h < tall; h++) {
+            for (int lx = 1; lx <= 16; lx++) {
+                for (int lz = 1; lz <= 16; lz++) {
+                    if (held[lx][h][lz]) {
+                        continue;
+                    }
+                    BlockState loose = p.get(lx, h, lz);
+                    // Leaves are allowed to be ragged, and only whole blocks can hold anything up.
+                    if (loose.isAir() || loose.is(BlockTags.LEAVES)
+                            || !loose.isCollisionShapeFullBlock(level, p.at(lx, h, lz))) {
+                        continue;
+                    }
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dh = -1; dh <= 1; dh++) {
+                            for (int dz = -1; dz <= 1; dz++) {
+                                if (Math.abs(dx) + Math.abs(dh) + Math.abs(dz) != apart
+                                        || lx + dx < 0 || lz + dz < 0 || lx + dx >= SIZE || lz + dz >= SIZE
+                                        || h + dh < 0 || h + dh >= tall || !held[lx + dx][h + dh][lz + dz]) {
+                                    continue;
+                                }
+                                // Next to the one that is held, one step back towards the loose one.
+                                int[][] ways = {{lx + dx, h, lz + dz}, {lx, h + dh, lz + dz}, {lx + dx, h + dh, lz}};
+                                for (int[] at : ways) {
+                                    boolean same = at[0] == lx + dx && at[1] == h + dh && at[2] == lz + dz;
+                                    if (!same && at[0] >= 1 && at[2] >= 1 && at[0] <= 16 && at[2] <= 16 && at[1] >= 1
+                                            && !onTheWay(at[0], at[1], at[2]) && p.get(at[0], at[1], at[2]).isAir()) {
+                                        p.set(at[0], at[1], at[2], loose);
+                                        return at;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** A ring let into the floor, so the court reads as one from the road. */
@@ -354,30 +492,32 @@ public final class MazeCourts {
         }
     }
 
-    /** What is left of whatever died here. You walk in under the ribs. */
+    /**
+     * What is left of whatever died here, and it was here first: the walls were
+     * put up round it, and through it. Two pairs of ribs run into the stone and
+     * hold the rest up. You walk in underneath.
+     */
     private static void ribs(Pen p) {
-        for (int lx = 2; lx <= 13; lx++) {
-            int sag = lx < 4 ? 1 : 0;
+        for (int lx = 1; lx <= 13; lx++) {
+            int sag = lx < 3 ? 2 : lx < 5 ? 1 : 0;
             for (int lz = 8; lz <= 9; lz++) {
-                p.set(lx, 10 - sag, lz, MazeStone.lying(Blocks.BONE_BLOCK, Direction.Axis.X));
+                p.set(lx, 13 - sag, lz, MazeStone.lying(Blocks.BONE_BLOCK, Direction.Axis.X));
                 if (lx % 2 == 0) {
-                    p.set(lx, 11 - sag, lz, MazeStone.upright(Blocks.BONE_BLOCK));
+                    p.set(lx, 14 - sag, lz, MazeStone.upright(Blocks.BONE_BLOCK));
                 }
             }
         }
+        // Six and twelve are where the corner posts are, so there is always wall there.
         for (int lx : new int[]{3, 6, 9, 12}) {
-            double wide = lx == 3 ? 5.4 : 6.4;
-            int high = lx == 3 ? 9 : 10;
+            boolean whole = lx % 6 == 0;
             for (int side = -1; side <= 1; side += 2) {
-                for (int k = 0; k <= 60; k++) {
-                    double t = k / 60.0 * Math.PI / 2.0;
-                    double out = Math.sin(t) * wide;
-                    int h = (int) Math.round(Math.cos(t) * high);
-                    int lz = (int) Math.round(8.5 + side * (0.5 + out));
-                    if (h < 1) {
-                        h = 1;
-                    }
-                    p.set(lx, h, lz, k < 26 ? MazeStone.lying(Blocks.BONE_BLOCK, Direction.Axis.Z)
+                // The odd ones are broken off, and not both at the same height.
+                double stop = whole ? 1.0 : side < 0 ? 0.80 : 0.68;
+                for (int k = 0; k <= 90 * stop; k++) {
+                    double t = k / 90.0 * Math.PI / 2.0;
+                    int h = 4 + (int) Math.round(Math.cos(t) * (lx == 3 ? 8 : 9));
+                    int lz = (int) Math.round(8.5 + side * (0.5 + Math.sin(t) * 6.9));
+                    p.set(lx, h, lz, k < 40 ? MazeStone.lying(Blocks.BONE_BLOCK, Direction.Axis.Z)
                             : MazeStone.upright(Blocks.BONE_BLOCK));
                 }
             }
@@ -397,7 +537,7 @@ public final class MazeCourts {
                 }
             }
         }
-        for (int[] at : new int[][]{{4, 5}, {5, 12}, {8, 4}, {10, 13}, {7, 6}, {11, 11}}) {
+        for (int[] at : new int[][]{{6, 12}, {9, 5}, {10, 12}, {7, 7}, {11, 10}, {5, 9}}) {
             if (p.get(at[0], 1, at[1]).isAir()) {
                 p.set(at[0], 1, at[1], p.dice(at[0], 1, at[1], 7) < 0.5f
                         ? s(Blocks.CANDLE).setValue(BlockStateProperties.CANDLES, 3).setValue(BlockStateProperties.LIT, true)
@@ -458,14 +598,14 @@ public final class MazeCourts {
         for (int lx = 2; lx <= 15; lx++) {
             for (int lz = 2; lz <= 15; lz++) {
                 double d = Math.hypot(lx - 8.5, lz - 8.5);
-                if (d <= 5.3) {
+                if (d <= 4.5) {
                     p.set(lx, 0, lz, s(Blocks.POLISHED_DIORITE));
-                    p.set(lx, 1, lz, s(d > 4.3 ? Blocks.POLISHED_DIORITE : Blocks.PACKED_ICE));
+                    p.set(lx, 1, lz, s(d > 3.6 ? Blocks.POLISHED_DIORITE : Blocks.PACKED_ICE));
                 }
             }
         }
-        for (int h = 2; h <= 15; h++) {
-            double r = h < 5 ? 1.9 : h < 12 ? 1.2 : 0.8;
+        for (int h = 2; h <= 17; h++) {
+            double r = h < 5 ? 1.9 : h < 13 ? 1.2 : 0.8;
             for (int lx = 6; lx <= 11; lx++) {
                 for (int lz = 6; lz <= 11; lz++) {
                     if (Math.hypot(lx - 8.5, lz - 8.5) <= r) {
@@ -478,8 +618,8 @@ public final class MazeCourts {
         // Eight jets, caught on their way down.
         for (int i = 0; i < 8; i++) {
             double a = i * Math.PI / 4.0 + 0.2;
-            double reach = i % 2 == 0 ? 4.0 : 2.9;
-            int top = i % 2 == 0 ? 15 : 10;
+            double reach = i % 2 == 0 ? 3.2 : 2.3;
+            int top = i % 2 == 0 ? 17 : 11;
             int last = top;
             for (int k = 0; k <= 40; k++) {
                 double t = k / 40.0;
@@ -498,7 +638,7 @@ public final class MazeCourts {
         for (int lx = 1; lx <= 16; lx++) {
             for (int lz = 1; lz <= 16; lz++) {
                 double d = Math.hypot(lx - 8.5, lz - 8.5);
-                int h = d <= 5.3 && d > 4.3 ? 2 : d > 5.3 ? 1 : -1;
+                int h = d <= 4.5 && d > 3.6 ? 2 : d > 4.5 ? 1 : -1;
                 if (h > 0 && p.get(lx, h, lz).isAir() && p.dice(lx, h, lz, 3) < 0.6f
                         && !p.get(lx, h - 1, lz).is(Blocks.BLUE_ICE)) {
                     p.set(lx, h, lz, s(Blocks.SNOW));
@@ -509,14 +649,14 @@ public final class MazeCourts {
 
     /** A geode the size of a room, split so you can walk through it. */
     private static void geode(Pen p) {
-        double ch = 4.0;
+        double ch = 6.0;
         for (int lx = 2; lx <= 15; lx++) {
             for (int lz = 2; lz <= 15; lz++) {
-                for (int h = 0; h <= 11; h++) {
+                for (int h = 0; h <= 12; h++) {
                     double dx = lx - 8.5;
                     double dz = lz - 8.5;
                     double d = Math.sqrt(dx * dx + dz * dz + (h - ch) * (h - ch));
-                    boolean split = Math.abs(dz - dx * 0.35) < 2.1 && h > 0 && h < 6
+                    boolean split = Math.abs(dz - dx * 0.35) < 2.1 && h > 0 && h < 8
                             || dx * 0.8 + dz * 0.4 + (h - ch) > 6.0;
                     if (split || d > 5.7 || d < 3.3 && h > 0) {
                         continue;
@@ -525,14 +665,16 @@ public final class MazeCourts {
                 }
             }
         }
-        // Spikes of it, pushed up out of the floor round the outside.
-        double[][] spikes = {{3.0, 12.5, 11}, {13.5, 4.5, 14}, {4.5, 14.5, 7}, {14.5, 12.0, 9}, {12.0, 2.5, 6}};
+        // Spikes of it: two pushed up out of the floor either side, leaning away
+        // from it as they go, and three out of the top.
+        double[][] spikes = {{5.4, 11.8, 1, 15}, {11.8, 5.2, 1, 19}, {7.0, 7.2, 9, 22}, {10.0, 9.8, 9, 17},
+                {6.6, 10.6, 9, 14}};
         for (double[] k : spikes) {
-            double lean = 0.16;
-            for (int h = 1; h <= k[2]; h++) {
-                double r = 1.25 * (1.0 - h / (k[2] + 1.0)) + 0.25;
-                double mx = k[0] + (k[0] - 8.5) * lean * h / k[2];
-                double mz = k[1] + (k[1] - 8.5) * lean * h / k[2];
+            for (int h = (int) k[2]; h <= k[3]; h++) {
+                double t = (h - k[2]) / (k[3] - k[2]);
+                double r = 1.35 * (1.0 - t) + 0.25;
+                double mx = k[0] + (k[0] - 8.5) * 0.55 * t;
+                double mz = k[1] + (k[1] - 8.5) * 0.55 * t;
                 for (int lx = 1; lx <= 16; lx++) {
                     for (int lz = 1; lz <= 16; lz++) {
                         if (Math.hypot(lx - mx, lz - mz) <= Math.max(0.72, r)) {
@@ -545,7 +687,7 @@ public final class MazeCourts {
         // Crystal on every face of the inside, pointing in.
         for (int lx = 3; lx <= 14; lx++) {
             for (int lz = 3; lz <= 14; lz++) {
-                for (int h = 1; h <= 9; h++) {
+                for (int h = 1; h <= 11; h++) {
                     if (!p.get(lx, h, lz).isAir() || Math.hypot(Math.hypot(lx - 8.5, lz - 8.5), h - ch) > 4.6
                             || p.dice(lx, h, lz, 3) > 0.34f) {
                         continue;

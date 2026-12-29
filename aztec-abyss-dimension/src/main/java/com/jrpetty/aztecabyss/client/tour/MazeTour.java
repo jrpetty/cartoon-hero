@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.phys.BlockHitResult;
@@ -176,8 +177,15 @@ final class MazeTour {
 
     /** Hangs the camera somewhere. */
     private static ClientTour.Step picture(String name, String shot, java.util.function.Consumer<ServerPlayer> where) {
+        return picture(name, shot, 70, where);
+    }
+
+    /** @param wide how much of it to get in, top to bottom, in degrees */
+    private static ClientTour.Step picture(String name, String shot, int wide,
+                                           java.util.function.Consumer<ServerPlayer> where) {
         return ClientTour.step(name + " [tour flies]").act(mc -> {
             mc.options.hideGui = true;
+            mc.options.fov().set(wide);
             ClientTour.server(name, sp -> {
                 sp.setGameMode(GameType.SPECTATOR);
                 where.accept(sp);
@@ -185,14 +193,39 @@ final class MazeTour {
         }).hold(130).shot(shot);
     }
 
+    /** Points the camera at something. */
+    private static void aim(ServerPlayer sp, double x, double y, double z, double tx, double ty, double tz) {
+        double dx = tx - x;
+        double dz = tz - z;
+        // The camera is at head height, not at the feet it is put down by.
+        double eye = sp.getEyeHeight();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(ty - y, Math.hypot(dx, dz)));
+        ClientTour.look(sp, x, y - eye, z, yaw, pitch);
+    }
+
+    /**
+     * Where to stand to get each landmark in: along, up and across from the corner
+     * of its court, and how far up it to look. Most are taken from inside the stone
+     * of a corner, which a spectator can see out of, because these are up to thirty
+     * blocks tall and the courts are sixteen across.
+     */
+    private static final double[][] STAND = {
+            {17.2, 7.0, 17.2, 10.0}, {13.6, 7.5, 17.2, 11.5}, {17.2, 6.0, 17.2, 11.0}, {0.9, 3.0, 10.6, 7.5},
+            {17.2, 9.0, 17.2, 7.5}, {17.2, 8.0, 17.2, 8.5}, {17.2, 13.5, 17.2, 7.5}, {17.2, 6.0, 17.2, 10.0}};
+
     /** Eight places, twice each: the court in the middle of it, and a corridor of it. */
     static void sections() {
         ClientTour.step("maze-far").act(mc -> mc.options.renderDistance().set(8)).hold(5);
         for (int s = 0; s < MazePlan.SECTIONS; s++) {
             int section = s;
-            picture("court-" + s, "m" + s + "_court", sp -> {
-                BlockPos c = MazePlan.courtCentre(section);
-                ClientTour.look(sp, c.getX() + 6.8, c.getY() + 3.2, c.getZ() + 6.8, 135.0F, -3.0F);
+            picture("court-" + s, "m" + s + "_court", 92, sp -> {
+                int[] c = MazePlan.court(section);
+                double x = (c[0] - 1) * MazeData.CELL;
+                double z = (c[1] - 1) * MazeData.CELL;
+                double[] at = STAND[section];
+                aim(sp, x + at[0], MazeData.FLOOR_Y + at[1], z + at[2],
+                        x + (section == MazePlan.BONEYARD ? 15.0 : 9.0), MazeData.FLOOR_Y + at[3], z + 9.0);
             });
             picture("hall-" + s, "m" + s + "_hall", sp -> hall(sp, section));
         }
@@ -200,7 +233,8 @@ final class MazeTour {
                 MazeData.FLOOR_Y + 9.0, DeadGlade.centreZ() + 20.5, 135.0F, 14.0F));
         picture("griever-hole", "m9_griever_hole", sp -> {
             BlockPos h = GrieverHoles.hole(0);
-            ClientTour.look(sp, h.getX() + 0.5, MazeData.FLOOR_Y + 5.0, h.getZ() + 9.5, 180.0F, 32.0F);
+            aim(sp, h.getX() + 0.5, MazeData.FLOOR_Y + 8.0, h.getZ() + 5.0,
+                    h.getX() + 0.5, MazeData.FLOOR_Y - 1.0, h.getZ() - 0.5);
         });
     }
 
@@ -248,6 +282,7 @@ final class MazeTour {
 
     /** The Glade from its four corners, and from the ground. */
     static void glade() {
+        ClientTour.step("glade-far").act(mc -> mc.options.renderDistance().set(12)).hold(5);
         double lo = MazeData.GLADE_MIN_CELL * MazeData.CELL + 9.0;
         double hi = (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL - 9.0;
         double y = MazeData.FLOOR_Y + 17.0;
@@ -256,18 +291,63 @@ final class MazeTour {
         for (int i = 0; i < 4; i++) {
             double[] f = from[i];
             picture("glade-" + corner[i], "g" + i + "_glade_from_" + corner[i],
-                    sp -> ClientTour.look(sp, f[0], y, f[1], (float) f[2], 22.0F));
+                    sp -> ClientTour.look(sp, f[0], y, f[1], (float) f[2], 22.0F)).hold(220);
         }
-        picture("glade-box", "g4_the_box", sp -> ClientTour.look(sp, MazeData.SPAWN_X + 0.5,
-                MazeData.FLOOR_Y + 5.0, MazeData.SPAWN_Z + 11.5, 180.0F, 18.0F));
+        picture("glade-box", "g4_the_box", sp -> aim(sp, MazeData.SPAWN_X + 9.5, MazeData.FLOOR_Y + 7.5,
+                MazeData.SPAWN_Z - 9.0, MazeData.SPAWN_X + 0.5, MazeData.FLOOR_Y + 3.0, MazeData.SPAWN_Z + 0.5));
         ClientTour.step("glade-ground").act(mc -> {
             mc.options.hideGui = false;
+            mc.options.fov().set(70);
             mc.options.renderDistance().set(6);
             ClientTour.server("glade-ground", sp -> {
                 sp.setGameMode(GameType.SURVIVAL);
                 home(sp, 180.0F, 0.0F);
             });
         }).hold(40);
+    }
+
+    /** Whether somebody could be standing here. */
+    private static boolean footing(ServerLevel level, BlockPos at) {
+        return level.getBlockState(at).getCollisionShape(level, at).isEmpty()
+                && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
+                && !level.getBlockState(at.below()).getCollisionShape(level, at.below()).isEmpty();
+    }
+
+    private static double clear(ServerPlayer sp, Vec3 eye, Vec3 to) {
+        return sp.serverLevel().clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp))
+                .getLocation().distanceTo(eye);
+    }
+
+    /** Stands wherever in the Glade has the most open view that way, rather than behind a shed. */
+    private static void vista(ServerPlayer sp, float yaw, float pitch) {
+        ServerLevel level = sp.serverLevel();
+        int lo = MazeData.GLADE_MIN_CELL * MazeData.CELL + 6;
+        int hi = (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL - 6;
+        BlockPos best = null;
+        double most = 0;
+        for (int x = lo; x <= hi; x += 3) {
+            for (int z = lo; z <= hi; z += 3) {
+                BlockPos at = new BlockPos(x, MazeData.FLOOR_Y + 1, z);
+                if (!footing(level, at)) {
+                    continue;
+                }
+                Vec3 eye = Vec3.atBottomCenterOf(at).add(0.0, 1.62, 0.0);
+                double open = 0;
+                for (int across = -40; across <= 40; across += 20) {
+                    for (int up = -12; up <= 12; up += 12) {
+                        open += clear(sp, eye, eye.add(Vec3.directionFromRotation(pitch + up, yaw + across).scale(44.0)));
+                    }
+                }
+                if (open > most) {
+                    most = open;
+                    best = at;
+                }
+            }
+        }
+        if (best == null) {
+            throw new IllegalStateException("nowhere in the Glade to stand");
+        }
+        ClientTour.look(sp, best.getX() + 0.5, best.getY(), best.getZ() + 0.5, yaw, pitch);
     }
 
     private static void home(ServerPlayer sp, float yaw, float pitch) {
@@ -318,16 +398,16 @@ final class MazeTour {
     static void dusk() {
         ClientTour.step("maze-dusk [tour fast-forwards to the warning]").act(mc -> ClientTour.server("dusk", sp -> {
             toPhase(sp, MazeClock.dayTicks() - 1000);
-            home(sp, 90.0F, -14.0F);
+            vista(sp, 90.0F, -16.0F);
         })).hold(150).shot("45_glade_dusk");
     }
 
     static void night() {
-        ClientTour.step("maze-night-sky").act(mc -> ClientTour.server("night-sky", sp -> home(sp, 200.0F, -34.0F)))
+        ClientTour.step("maze-night-sky").act(mc -> ClientTour.server("night-sky", sp -> vista(sp, 200.0F, -20.0F)))
                 .hold(150).shot("46_glade_night");
         ClientTour.step("maze-midnight [tour fast-forwards to midnight]").act(mc -> ClientTour.server("midnight", sp -> {
             toPhase(sp, MazeClock.dayTicks() + MazeClock.nightTicks() / 2 - 50);
-            home(sp, 200.0F, -34.0F);
+            vista(sp, 200.0F, -20.0F);
         })).hold(150).shot("47_midnight");
         check("maze-walls-moved", 400, sp -> {
             ServerLevel level = sp.serverLevel();
@@ -418,8 +498,37 @@ final class MazeTour {
         double dz = at.getZ() - mid;
         Direction out = Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Direction.EAST : Direction.WEST
                 : dz > 0 ? Direction.SOUTH : Direction.NORTH;
-        ClientTour.look(sp, at.getX() + 0.5 - out.getStepX() * back, MazeData.FLOOR_Y + 1.0,
-                at.getZ() + 0.5 - out.getStepZ() * back, out.toYRot(), -4.0F);
+        // Somewhere with nothing in between, near enough to head on.
+        ServerLevel level = sp.serverLevel();
+        Direction along = out.getClockWise();
+        Vec3 hole = Vec3.atCenterOf(at).relative(out, -1.0);
+        BlockPos best = null;
+        double most = -1;
+        for (int b = back - 4; b <= back + 5; b++) {
+            for (int side = -9; side <= 9; side++) {
+                BlockPos spot = new BlockPos(at.getX(), MazeData.FLOOR_Y + 1, at.getZ())
+                        .relative(out, -b).relative(along, side);
+                if (!footing(level, spot)) {
+                    continue;
+                }
+                Vec3 eye = Vec3.atBottomCenterOf(spot).add(0.0, 1.62, 0.0);
+                double score = -0.15 * Math.abs(side) - 0.1 * Math.abs(b - back);
+                for (int k = -4; k <= 4; k += 2) {
+                    for (int up = 0; up <= 6; up += 3) {
+                        Vec3 to = hole.relative(along, k).add(0.0, up, 0.0);
+                        score += clear(sp, eye, to) >= to.distanceTo(eye) - 0.6 ? 1.0 : 0.0;
+                    }
+                }
+                if (score > most) {
+                    most = score;
+                    best = spot;
+                }
+            }
+        }
+        if (best == null) {
+            throw new IllegalStateException("nowhere to watch the " + out + " wall from");
+        }
+        aim(sp, best.getX() + 0.5, best.getY() + 1.62, best.getZ() + 0.5, hole.x, hole.y + 2.0, hole.z);
     }
 
     /** The way out, open, from a long way off; and the lane in front of it. */
@@ -434,7 +543,7 @@ final class MazeTour {
                 // From inside the Glade, looking the way everybody has to run.
                 double mid = MazeData.SPAN / 2.0;
                 float yaw = (float) Math.toDegrees(Math.atan2(-(gate.getX() - mid), gate.getZ() - mid));
-                home(sp, yaw, -28.0F);
+                vista(sp, yaw, -22.0F);
             });
         }).hold(130).shot("4b_way_out_open");
         ClientTour.step("maze-last-stand").act(mc -> ClientTour.server("last-stand", sp -> {

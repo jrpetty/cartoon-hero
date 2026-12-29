@@ -200,89 +200,138 @@ public class MazeHubScreen extends AbyssScreen {
                     this.width / 2, this.height / 2, TEXT_FAINT);
             return;
         }
-        int cx = this.width / 2;
-        int top = 66;
-        int colW = 150;
-        int gap = 12;
-        int leftX = cx - colW - gap / 2;
-        int rightX = cx + gap / 2;
+        int x = this.width / 2 - 203;
+        int w = 406;
+
+        // --- the day, from one dawn to the next ----------------------------
+        int top = 60;
+        UiKit.panel(g, x, top, w, 52, CARD_FILL, CARD_EDGE);
+        g.drawString(this.font, "› " + MazeAtmosphere.objective(s), x + 10, top + 8, GOLD, true);
+        if (s.dayLimit() > 0 && s.dayLimit() <= 20) {
+            // One mark for every day there is going to be.
+            int px = x + w - 10 - s.dayLimit() * 9 + 3;
+            for (int i = 0; i < s.dayLimit(); i++) {
+                int colour = i < s.day() ? UiKit.EDGE_HOT : i == s.day() ? GOLD
+                        : s.dayLimit() - i <= 3 ? UiKit.DEEP_RED : UiKit.EDGE;
+                g.fill(px + i * 9, top + 9, px + i * 9 + 6, top + 15, colour);
+            }
+        }
+        int span = w - 20;
+        MazeHud.drawDay(g, s, x + 10, top + 25, span, 6);
+        int total = Math.max(1, s.dayLen() + s.nightLen());
+        int seal = x + 10 + (int) ((long) span * s.dayLen() / total);
+        int mid = x + 10 + (int) ((long) span * (s.dayLen() + s.nightLen() / 2) / total);
+        g.drawString(this.font, "dawn", x + 10, top + 38, TEXT_FAINT, true);
+        String shut = "doors seal";
+        g.drawString(this.font, shut, seal - this.font.width(shut), top + 38, TEXT_FAINT, true);
+        g.drawCenteredString(this.font, "walls move", mid, top + 38, TEXT_FAINT);
 
         // --- you ------------------------------------------------------
-        int y = card(g, leftX, top, colW, 92, "YOU");
+        int cardTop = top + 60;
+        int cardH = this.height - 38 - cardTop;
+        int cw = 130;
+        int y = card(g, x, cardTop, cw, cardH, "YOU");
+        int in = x + 10;
+        int right = x + cw - 10;
         if (s.job().isEmpty()) {
-            g.drawString(this.font, "no trade sworn", leftX + 10, y, TEXT_DIM, true);
-            g.drawString(this.font, "sign on at the Trade Board", leftX + 10, y + 11, TEXT_FAINT, true);
+            g.drawString(this.font, "No trade yet", in, y, TEXT_DIM, true);
+            g.drawString(this.font, "See the Trade Board", in, y + 11, TEXT_FAINT, true);
         } else {
             int accent = MazeHud.jobAccent(s.job());
-            g.fill(leftX + 10, y + 1, leftX + 15, y + 6, accent);
-            g.drawString(this.font, MazeHud.jobName(s.job()) + "  ·  lv " + s.jobLevel(),
-                    leftX + 19, y, accent, true);
+            g.fill(in, y + 1, in + 6, y + 7, accent);
+            g.drawString(this.font, MazeHud.jobName(s.job()), in + 10, y, accent, true);
+            String lv = "lv " + s.jobLevel();
+            g.drawString(this.font, lv, right - this.font.width(lv), y, TEXT, true);
         }
-        y += 15;
+        y += 24;
+        int place = MazeMood.place();
+        String where = MazeMood.nameOf(place);
+        g.fill(in, y + 1, in + 6, y + 7, MazeMood.hueOf(place));
+        g.drawString(this.font, where, in + 10, y, TEXT, true);
+        y += 13;
         if (s.changingSeconds() >= 0) {
-            g.drawString(this.font, "CHANGING " + s.changingSeconds() + "s", leftX + 10, y,
-                    MazeHud.pulse(RED, 0.5f + 0.5f * (float) Math.sin(age() / 2.5)), true);
-        } else if (s.stings() > 0) {
+            UiKit.row(g, this.font, "changing", s.changingSeconds() + "s", in, right, y, RED,
+                    MazeHud.pulse(RED, 0.5f + 0.5f * (float) Math.sin(age() / 2.5)));
+        } else {
             StringBuilder pips = new StringBuilder();
             for (int i = 0; i < s.stingMax(); i++) {
                 pips.append(i < s.stings() ? '◆' : '◇');
             }
-            g.drawString(this.font, pips + "  stung " + s.stings() + "/" + s.stingMax(),
-                    leftX + 10, y, RED, true);
-        } else {
-            g.drawString(this.font, "unstung", leftX + 10, y, TEXT_DIM, true);
+            UiKit.row(g, this.font, "stings", pips.toString(), in, right, y, TEXT_DIM,
+                    s.stings() > 0 ? RED : TEXT_FAINT);
         }
         y += 13;
-        g.drawString(this.font, "chart  §f" + s.myPct() + "%§7 · glade §f"
-                + s.gladePct() + "%", leftX + 10, y, TEXT_DIM, true);
+        UiKit.row(g, this.font, "carrying", s.carrying() > 0 ? "▲" + s.carrying() : "nothing", in, right, y,
+                TEXT_DIM, s.carrying() > 0 ? TEXT : TEXT_FAINT);
         y += 13;
-        if (s.carrying() > 0 || s.runSeconds() >= 0) {
-            String line = (s.carrying() > 0 ? "▲" + s.carrying() + " carried" : "")
-                    + (s.carrying() > 0 && s.runSeconds() >= 0 ? " · " : "")
-                    + (s.runSeconds() >= 0 ? "run " + MazeHud.mmss(s.runSeconds()) : "");
-            g.drawString(this.font, line, leftX + 10, y, TEXT, true);
-        } else {
-            g.drawString(this.font, "in the Glade", leftX + 10, y, TEXT_FAINT, true);
-        }
+        UiKit.row(g, this.font, "this run", s.runSeconds() >= 0 ? MazeHud.mmss(s.runSeconds()) : "at home",
+                in, right, y, TEXT_DIM, s.runSeconds() >= 0 ? TEXT : TEXT_FAINT);
+        y += 17;
+        UiKit.row(g, this.font, "you have walked", s.myPct() + "%", in, right, y, TEXT_DIM, TEXT);
+        UiKit.meter(g, in, y + 10, cw - 20, 4, s.myPct() / 100.0f, GREEN);
+        y += 19;
+        UiKit.row(g, this.font, "between you all", s.gladePct() + "%", in, right, y, TEXT_DIM, TEXT);
+        UiKit.meter(g, in, y + 10, cw - 20, 4, s.gladePct() / 100.0f, UiKit.CYAN);
 
         // --- the settlement --------------------------------------------
-        y = card(g, leftX, top + 100, colW, 78, "THE GLADE'S LEDGER");
-        g.drawString(this.font, "larder  §f" + s.larder(), leftX + 10, y, TEXT_DIM, true);
+        int gx = x + cw + 8;
+        y = card(g, gx, cardTop, cw, cardH, "THE GLADE");
+        in = gx + 10;
+        right = gx + cw - 10;
+        UiKit.row(g, this.font, "in the larder", "" + s.larder(), in, right, y, TEXT_DIM,
+                s.larder() > 0 ? TEXT : TEXT_FAINT);
         y += 13;
-        g.drawString(this.font, "ordered  §f" + s.orderCommitted()
-                + "§7 · pot §f" + s.orderRemaining(), leftX + 10, y, TEXT_DIM, true);
+        UiKit.row(g, this.font, "left to spend", "" + s.orderRemaining(), in, right, y, TEXT_DIM, TEXT);
         y += 13;
-        g.drawString(this.font, "threat  §f"
-                        + (s.threatX10() / 10) + "." + (s.threatX10() % 10) + "×",
-                leftX + 10, y, s.threatX10() >= 20 ? RED : TEXT_DIM, true);
+        UiKit.row(g, this.font, "on order", "" + s.orderCommitted(), in, right, y, TEXT_DIM,
+                s.orderCommitted() > 0 ? TEXT : TEXT_FAINT);
         y += 13;
+        UiKit.row(g, this.font, "weather", s.weather() == 1 ? "fog" : s.weather() == 2 ? "rain" : "clear",
+                in, right, y, TEXT_DIM, s.weather() == 0 ? TEXT_FAINT : TEXT);
+        y += 17;
+        UiKit.row(g, this.font, "the Grievers", (s.threatX10() / 10) + "." + (s.threatX10() % 10) + "×",
+                in, right, y, TEXT_DIM, s.threatX10() >= 20 ? RED : TEXT);
+        UiKit.meter(g, in, y + 10, cw - 20, 4, s.threatX10() / 40.0f, RED);
+        y += 23;
         if (s.escapeSeconds() >= 0) {
-            g.drawString(this.font, "WAY OUT OPEN " + MazeHud.mmss(s.escapeSeconds()),
-                    leftX + 10, y, GOLD, true);
-        } else if (s.raid()) {
-            g.drawString(this.font, "THE WALL IS UNDER ATTACK", leftX + 10, y, RED, true);
+            g.drawString(this.font, "The way out is open", in, y, GOLD, true);
+            g.drawString(this.font, MazeHud.mmss(s.escapeSeconds()) + " left", in, y + 11, GOLD, true);
+        } else if (s.raid() != 0) {
+            g.drawString(this.font, "The " + MazeAtmosphere.wall(s.raid()) + " wall is", in, y, RED, true);
+            g.drawString(this.font, s.raid() > 4 ? "down" : "under attack", in, y + 11, RED, true);
         } else {
-            g.drawString(this.font, "no alarms", leftX + 10, y, TEXT_FAINT, true);
+            g.drawString(this.font, s.doorsOpen() ? "The doors are open" : "The doors are shut", in, y,
+                    s.doorsOpen() ? GREEN : TEXT_FAINT, true);
         }
 
         // --- roster -----------------------------------------------------
-        int rh = 30 + Math.max(1, roster.size()) * 13;
-        y = card(g, rightX, top, colW, Math.min(rh, 178), "GLADERS · " + roster.size());
+        int rx = gx + cw + 8;
+        y = card(g, rx, cardTop, cw, cardH, "GLADERS · " + roster.size());
+        in = rx + 10;
+        right = rx + cw - 10;
+        int bottom = cardTop + cardH - 12;
+        // Two lines each while there is room for two lines each.
+        boolean roomy = y + roster.size() * 24 <= bottom;
         int shown = 0;
         for (String[] row : roster) {
-            if (shown >= 11) {
-                g.drawString(this.font, "+" + (roster.size() - shown) + " more",
-                        rightX + 10, y, TEXT_FAINT, true);
+            if (y + (roomy ? 20 : 10) > bottom && shown < roster.size() - 1) {
+                g.drawString(this.font, "+" + (roster.size() - shown) + " more", in, y, TEXT_FAINT, true);
                 break;
             }
             String name = row.length > 0 ? row[0] : "?";
-            String job = row.length > 1 ? row[1] : "";
+            String job = strip(row.length > 1 ? row[1] : "");
             String lv = row.length > 2 ? row[2] : "0";
-            String pct = row.length > 3 ? row[3] : "0";
-            g.drawString(this.font, name, rightX + 10, y, TEXT, true);
-            String tail = strip(job) + " " + lv + " · " + pct + "%";
-            g.drawString(this.font, tail, rightX + colW - 10 - this.font.width(tail), y, TEXT_DIM, true);
-            y += 13;
+            String pct = (row.length > 3 ? row[3] : "0") + "%";
+            int accent = MazeHud.jobAccent(job.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", ""));
+            g.fill(in, y + 1, in + 6, y + 7, accent);
+            g.drawString(this.font, this.font.plainSubstrByWidth(name, cw - 40 - this.font.width(pct)), in + 10, y,
+                    TEXT, true);
+            g.drawString(this.font, pct, right - this.font.width(pct), y, TEXT_DIM, true);
+            if (roomy) {
+                g.drawString(this.font, job.isEmpty() ? "no trade" : job + "  lv " + lv, in + 10, y + 10,
+                        TEXT_FAINT, true);
+            }
+            y += roomy ? 24 : 13;
             shown++;
         }
     }
@@ -381,7 +430,7 @@ public class MazeHubScreen extends AbyssScreen {
                     (int) ((mouseX - left) * (long) MazeData.SPAN / side), 0,
                     (int) ((mouseY - top) * (long) MazeData.SPAN / side)));
         }
-        int y = card(g, x, top - 8, column, 32 + MazePlan.SECTIONS * 17, "THE EIGHT SECTIONS") + 1;
+        int y = card(g, x, top - 8, column, 26 + MazePlan.SECTIONS * 17, "THE EIGHT SECTIONS") + 1;
         for (int i = 0; i < MazePlan.SECTIONS; i++) {
             int hue = MazePlan.hue(i);
             if (over == i) {
@@ -396,11 +445,11 @@ public class MazeHubScreen extends AbyssScreen {
             g.fill(x + 21, y + 10, x + 21 + (column - 31) * sheet.known[i] / 100, y + 11, hue);
             y += 17;
         }
-        y += 8;
+        y += 10;
         if (s != null) {
             g.drawString(this.font, Component.literal("§f" + s.myPct() + "%§7 yours   §f" + s.gladePct()
                     + "%§7 the Glade's"), x + 10, y, TEXT_DIM, true);
-            y += 14;
+            y += 12;
         }
         String[][] legend = {
                 {"§7bright: walked by you"}, {"§7dim: walked by somebody"}, {"§6■ §7a wall that moves"},

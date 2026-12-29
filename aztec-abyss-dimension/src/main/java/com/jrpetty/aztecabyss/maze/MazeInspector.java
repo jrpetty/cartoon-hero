@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -165,6 +166,7 @@ public final class MazeInspector {
         private int next;
         private long looked;
         private final BitSet solid = new BitSet(WIDE * WIDE * TALL);
+        private final BitSet leafy = new BitSet(WIDE * WIDE * TALL);
 
         public Survey(ServerLevel level) {
             this.level = level;
@@ -227,6 +229,9 @@ public final class MazeInspector {
                         looked++;
                         if (!state.is(Blocks.BARRIER)) {
                             solid.set(id(x, y, z));
+                            if (state.is(BlockTags.LEAVES)) {
+                                leafy.set(id(x, y, z));
+                            }
                         }
                         if (touchy(state)) {
                             BlockState now = shouldBe(level, at, state);
@@ -251,8 +256,10 @@ public final class MazeInspector {
         }
 
         /**
-         * Everything that can be reached from the ground by touching, corners
-         * included. What is left over is hanging in the air.
+         * Everything that can be reached from the ground, a face at a time. What
+         * is left over is hanging in the air, or looks it: two blocks that only
+         * meet at a corner have daylight between them from everywhere but head on.
+         * Leaves are let off, because a ragged edge is what leaves have.
          */
         private void floating() {
             BitSet left = (BitSet) solid.clone();
@@ -281,7 +288,8 @@ public final class MazeInspector {
                         for (int dz = z > 0 ? -1 : 0; dz <= (z < WIDE - 1 ? 1 : 0); dz++) {
                             for (int dy = y > 0 ? -1 : 0; dy <= (y < TALL - 1 ? 1 : 0); dy++) {
                                 int n = ((z + dz) * WIDE + x + dx) * TALL + y + dy;
-                                if (left.get(n)) {
+                                if (left.get(n) && (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1
+                                        || leafy.get(n))) {
                                     left.clear(n);
                                     if (size == queue.length) {
                                         queue = java.util.Arrays.copyOf(queue, size * 2);
@@ -334,6 +342,10 @@ public final class MazeInspector {
      * Walks out of all four doors, block by block, with the walls as they stand
      * now, and reports whatever could not be got to.
      *
+     * <p>At night the doors are shut, so it is walked from where somebody would be
+     * who had been left outside them, and what is reported is the other thing:
+     * that you can get back in.
+     *
      * @return what is wrong; empty if a runner can reach every cell of the maze
      *         and the portal at the end of today's exit
      */
@@ -346,8 +358,20 @@ public final class MazeInspector {
         java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
         // Only the middle of the Glade is a start: getting out through a door is
         // part of what is being tested.
-        queue.add(new int[]{MazeData.SPAWN_X + 5, MazeData.SPAWN_Z + 1});
-        seen.set((queue.peek()[1] + off) * wide + queue.peek()[0] + off);
+        boolean shut = !MazeRuntime.doorsOpen();
+        int[] home = {MazeData.SPAWN_X + 5, MazeData.SPAWN_Z + 1};
+        if (shut) {
+            for (int[] cell : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
+                int[] door = MazeBuilder.DOOR_CELLS[queue.size()];
+                BlockPos step = MazePlan.middle(door[0] + cell[0], door[1] + cell[1]);
+                queue.add(new int[]{step.getX(), step.getZ()});
+            }
+        } else {
+            queue.add(home);
+        }
+        for (int[] from : queue) {
+            seen.set((from[1] + off) * wide + from[0] + off);
+        }
         while (!queue.isEmpty()) {
             int[] c = queue.poll();
             for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -368,19 +392,28 @@ public final class MazeInspector {
                 }
             }
         }
+        if (shut && seen.get((home[1] + off) * wide + home[0] + off)) {
+            out.add(layout.name() + ": the doors are shut and the Glade can be walked into");
+        }
+        for (int section = 0; section < MazePlan.SECTIONS; section++) {
+            court(level, section, layout, out);
+        }
         int missed = 0;
         for (int cx = 0; cx < MazeData.GRID; cx++) {
             for (int cz = 0; cz < MazeData.GRID; cz++) {
-                if (!MazePlan.walkable(cx, cz) && !DeadGlade.coversCell(cx, cz)) {
+                if (!MazePlan.walkable(cx, cz) && !DeadGlade.coversCell(cx, cz) || shut && isDoor(cx, cz)) {
                     continue;
                 }
+                int in = MazePlan.courtAt(cx, cz);
                 boolean got = false;
                 for (int lx = 1; lx <= 4 && !got; lx++) {
                     for (int lz = 1; lz <= 4 && !got; lz++) {
                         got = seen.get((cz * MazeData.CELL + lz + off) * wide + cx * MazeData.CELL + lx + off);
                     }
                 }
-                if (!got && missed++ < 10) {
+                // The middle of a court is where the landmark is.
+                boolean landmark = in >= 0 && MazePlan.court(in)[0] == cx && MazePlan.court(in)[1] == cz;
+                if (!got && !landmark && missed++ < 10) {
                     out.add(layout.name() + ": cannot walk to cell " + cx + "," + cz);
                 }
                 // A gap a runner fits through sideways is a gap a Griever does not
@@ -388,7 +421,8 @@ public final class MazeInspector {
                 for (int k = 0; k < 2 && MazePlan.walkable(cx, cz); k++) {
                     int nx = cx + (k == 0 ? 1 : 0);
                     int nz = cz + (k == 0 ? 0 : 1);
-                    if (!MazePlan.walkable(nx, nz) || !MazeData.isOpen(cx, cz, nx, nz, layout)) {
+                    if (!MazePlan.walkable(nx, nz) || !MazeData.isOpen(cx, cz, nx, nz, layout)
+                            || in >= 0 && MazePlan.courtAt(nx, nz) == in || shut && isDoor(nx, nz)) {
                         continue;
                     }
                     int lanes = 0;
@@ -419,5 +453,82 @@ public final class MazeInspector {
             }
         }
         return out;
+    }
+
+    private static boolean isDoor(int cx, int cz) {
+        for (int[] door : MazeBuilder.DOOR_CELLS) {
+            if (door[0] == cx && door[1] == cz) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** As much floor as a Griever stands on, and as much room as it has over it. */
+    private static final int BODY = 4;
+
+    /** Whether something that size fits with its corner here. */
+    private static boolean fits(ServerLevel level, BlockPos.MutableBlockPos at, int x, int z) {
+        for (int dx = 0; dx < BODY; dx++) {
+            for (int dz = 0; dz < BODY; dz++) {
+                if (!standable(level, at, x + dx, z + dz)
+                        || bulk(level, at.set(x + dx, FLOOR + 3, z + dz)) > 0.0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Sends something the size of a Griever in at every way into a court and sees
+     * that it can come out of every other.
+     */
+    private static void court(ServerLevel level, int section, MazeData.Layout layout, List<String> out) {
+        int[] c = MazePlan.court(section);
+        int x0 = (c[0] - 1) * MazeData.CELL;
+        int z0 = (c[1] - 1) * MazeData.CELL;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        List<int[]> gaps = new ArrayList<>();
+        for (int i = -1; i <= 1; i++) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int cx = c[0] + (d.getAxis() == Direction.Axis.X ? d.getStepX() : i);
+                int cz = c[1] + (d.getAxis() == Direction.Axis.Z ? d.getStepZ() : i);
+                if (MazePlan.walkable(cx + d.getStepX(), cz + d.getStepZ())
+                        && MazeData.isOpen(cx, cz, cx + d.getStepX(), cz + d.getStepZ(), layout)) {
+                    // Standing in the gap itself, half in and half out.
+                    gaps.add(new int[]{cx * MazeData.CELL + 1 + d.getStepX() * 3, cz * MazeData.CELL + 1 + d.getStepZ() * 3});
+                }
+            }
+        }
+        if (gaps.isEmpty()) {
+            out.add(layout.name() + ": there is no way into " + MazePlan.name(section) + "'s court");
+            return;
+        }
+        int span = MazeData.CELL * 3 + 12;
+        BitSet been = new BitSet(span * span);
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        queue.add(gaps.get(0));
+        been.set((gaps.get(0)[1] - z0 + 6) * span + gaps.get(0)[0] - x0 + 6);
+        while (!queue.isEmpty()) {
+            int[] b = queue.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int lx = b[0] + d.getStepX() - x0;
+                int lz = b[1] + d.getStepZ() - z0;
+                int i = (lz + 6) * span + lx + 6;
+                if (lx < -2 || lz < -2 || lx > MazeData.CELL * 3 - 2 || lz > MazeData.CELL * 3 - 2 || been.get(i)
+                        || !fits(level, at, x0 + lx, z0 + lz)) {
+                    continue;
+                }
+                been.set(i);
+                queue.add(new int[]{x0 + lx, z0 + lz});
+            }
+        }
+        for (int[] g : gaps) {
+            if (!been.get((g[1] - z0 + 6) * span + g[0] - x0 + 6)) {
+                out.add(layout.name() + ": a Griever cannot get through " + MazePlan.name(section) + "'s court between "
+                        + gaps.get(0)[0] + "," + gaps.get(0)[1] + " and " + g[0] + "," + g[1]);
+            }
+        }
     }
 }

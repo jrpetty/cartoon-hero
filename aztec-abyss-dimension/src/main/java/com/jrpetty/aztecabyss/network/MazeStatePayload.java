@@ -28,7 +28,9 @@ import net.minecraft.resources.ResourceLocation;
  * <p>{@code weather} is the night's, in the order the server lists them: clear,
  * fog, rain. {@code wayOut} is where the open gate is, packed, and nought for as
  * long as nobody has found it: the exit is the one thing a client is never told
- * early, whatever it asks.
+ * early, whatever it asks. {@code raid} is nought, or which wall is being
+ * battered, 1 to 4 going round from the north, with 4 more on it once there is a
+ * hole in that wall.
  *
  * <p>This many fields is past what {@code StreamCodec.composite} will take, so
  * the codec is written out by hand. Order in {@code write} and {@code read}
@@ -42,7 +44,7 @@ public record MazeStatePayload(
         int carrying, int runSeconds,
         int larder, int orderCommitted, int orderRemaining,
         int gladePct, int myPct,
-        int escapeSeconds, boolean raid,
+        int escapeSeconds, int raid,
         int dayLimit, int weather, long wayOut)
         implements CustomPacketPayload {
 
@@ -73,7 +75,7 @@ public record MazeStatePayload(
         buf.writeVarInt(p.gladePct);
         buf.writeVarInt(p.myPct);
         buf.writeVarInt(p.escapeSeconds);
-        buf.writeBoolean(p.raid);
+        buf.writeVarInt(p.raid);
         buf.writeVarInt(p.dayLimit);
         buf.writeVarInt(p.weather);
         buf.writeLong(p.wayOut);
@@ -90,7 +92,7 @@ public record MazeStatePayload(
                 buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readBoolean(),
+                buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readLong());
     }
 

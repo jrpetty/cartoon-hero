@@ -342,6 +342,16 @@ public final class MazeAtmosphere {
         UiKit.hGradient(g, w - edge, 0, w, h, rgb, a | rgb);
     }
 
+    /** Which wall the raid is at. */
+    static String wall(int raid) {
+        return switch ((raid - 1) % 4) {
+            case 0 -> "north";
+            case 1 -> "east";
+            case 2 -> "south";
+            default -> "west";
+        };
+    }
+
     /** One short line on what to be doing about it. */
     static String objective(MazeStatePayload s) {
         BlockPos at = Minecraft.getInstance().player.blockPosition();
@@ -352,8 +362,9 @@ public final class MazeAtmosphere {
         if (s.changingSeconds() >= 0) {
             return "Serum, or a Med-jack";
         }
-        if (s.raid()) {
-            return home ? "Block up the hole" : "They are at the Glade";
+        if (s.raid() != 0) {
+            return !home ? "They are at the Glade"
+                    : s.raid() > 4 ? "Block up the hole" : "Get to the " + wall(s.raid()) + " wall";
         }
         if (s.job().isEmpty()) {
             return "Take a trade";

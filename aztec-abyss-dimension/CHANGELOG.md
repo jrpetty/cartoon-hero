@@ -38,7 +38,12 @@ checked.
   move marked in amber, and a list of the eight sections and how much of each is
   known. The way out is still never on it.
 - **feat** **The panel says where you are and what to do about it**: the section,
-  the weather, day three of eight, and one short line on what comes next.
+  the weather, day three of eight, and one short line on what comes next. Over it
+  is the whole day as a strip, with the doors and midnight marked on it, in place
+  of a second clock that was never quite the same as the first. A raid says which
+  wall it is at, and whether that wall is still standing.
+- **feat** **The Glade's table has a proper front page**: the day so far, what you
+  are carrying, what the Glade has left, and everybody in it and their trades.
 - **feat** **A bigger Glade**, with a Longhouse, a bell tower, a medical bench, a
   larder, huts for sleeping in and a lift in the middle with a place for each
   trade's supplies.
@@ -56,7 +61,8 @@ checked.
   A test walks a hundred and twenty days of it on every build.
 - **fix** **Nothing floats and nothing is half there.** Lanterns with nothing over
   them, vines left hanging where a wall had opened, fences and bars that did not
-  join, single halves of tall plants. The last thing a build does now is ask every
+  join, single halves of tall plants, branches made of logs that only met at their
+  corners. The last thing a build does now is ask every
   such block, by the game's own rules, whether it can be where it is.
 - **fix** **An empty Maze ended the game.** Everybody logging out, or the server
   restarting, threw the run away. The clock now stops and waits.
@@ -65,7 +71,8 @@ checked.
 - **fix** **The way out could be sealed behind the person who found it**, if they
   found it after dark. While it is open, the doors and the walls stay as they are.
 - **fix** The big Grievers were wider than the corridors, and the holes raiders
-  made were narrower than the raiders.
+  made were narrower than the raiders. Every landmark now has a way round it that
+  fits one, so there is nowhere to stand and wait for morning.
 - **fix** The horde in front of the exit burned in the sunlight.
 - **fix** A closing door could shut somebody inside it. It pushes them out.
 - **fix** Any named potion cured a sting. Only serum does.

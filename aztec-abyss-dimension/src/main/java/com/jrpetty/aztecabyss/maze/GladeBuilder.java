@@ -995,15 +995,16 @@ public final class GladeBuilder {
         }
         // The tree at the top has been dead longer than any of them.
         int up = top(256, 320);
-        BlockState log = MazeStone.upright(Blocks.DARK_OAK_LOG);
-        w.column(256, 320, up + 1, up + 8, log);
-        w.column(257, 320, up + 1, up + 5, log);
-        for (int[] limb : new int[][]{{1, 0, 6}, {-1, 0, 5}, {0, 1, 7}, {0, -1, 6}, {-1, 1, 8}}) {
-            for (int k = 1; k <= 3; k++) {
-                w.set(256 + limb[0] * k + (limb[0] > 0 ? 1 : 0), up + limb[2] + k / 2, 320 + limb[1] * k,
-                        MazeStone.lying(Blocks.DARK_OAK_LOG, limb[0] != 0 ? Direction.Axis.X : Direction.Axis.Z));
-            }
+        w.column(256, 320, up + 1, up + 9, s(Blocks.DARK_OAK_WOOD));
+        w.column(257, 320, up + 1, up + 5, s(Blocks.DARK_OAK_WOOD));
+        w.column(256, 321, up + 1, up + 2, s(Blocks.DARK_OAK_WOOD));
+        for (double[] limb : new double[][]{{1.0, -0.2, 6, 5}, {-0.9, -0.3, 5, 4}, {0.3, 1.0, 7, 4}, {0.1, -1.0, 6, 4},
+                {-0.8, 0.7, 8, 4}}) {
+            BlockPos tip = DeadWood.limb(w, Blocks.DARK_OAK_WOOD, 256, up + (int) limb[2], 320,
+                    limb[0], 0.55, limb[1], (int) limb[3]);
+            DeadWood.twig(w, Blocks.DARK_OAK_FENCE, tip, 2);
         }
+        DeadWood.twig(w, Blocks.DARK_OAK_FENCE, new BlockPos(256, up + 9, 320), 2);
         // A way in, with the name of the place on it.
         int gx = 264;
         int gz = 309;
@@ -1187,11 +1188,8 @@ public final class GladeBuilder {
         for (int i = 0; i < limbs.length; i++) {
             double[] a = limbs[i];
             int rise = 1 + i % 3;
-            for (int k = 1; k <= 6; k++) {
-                int x = (int) Math.round(OAK_X + 0.5 + a[0] * k / 6.0);
-                int z = (int) Math.round(OAK_Z + 0.5 + a[1] * k / 6.0);
-                w.set(x, up + 6 + rise * k / 6, z, s(Blocks.OAK_WOOD));
-            }
+            DeadWood.limb(w, Blocks.OAK_WOOD, OAK_X + (a[0] > 0 ? 1 : 0), up + 6, OAK_Z + (a[1] > 0 ? 1 : 0),
+                    a[0] / 6.0, rise / 6.0, a[1] / 6.0, 6);
             blob(w, (int) Math.round(OAK_X + 0.5 + a[0]), up + 7 + rise, (int) Math.round(OAK_Z + 0.5 + a[1]),
                     a[2], 1.9, Blocks.OAK_LEAVES);
         }

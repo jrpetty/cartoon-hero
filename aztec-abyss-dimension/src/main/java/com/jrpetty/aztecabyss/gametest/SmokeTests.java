@@ -262,7 +262,7 @@ public final class SmokeTests {
         }
 
         var maze = new com.jrpetty.aztecabyss.network.MazeStatePayload(3, 1200, 12000, 6000, true, 21, "Runner", 4,
-                1, 3, -1, 12, 95, 40, 6, 14, 31, 22, 600, true, 8, 2, new BlockPos(-3, 61, 412).asLong());
+                1, 3, -1, 12, 95, 40, 6, 14, 31, 22, 600, 7, 8, 2, new BlockPos(-3, 61, 412).asLong());
         buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
         com.jrpetty.aztecabyss.network.MazeStatePayload.STREAM_CODEC.encode(buf, maze);
         if (!com.jrpetty.aztecabyss.network.MazeStatePayload.STREAM_CODEC.decode(buf).equals(maze)) {

@@ -576,7 +576,7 @@ public final class ModNetworking {
                 charts.gladePercent(),
                 charts.myPercent(id),
                 com.jrpetty.aztecabyss.maze.MazeRuntime.escapeSecondsLeft(level),
-                com.jrpetty.aztecabyss.maze.MazeRaid.active(),
+                com.jrpetty.aztecabyss.maze.MazeRaid.state(),
                 com.jrpetty.aztecabyss.config.AbyssConfig.MAZE_DAY_LIMIT.get(),
                 com.jrpetty.aztecabyss.maze.MazeNight.weather().ordinal(),
                 com.jrpetty.aztecabyss.maze.MazeRuntime.openGate(level)));
