@@ -13,8 +13,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
@@ -39,12 +41,23 @@ public final class ArcheryEvents {
                 * TalentLogic.signatureBonus(shooter, Skill.ARCHERY);
             if (bonus > 0) event.setAmount((float) (event.getAmount() + bonus));
         }
+    }
 
-        // Train from landing the hit: half the damage actually dealt (overkill on a nearly
-        // dead target doesn't count), less for spawner and bred mobs.
+    /**
+     * Train from landing the hit: half the damage actually dealt, less for spawner and
+     * bred mobs. This runs as the damage is applied — past shields and the moment of
+     * immunity after a hit, so arrows into a target that can't be hurt pay nothing — and
+     * overkill on a nearly dead target doesn't count.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onArrowDamage(LivingDamageEvent.Pre event) {
+        DamageSource source = event.getSource();
+        if (!(source.getDirectEntity() instanceof AbstractArrow)) return;
+        if (!(source.getEntity() instanceof ServerPlayer shooter)) return;
         LivingEntity target = event.getEntity();
         if (target == shooter || target instanceof ArmorStand) return;
-        float dealt = Math.min(event.getAmount(), target.getHealth());
+        float dealt = Math.min(event.getNewDamage(), target.getHealth() + target.getAbsorptionAmount());
+        if (dealt <= 0) return;
         int xp = (int) Math.round(XpRates.archery(dealt) * MobOrigin.xpMultiplier(target));
         if (xp > 0) Progression.grant(shooter, Skill.ARCHERY, xp);
     }

@@ -11,20 +11,32 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /** The single entry point for awarding skill XP and reacting to level-ups. */
 public final class Progression {
     private Progression() {}
 
+    // Players whose XP changed this tick. They're synced once at the end of it, so a
+    // burst of awards (Excavate breaking a hundred blocks) is one update, not a hundred.
+    private static final Set<UUID> UNSYNCED = new LinkedHashSet<>();
+
     public static void grant(ServerPlayer player, Skill skill, int baseXp) {
         if (baseXp <= 0) return;
-        // Creative and spectator play never trains skills (or tops a leaderboard).
-        if (player.isCreative() || player.isSpectator()) return;
+        // Creative and spectator play never trains skills (or tops a leaderboard), and
+        // neither does a machine acting as a player — another mod's block breaker or
+        // deployer — which would otherwise farm XP into a leaderboard entry of its own.
+        if (player.isCreative() || player.isSpectator() || player instanceof FakePlayer) return;
         double mult = VoxeliaConfig.xpMultiplier() * TalentLogic.xpBonus(player, skill);
         int amount = Math.max(1, (int) Math.round(baseXp * mult));
 
@@ -37,7 +49,22 @@ public final class Progression {
         int after = skills.getLevel(skill);
         if (after > before) onLevelUp(player, skill, before, after);
 
-        VoxeliaNetwork.syncTo(player);
+        UNSYNCED.add(player.getUUID());
+    }
+
+    /** End of each server tick: sends everyone whose XP changed their new totals. */
+    public static void flushSyncs(MinecraftServer server) {
+        if (UNSYNCED.isEmpty()) return;
+        for (UUID id : UNSYNCED) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) VoxeliaNetwork.syncTo(p);
+        }
+        UNSYNCED.clear();
+    }
+
+    /** Drops pending syncs (when the server stops). */
+    public static void clearAll() {
+        UNSYNCED.clear();
     }
 
     /**

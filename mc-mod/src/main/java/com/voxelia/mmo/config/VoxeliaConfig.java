@@ -49,6 +49,7 @@ public final class VoxeliaConfig {
     private static final ModConfigSpec.BooleanValue IGNORE_PLACED_BLOCKS;
     private static final ModConfigSpec.DoubleValue FARMED_MOB_XP;
     private static final ModConfigSpec.IntValue OVERFISHING_LIMIT;
+    private static final ModConfigSpec.IntValue BREWS_PER_MINUTE;
     private static final ModConfigSpec.BooleanValue ACRO_REPEAT_GUARD;
     private static final ModConfigSpec.IntValue MASTERY_KILLS_PER_TIER;
     private static final ModConfigSpec.IntValue MASTERY_MAX_TIER;
@@ -149,10 +150,12 @@ public final class VoxeliaConfig {
             .define("ignorePlacedBlocks", true);
         FARMED_MOB_XP = b.comment("XP multiplier for mobs from spawners or breeding (0.25 = a quarter). Spawn eggs and /summon always pay nothing; trial spawners pay in full.")
             .defineInRange("farmedMobXpMultiplier", 0.25, 0.0, 1.0);
-        OVERFISHING_LIMIT = b.comment("Catches allowed in one spot before Fishing XP stops until you cast somewhere else (stops AFK fish farms). 0 disables.")
+        OVERFISHING_LIMIT = b.comment("Catches allowed within a few blocks of one spot in 20 minutes before Fishing XP stops there (stops AFK fish farms). 0 disables.")
             .defineInRange("overfishingLimit", 10, 0, 1000);
-        ACRO_REPEAT_GUARD = b.comment("Acrobatics pays nothing for landing within a few blocks of one of your landings from the last minute (stops tower-jump farms).")
+        ACRO_REPEAT_GUARD = b.comment("Acrobatics pays nothing for landing within a few blocks of one of your landings from the last minute, or for more than 6 landings a minute (stops tower-jump farms). Ender pearls never pay.")
             .define("acrobaticsRepeatGuard", true);
+        BREWS_PER_MINUTE = b.comment("Most brewed potions that pay Alchemy XP per player per minute — three stands at full speed (stops walls of hopper-fed stands). 0 disables.")
+            .defineInRange("brewsPerMinuteLimit", 27, 0, 1000);
         b.pop();
 
         b.comment("Mob Mastery / Bestiary — repeatedly killing a mob type grants a bonus vs that type.").push("mastery");
@@ -236,6 +239,7 @@ public final class VoxeliaConfig {
     public static double farmedMobXpMultiplier() { return FARMED_MOB_XP.get(); }
     public static int overfishingLimit()       { return OVERFISHING_LIMIT.get(); }
     public static boolean acrobaticsRepeatGuard() { return ACRO_REPEAT_GUARD.get(); }
+    public static int brewsPerMinuteLimit()    { return BREWS_PER_MINUTE.get(); }
     public static int masteryKillsPerTier()    { return MASTERY_KILLS_PER_TIER.get(); }
     public static int masteryMaxTier()         { return MASTERY_MAX_TIER.get(); }
     public static double masteryDamagePerTier(){ return MASTERY_DAMAGE_PER_TIER.get(); }

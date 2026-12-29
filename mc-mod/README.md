@@ -47,21 +47,25 @@ Built for public servers with leaderboards. Every rule has a config switch in th
 
 | Farm | Rule |
 | --- | --- |
-| Place a block, break it, repeat | Blocks a player placed pay **no XP and no skill Fortune** when broken. Placements are remembered per chunk and follow pistons, explosions and falling sand. |
+| Place a block, break it, repeat | Blocks a player placed pay **no XP and no skill Fortune** when broken. Placements are remembered per chunk and follow pistons (pushes *and* sticky pulls), falling sand and explosions — a blast that breaks nothing, like a wind charge, doesn't clear them. Stripping, tilling and bone-mealed trees stay natural. |
+| Cobblestone / obsidian / basalt generator | What lava and water make is remembered like a placed block; ice, Frost Walker ice and snow layers pay nothing. |
 | Hit a claim-protected block forever | Breaks refused by claim/protection mods pay nothing. |
 | Plant a seed, break it, replant | Crops pay **only when ripe**. |
 | Mob grinders and breeders | Spawner and bred mobs pay a fraction (`farmedMobXpMultiplier`, default ¼); spawn eggs and `/summon` pay nothing. |
 | AFK in a berry bush / on magma | Defense trains only from hits by creatures. |
-| AFK fish farm | After `overfishingLimit` (10) catches in one spot, Fishing XP stops until you cast somewhere new. |
-| Tower-jump farm | Acrobatics pays nothing for landing within a few blocks of a landing from the last minute. |
-| Cycle a potion through a brewing stand | A potion pays brewing XP once — the stand marks what it brewed. Water bottles pay nothing. |
+| Shield wall, mob swarm | Defense and Archery train only from hits that land — not blocked ones, nor ones during the moment of immunity after a hit. |
+| AFK fish farm | After `overfishingLimit` (10) catches near one spot within 20 minutes, Fishing XP stops there; hopping between two spots or relogging doesn't reset it. |
+| Tower-jump farm, pearl spam | Acrobatics pays nothing for landing within a few blocks of a landing from the last minute, past 6 landings a minute, or for an ender pearl's landing. |
+| Cycle a potion through a brewing stand | A potion pays brewing XP once — the stand marks only what a brew changed, and shift-clicking can't re-use it. Water bottles pay nothing. A wall of stands pays at most `brewsPerMinuteLimit` (27, three stands' worth) a minute. |
+| Another mod's block breaker or deployer | Machines acting as a player (fake players) earn nothing and never appear on leaderboards. |
 | Chorus fruit on a full stomach | Eating pays per hunger point actually restored. |
 | Creative mode | Creative and spectator play never trains skills. |
 
 Abilities respect servers too: **Excavate** breaks blocks as real player breaks
-(protection mods and spawn protection apply), **Maelstrom** leaves other players
-alone unless PvP is on and never grabs your own pets, and **Overgrowth** respects
-spawn protection.
+(protection mods, spawn protection and the world border apply; the shovel wears per
+block and the ability stops if it breaks), **Maelstrom** leaves other players alone
+unless PvP is on and never grabs anyone's pets or villagers, and **Overgrowth**
+respects spawn protection.
 
 ## Progression systems
 
@@ -153,7 +157,7 @@ Only three — everything that isn't an ability lives in the Skills screen's Men
   skill fills its tree exactly), every ability's unlock level and cooldown, the
   death penalty (`deathXpLossPercent`, `deathPenaltyMode`), and the anti-farming
   rules (`integrity`: `ignorePlacedBlocks`, `farmedMobXpMultiplier`,
-  `overfishingLimit`, `acrobaticsRepeatGuard`). The server syncs what clients
+  `overfishingLimit`, `acrobaticsRepeatGuard`, `brewsPerMinuteLimit`). The server syncs what clients
   need to show real numbers.
 - **`config/voxelia_mmo-client.toml`** — HUD visibility, mode (`FULL`/`ABILITY`),
   panel, corner and offsets, the sidebar toggle, XP popups and the ability-ready
@@ -223,7 +227,7 @@ mc-mod/
     │                     milestone toasts, keybinds, client caches
     ├── main/templates/META-INF/neoforge.mods.toml       (expanded at build)
     ├── main/resources/   pack.mcmeta, lang, advancements
-    ├── main/java/com/voxelia/mmo/dev/  UiShowcase — dev-only screenshot harness (not in the jar)
+    ├── main/java/com/voxelia/mmo/dev/  UiShowcase + IntegritySelfTest — dev-only (not in the jar)
     └── test/java/        JUnit tests (skill curve, talents, level cap, death penalty,
                           anti-farming rules, advancement data)
 ```
@@ -232,4 +236,8 @@ mc-mod/
 mid-game character, screenshots every Voxelia screen into
 `run-showcase/screenshots/`, and quits. CI runs it under a virtual display on
 every push and publishes the images to the `voxelia-ui-shots` release, named by
-commit, so UI changes always come with real before/after captures.
+commit, so UI changes always come with real before/after captures. After the last
+screenshot it runs a live fair-play self-test inside the running world — real block
+placement, tool use, bone meal, sticky pistons, explosions, lava meeting water, the
+brewing stand's shift-click, damage that lands or bounces off, ender pearls, fake
+players — and logs a `[selftest]` PASS/FAIL line for each of 48 checks.

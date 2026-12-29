@@ -15,6 +15,8 @@ import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.piston.MovingPistonBlock;
+import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.Tags;
 
@@ -51,6 +53,11 @@ public final class XpRates {
      */
     public static Grant forBreak(BlockState state) {
         Block b = state.getBlock();
+        // Never real digging, and all made without a placement event the tracker could
+        // see: a piston's head, water frozen into ice (or Frost Walker's trail), and the
+        // snow layers that snowfall and snow golems leave. Each would be a farm.
+        if (b instanceof PistonHeadBlock || b instanceof MovingPistonBlock) return null;
+        if (state.is(Blocks.ICE) || state.is(Blocks.FROSTED_ICE) || state.is(Blocks.SNOW)) return null;
 
         // ── Farming: ripeness-gated crops ──
         if (b instanceof CropBlock crop) return crop.isMaxAge(state) ? new Grant(Skill.FARMING, 6) : null;
@@ -94,7 +101,7 @@ public final class XpRates {
 
         // ── Excavation ──
         if (state.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
-            if (state.is(Blocks.SNOW)) return new Grant(Skill.EXCAVATION, 1);
+            if (state.is(Blocks.SNOW_BLOCK)) return new Grant(Skill.EXCAVATION, 1);
             if (state.is(Blocks.CLAY)) return new Grant(Skill.EXCAVATION, 8);
             if (state.is(Blocks.MYCELIUM) || state.is(Blocks.PODZOL)) return new Grant(Skill.EXCAVATION, 6);
             return new Grant(Skill.EXCAVATION, 5);
@@ -211,7 +218,7 @@ public final class XpRates {
                 new Row("Dirt, grass, sand, gravel, mud…", "5", "blocks of dirt or sand"),
                 new Row("Mycelium and podzol", "6", "mycelium blocks"),
                 new Row("Clay", "8", "clay blocks"),
-                new Row("Snow layers", "1", "snow layers"));
+                new Row("Snow blocks", "1", "snow blocks"));
             case COMBAT -> List.of(
                 new Row("Killing a hostile mob", "4 + ½ HP"),
                 new Row("Killing anything else", "½ max HP"),

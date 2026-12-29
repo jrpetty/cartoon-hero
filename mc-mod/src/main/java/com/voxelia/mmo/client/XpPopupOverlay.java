@@ -64,11 +64,22 @@ public final class XpPopupOverlay implements LayeredDraw.Layer {
         if (rightRoom >= H || rightRoom >= leftRoom) { x = rightX; w = rightW; roomPx = rightRoom; }
         else { x = leftX2 - leftW; w = leftW; roomPx = leftRoom; }
         if (roomPx < H) {
-            // Neither side has room (a 4:3 screen at auto GUI scale, say): stack above the
-            // hotbar instead, clear of the hearts and armour rows, and keep it to two cards.
-            w = Math.min(W, guiW - 6);
-            x = cx - w / 2;
+            // Neither side has room (a 4:3 screen at auto GUI scale, say): stack up to two
+            // cards above the hotbar, clear of the hearts and armour rows, in whatever gap
+            // the corner HUD and sidebar leave. With no gap at all, skip them — the corner
+            // HUD's own "+N" flash still shows the gain.
             bottom = guiH - 22 - 52;
+            int top = bottom - (2 * H + GAP);
+            int left = 3, right = guiW - 3;
+            for (int[] o : obstacles) {
+                if (o == null || o[3] < top || o[1] > bottom) continue; // not at this height
+                if (o[2] <= cx) left = Math.max(left, o[2] + 3);
+                else if (o[0] >= cx) right = Math.min(right, o[0] - 3);
+                else right = left; // straddles the middle
+            }
+            if (right - left < 100) return;
+            w = Math.min(W, right - left);
+            x = (left + right - w) / 2;
             roomPx = 2 * H + GAP;
         }
         int fits = Math.min(gains.size(), (roomPx + GAP) / (H + GAP));
@@ -114,21 +125,28 @@ public final class XpPopupOverlay implements LayeredDraw.Layer {
         int tx = x + 25;
         int maxRight = x + w - 5;
         String amount = String.format(Locale.ROOT, "+%,d", gain.amount());
+        // On a narrow card (a small window, a crowded HUD) the right-hand label gives way
+        // before the skill's name would be cut short: the name is what the card is about.
         if (levelUp) {
             // "▲ Fishing 79" in gold on the left, the run's XP on the right.
-            g.drawString(font, amount, maxRight - font.width(amount), y + 3, argb(a, 0x7CFC5A));
             String head = "▲ " + gain.skill().display() + " " + gain.toLevel();
-            g.drawString(font, VoxeliaUi.trim(font, head, maxRight - font.width(amount) - 6 - tx), tx, y + 3,
-                argb(a, VoxeliaUi.GOLD & 0xFFFFFF));
+            boolean roomForAmount = font.width(head) + 6 + font.width(amount) <= maxRight - tx;
+            if (roomForAmount) g.drawString(font, amount, maxRight - font.width(amount), y + 3, argb(a, 0x7CFC5A));
+            int headRoom = maxRight - tx - (roomForAmount ? font.width(amount) + 6 : 0);
+            g.drawString(font, VoxeliaUi.trim(font, head, headRoom), tx, y + 3, argb(a, VoxeliaUi.GOLD & 0xFFFFFF));
         } else {
             int level = ClientSkillData.level(gain.skill());
             boolean max = SkillCurve.xpToNext(ClientSkillData.xp(gain.skill())) <= 0;
             String right = max ? "MAX" : "Lv " + level;
-            g.drawString(font, right, maxRight - font.width(right), y + 3,
-                argb(a, (max ? VoxeliaUi.GOOD : 0xFFFFFFFF) & 0xFFFFFF));
             g.drawString(font, amount, tx, y + 3, argb(a, 0x7CFC5A));
             int nameX = tx + font.width(amount) + 4;
-            String name = VoxeliaUi.trim(font, gain.skill().display(), maxRight - font.width(right) - 5 - nameX);
+            String full = gain.skill().display();
+            boolean roomForRight = nameX + font.width(full) + 5 + font.width(right) <= maxRight;
+            if (roomForRight) {
+                g.drawString(font, right, maxRight - font.width(right), y + 3,
+                    argb(a, (max ? VoxeliaUi.GOOD : 0xFFFFFFFF) & 0xFFFFFF));
+            }
+            String name = VoxeliaUi.trim(font, full, maxRight - nameX - (roomForRight ? font.width(right) + 5 : 0));
             g.drawString(font, name, nameX, y + 3, argb(a, VoxeliaUi.readable(gain.skill().color()) & 0xFFFFFF));
         }
 

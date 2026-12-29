@@ -20,6 +20,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
@@ -47,6 +48,12 @@ public final class Abilities {
     private static final Map<UUID, long[]> COOLDOWNS = new HashMap<>();
     // playerUUID -> game time until which Defense's Bulwark deflect is active
     private static final Map<UUID, Long> BULWARK_UNTIL = new HashMap<>();
+
+    /** Forgets every cooldown and Bulwark window (when the server stops: they're on its game clock). */
+    public static void clearAll() {
+        COOLDOWNS.clear();
+        BULWARK_UNTIL.clear();
+    }
 
     /** True while the player's Bulwark deflect window is open (read by the damage handler). */
     public static boolean isBulwarkActive(ServerPlayer p) {
@@ -174,8 +181,8 @@ public final class Abilities {
 
     /**
      * Fishing: a whirlpool that drags nearby creatures toward you and slows them. It
-     * leaves your own pets alone, and other players too unless the server has PvP on —
-     * otherwise it's a way to drag people into lava.
+     * leaves pets (anyone's) and villagers alone, and other players too unless the
+     * server has PvP on — otherwise it's a way to drag them into lava.
      */
     private static boolean maelstrom(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
@@ -184,7 +191,8 @@ public final class Abilities {
         var targets = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius),
             e -> e != p && e.isAlive() && !e.isSpectator() && !(e instanceof ArmorStand)
                 && !(e instanceof Player other && (!pvp || other.isCreative()))
-                && !(e instanceof OwnableEntity pet && p.getUUID().equals(pet.getOwnerUUID())));
+                && !(e instanceof OwnableEntity pet && pet.getOwnerUUID() != null)
+                && !(e instanceof AbstractVillager));
         if (targets.isEmpty()) {
             p.displayClientMessage(Component.literal("No creatures caught in the current").withStyle(ChatFormatting.GRAY), true);
             return false;
@@ -208,19 +216,24 @@ public final class Abilities {
     /**
      * Excavation: instantly clear the shovel-mineable blocks around you. Each block is
      * broken as a real player break — the break event fires (so claim and protection
-     * mods can refuse it), spawn protection applies, and drops follow the held tool.
+     * mods can refuse it), it pays XP and wears the held tool like any break, and drops
+     * follow that tool. Spawn protection and the world border are checked here (a
+     * normal break checks them before it ever starts), and it stops if the tool breaks.
      */
     private static boolean excavate(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         BlockPos center = p.blockPosition();
         int radius = 3, broken = 0, cap = 120;
+        boolean hadTool = !p.getMainHandItem().isEmpty();
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius),
                 center.offset(radius, radius, radius))) {
             if (broken >= cap) break;
             BlockState st = level.getBlockState(pos);
             if (st.isAir() || !st.is(BlockTags.MINEABLE_WITH_SHOVEL)) continue;
             if (st.getDestroySpeed(level, pos) < 0) continue; // unbreakable (bedrock, etc.)
+            if (!level.mayInteract(p, pos)) continue; // spawn protection, world border
             if (p.gameMode.destroyBlock(pos.immutable())) broken++;
+            if (hadTool && p.getMainHandItem().isEmpty()) break; // the shovel wore out
         }
         if (broken == 0) {
             p.displayClientMessage(Component.literal("Nothing to excavate here").withStyle(ChatFormatting.GRAY), true);

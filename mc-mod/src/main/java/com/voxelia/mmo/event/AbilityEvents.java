@@ -28,17 +28,22 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.item.PickaxeItem;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemFishedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * The "active" skills + perks, handled live on the server game bus:
- *   Acrobatics — trains from fall damage (not from repeat landings); softer landings.
- *   Defense    — trains from hits by creatures; Bulwark deflect; Last Stand at low HP.
+ *   Acrobatics — trains from real falls (not pearls, not repeat landings); softer landings.
+ *   Defense    — trains from creatures' hits that land; Bulwark deflect; Last Stand at low HP.
  *   Fishing    — trains from catches (not from an overfished spot); luck and treasure.
  *   Mining     — Haste while holding a pickaxe past a milestone.
  */
@@ -57,12 +62,16 @@ public final class AbilityEvents {
 
         // Fall damage trains Acrobatics (on the full amount) and is softened by Featherfall.
         // Falls are slow, risky XP, so each one pays well — but not a repeat landing on the
-        // same spot within a minute, which is what a tower-jump farm does forever.
+        // same spot within a minute, or more than a few a minute, which is what a
+        // tower-jump farm does forever. An ender pearl's landing hurts as a fall too, but
+        // it isn't one (the pearl clears the fall distance first), and pearls are cheap.
         if (source.is(DamageTypes.FALL)) {
-            boolean repeat = VoxeliaConfig.acrobaticsRepeatGuard()
-                && FarmGuards.landings(player.getUUID()).landAndCheckRepeat(
-                    player.getX(), player.getY(), player.getZ(), player.level().getGameTime());
-            if (!repeat) Progression.grant(player, Skill.ACROBATICS, XpRates.acrobatics(event.getAmount()));
+            if (player.fallDistance > 3.0f) {
+                boolean repeat = VoxeliaConfig.acrobaticsRepeatGuard()
+                    && FarmGuards.landings(player.getUUID()).landAndCheckRepeat(
+                        player.getX(), player.getY(), player.getZ(), player.level().getGameTime());
+                if (!repeat) Progression.grant(player, Skill.ACROBATICS, XpRates.acrobatics(event.getAmount()));
+            }
             double reduction = Math.min(0.95, acro * VoxeliaConfig.acrobaticsFallReductionPerLevel()
                 * TalentLogic.fallBonus(player, Skill.ACROBATICS));
             if (reduction > 0) event.setAmount((float) (event.getAmount() * (1.0 - reduction)));
@@ -80,24 +89,47 @@ public final class AbilityEvents {
             }
             event.setAmount(amt * 0.1f);
         }
+    }
 
-        // Defense trains from taking a hit from a creature — not from cactus, berry bushes,
-        // magma or drowning, which an AFK player could stand in forever.
+    /**
+     * Defense trains from taking a creature's hit — not from cactus, berry bushes, magma
+     * or drowning, which an AFK player could stand in forever. Only hits that land
+     * count: this runs after the damage is dealt, so a blow stopped by a raised shield,
+     * or swung during the moment of immunity after the last one (a whole mob farm
+     * hitting at once), pays nothing. The hit is measured before armor, so better armor
+     * doesn't slow the skill down.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamageTaken(LivingDamageEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        DamageSource source = event.getSource();
+        if (source.is(DamageTypes.FALL) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         Entity attacker = source.getEntity();
-        if (attacker instanceof LivingEntity && attacker != player) {
-            int xp = (int) Math.round(XpRates.defense(event.getAmount()) * MobOrigin.xpMultiplier(attacker));
-            if (xp > 0) Progression.grant(player, Skill.DEFENSE, xp);
-        }
+        if (!(attacker instanceof LivingEntity) || attacker == player) return;
+        float lost = event.getNewDamage() + event.getReduction(DamageContainer.Reduction.ABSORPTION);
+        if (lost <= 0) return;
+        float hit = lost + event.getReduction(DamageContainer.Reduction.ARMOR)
+            + event.getReduction(DamageContainer.Reduction.ENCHANTMENTS)
+            + event.getReduction(DamageContainer.Reduction.MOB_EFFECTS);
+        int xp = (int) Math.round(XpRates.defense(hit) * MobOrigin.xpMultiplier(attacker));
+        if (xp > 0) Progression.grant(player, Skill.DEFENSE, xp);
+    }
+
+    /** Cooldowns and Bulwark windows run on game time, which the next singleplayer world doesn't share. */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        Abilities.clearAll();
     }
 
     @SubscribeEvent
     public static void onFished(ItemFishedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         // AFK fish farms cast into the same water forever: after a run of catches in one
-        // spot, Fishing XP stops until the player casts somewhere new.
+        // spot within twenty minutes, Fishing XP stops there until the spot recovers.
         int limit = VoxeliaConfig.overfishingLimit();
         FishingHook hook = event.getHookEntity();
-        int inSpot = FarmGuards.fishing(player.getUUID()).record(hook.getX(), hook.getY(), hook.getZ());
+        int inSpot = FarmGuards.fishing(player.getUUID())
+            .record(hook.getX(), hook.getY(), hook.getZ(), player.level().getGameTime());
         boolean overfished = limit > 0 && inSpot > limit;
         if (overfished) {
             if ((inSpot - limit) % 10 == 1) {

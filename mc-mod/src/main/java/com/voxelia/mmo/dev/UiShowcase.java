@@ -44,6 +44,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.lang.reflect.Field;
@@ -138,9 +139,16 @@ public final class UiShowcase {
             }
             case SHOOTING -> shoot(mc);
             case DONE -> {
-                if (phaseTicks > 60) mc.stop();
+                // The self-test's piston and explosion steps run on the server's clock.
+                if (phaseTicks > 60 && IntegritySelfTest.finished() || phaseTicks > 1200) mc.stop();
             }
         }
+    }
+
+    /** Drives the self-test's timed steps (singleplayer: the integrated server shares this bus). */
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Pre event) {
+        if (ON) IntegritySelfTest.tick(event.getServer());
     }
 
     private static void shoot(Minecraft mc) {

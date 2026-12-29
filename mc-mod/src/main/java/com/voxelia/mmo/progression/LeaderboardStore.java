@@ -14,6 +14,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
@@ -87,6 +88,7 @@ public final class LeaderboardStore {
 
     /** Snapshots a player's current skills. Cheap — the write is throttled. */
     public static void record(ServerPlayer player) {
+        if (player instanceof FakePlayer) return; // a mod's machine, not a person
         PlayerSkills skills = player.getData(VoxeliaAttachments.PLAYER_SKILLS.get());
 
         Entry entry = new Entry();

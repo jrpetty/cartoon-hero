@@ -35,6 +35,8 @@ import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +54,18 @@ public final class ProgressionEvents {
 
     // XP lost on the last death, surfaced to the player once they respawn.
     private static final Map<UUID, Integer> PENDING_DEATH_LOSS = new HashMap<>();
+
+    /** One XP sync per player per tick, after everything that tick has awarded. */
+    @SubscribeEvent
+    public static void onServerTickEnd(ServerTickEvent.Post event) {
+        Progression.flushSyncs(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PENDING_DEATH_LOSS.clear();
+        Progression.clearAll();
+    }
 
     /**
      * LOWEST priority, so claim and protection mods decide first: a break they refuse

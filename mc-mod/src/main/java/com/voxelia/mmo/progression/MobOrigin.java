@@ -22,6 +22,12 @@ public final class MobOrigin {
         entity.getPersistentData().putString(KEY, origin);
     }
 
+    /** Carries a mob's origin over to what it became (a conversion, or a slime's split). */
+    public static void copy(Entity from, Entity to) {
+        String origin = from.getPersistentData().getString(KEY);
+        if (!origin.isEmpty()) to.getPersistentData().putString(KEY, origin);
+    }
+
     /** The share of normal XP this mob is worth: 1 for wild mobs, less for farmed ones. */
     public static double xpMultiplier(Entity entity) {
         String origin = entity.getPersistentData().getString(KEY);

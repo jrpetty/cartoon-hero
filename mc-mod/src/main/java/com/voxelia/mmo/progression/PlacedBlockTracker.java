@@ -12,7 +12,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,10 +32,17 @@ public final class PlacedBlockTracker {
     // Placed blocks broken this tick, so the drops handler (which runs after the
     // break handler has already forgotten the position) knows to skip Fortune.
     private static final Set<String> BROKEN_THIS_TICK = new HashSet<>();
+    // Piston destinations already handled this tick, so touching structures are moved once.
+    private static final Set<String> MOVED_THIS_TICK = new HashSet<>();
+    // Blocks an explosion listed, with their state then; checked once the tick is over.
+    private static final Map<String, Pending> EXPLODED = new LinkedHashMap<>();
+
+    private record Pending(ServerLevel level, BlockPos pos, BlockState state) {}
 
     /** Records a player placement, if the block is one that pays XP when broken. */
     public static void markPlaced(ServerLevel level, BlockPos pos, BlockState placed) {
         if (!VoxeliaConfig.ignorePlacedBlocks() || !XpRates.trackWhenPlaced(placed)) return;
+        if (!EXPLODED.isEmpty()) EXPLODED.remove(key(level, pos)); // built after the blast: keep it
         LevelChunk chunk = level.getChunkAt(pos);
         if (chunk.getData(VoxeliaAttachments.PLACED_BLOCKS.get()).add(pos.asLong())) chunk.setUnsaved(true);
     }
@@ -60,9 +69,53 @@ public final class PlacedBlockTracker {
         return VoxeliaConfig.ignorePlacedBlocks() && BROKEN_THIS_TICK.contains(key(level, pos));
     }
 
-    /** Clears the per-tick break memory (called at the end of every server tick). */
+    /**
+     * End of every server tick: settles explosions and clears the per-tick memory. An
+     * explosion's block list includes blocks it never breaks — wind charges, and mobs
+     * when mobGriefing is off — and a protection mod may still spare some, so a mark is
+     * only forgotten where the block really changed.
+     */
     public static void endTick() {
+        if (!EXPLODED.isEmpty()) {
+            for (Pending p : EXPLODED.values()) {
+                if (p.level().isLoaded(p.pos()) && p.level().getBlockState(p.pos()) != p.state()) forget(p.level(), p.pos());
+            }
+            EXPLODED.clear();
+        }
         if (!BROKEN_THIS_TICK.isEmpty()) BROKEN_THIS_TICK.clear();
+        if (!MOVED_THIS_TICK.isEmpty()) MOVED_THIS_TICK.clear();
+    }
+
+    /** Notes blocks an explosion is about to hit; see {@link #endTick}. */
+    public static void explosion(ServerLevel level, List<BlockPos> affected) {
+        for (BlockPos pos : affected) {
+            if (!level.isLoaded(pos)) continue;
+            // Only spots that are marked matter; the first record of a spot this tick wins.
+            if (isPlaced(level, pos)) EXPLODED.putIfAbsent(key(level, pos), new Pending(level, pos.immutable(), level.getBlockState(pos)));
+        }
+    }
+
+    /** Claims a piston destination for this tick; false if it was already handled. */
+    public static boolean claimMoved(ServerLevel level, BlockPos pos) {
+        return MOVED_THIS_TICK.add(key(level, pos));
+    }
+
+    /**
+     * A sticky piston pulled blocks one step back toward it ({@code facing} is the
+     * piston's facing): each block that landed at a destination came from the spot one
+     * further along {@code facing}, and keeps its mark.
+     */
+    public static void pullMove(ServerLevel level, List<BlockPos> destinations, Direction facing) {
+        List<BlockPos> sources = new ArrayList<>(destinations.size());
+        for (BlockPos d : destinations) sources.add(d.relative(facing));
+        pistonMove(level, sources, List.of(), facing.getOpposite());
+    }
+
+    /** Forgets all per-tick state (when the server stops; singleplayer reuses it per world). */
+    public static void clearAll() {
+        EXPLODED.clear();
+        BROKEN_THIS_TICK.clear();
+        MOVED_THIS_TICK.clear();
     }
 
     /** Forgets a position (block gone some other way: explosion, piston, fell). Returns whether it was recorded. */
@@ -77,6 +130,7 @@ public final class PlacedBlockTracker {
 
     /** Records a position directly (a placed block that moved or landed somewhere new). */
     public static void remember(ServerLevel level, BlockPos pos) {
+        if (!EXPLODED.isEmpty()) EXPLODED.remove(key(level, pos));
         LevelChunk chunk = level.getChunkAt(pos);
         if (chunk.getData(VoxeliaAttachments.PLACED_BLOCKS.get()).add(pos.asLong())) chunk.setUnsaved(true);
     }

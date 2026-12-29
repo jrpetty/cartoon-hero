@@ -7,6 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
@@ -39,7 +42,7 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
 
         Font font = mc.font;
         int screenW = g.guiWidth();
-        int row = 0;
+        int top = TOP;
         for (MilestoneToasts.Toast toast : toasts) {
             float a = MilestoneToasts.alpha(toast);
             if (a <= 0f) continue;
@@ -47,19 +50,29 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
             String title = toast.title();
             String blurb = toast.blurb();
             int w = Math.max(font.width(title), font.width(blurb)) + 41;
-            int y = TOP + row * (H + GAP) + (int) ((1f - a) * -6f); // drifts down as it fades in
-            int x = clearOfHud(g, (screenW - w) / 2, y, w);
-            row++;
+            // On a cramped screen (corner HUD and a narrow GUI) the one-line card can't
+            // sit beside the HUD; wrap the blurb and narrow the card rather than cover it.
+            List<FormattedCharSequence> lines = List.of(Language.getInstance().getVisualOrder(FormattedText.of(blurb)));
+            int room = roomBesideHud(g, top, H + 10);
+            if (w > room && room >= 140) {
+                w = room;
+                title = VoxeliaUi.trim(font, title, w - 41);
+                lines = font.split(FormattedText.of(blurb), w - 41);
+            }
+            int h = H + (lines.size() - 1) * 10;
+            int y = top + (int) ((1f - a) * -6f); // drifts down as it fades in
+            int x = clearOfHud(g, (screenW - w) / 2, y, w, h);
+            top += h + GAP;
 
             int alpha = (int) (255 * a);
             int accent = 0xFF000000 | toast.accent();
 
             // panel
-            g.fill(x + 2, y + H, x + w + 2, y + H + 2, (int) (0x50 * a) << 24);
-            g.fill(x - 1, y - 1, x + w + 1, y + H + 1, argb(a, 0x52667B));
-            g.fillGradient(x, y, x + w, y + H, argb(a * 0.92f, 0x0E1620), argb(a * 0.96f, 0x080D14));
+            g.fill(x + 2, y + h, x + w + 2, y + h + 2, (int) (0x50 * a) << 24);
+            g.fill(x - 1, y - 1, x + w + 1, y + h + 1, argb(a, 0x52667B));
+            g.fillGradient(x, y, x + w, y + h, argb(a * 0.92f, 0x0E1620), argb(a * 0.96f, 0x080D14));
             g.fill(x, y, x + w, y + 1, argb(a * 0.19f, 0xFFFFFF));
-            g.fillGradient(x, y, x + 3, y + H,
+            g.fillGradient(x, y, x + 3, y + h,
                 argb(a, VoxeliaUi.brighten(accent, 40) & 0xFFFFFF),
                 argb(a, VoxeliaUi.lerp(accent, 0xFF0A0F14, 0.4f) & 0xFFFFFF));
 
@@ -68,17 +81,27 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
                 VoxeliaUi.icon(g, toast.icon(), x + 8, y + 5, 16);
             }
             g.drawString(font, title, x + 30, y + 5, (alpha << 24) | (VoxeliaUi.GOLD & 0xFFFFFF));
-            g.drawString(font, blurb, x + 30, y + 15, (alpha << 24) | (VoxeliaUi.MUTED & 0xFFFFFF));
+            for (int i = 0; i < lines.size(); i++) {
+                g.drawString(font, lines.get(i), x + 30, y + 15 + i * 10, (alpha << 24) | (VoxeliaUi.MUTED & 0xFFFFFF));
+            }
         }
+    }
+
+    /** The widest card that fits beside the corner HUD at this height (the whole screen if it isn't there). */
+    private static int roomBesideHud(GuiGraphics g, int y, int h) {
+        int[] hud = SkillHudOverlay.bounds(g.guiWidth(), g.guiHeight());
+        if (hud == null || y + h < hud[1] || y > hud[3]) return g.guiWidth() - 6;
+        boolean hudOnLeft = hud[0] < g.guiWidth() / 2;
+        return hudOnLeft ? g.guiWidth() - hud[2] - 9 : hud[0] - 9;
     }
 
     /**
      * Centred by default; if that would run under the corner HUD, slides sideways just
      * far enough to clear it (and never off-screen).
      */
-    private static int clearOfHud(GuiGraphics g, int x, int y, int w) {
+    private static int clearOfHud(GuiGraphics g, int x, int y, int w, int h) {
         int[] hud = SkillHudOverlay.bounds(g.guiWidth(), g.guiHeight());
-        if (hud == null || y + H < hud[1] || y > hud[3]) return x;
+        if (hud == null || y + h < hud[1] || y > hud[3]) return x;
         if (x < hud[2] + 4 && x + w > hud[0] - 4) {
             boolean hudOnLeft = hud[0] < g.guiWidth() / 2;
             x = hudOnLeft ? hud[2] + 6 : hud[0] - 6 - w;

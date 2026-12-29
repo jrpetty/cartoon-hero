@@ -98,13 +98,19 @@ class IntegrityTest {
     }
 
     @Test
-    void overfishingCountsCatchesInOneSpot() {
+    void overfishingCountsRecentCatchesInOneSpot() {
         FarmGuards.FishingSpot spot = new FarmGuards.FishingSpot();
+        long t = 1000;
         for (int i = 1; i <= 12; i++) {
-            assertEquals(i, spot.record(10.0 + (i % 2) * 0.5, 62.0, 4.0), "same spot, catch " + i);
+            assertEquals(i, spot.record(10.0 + (i % 2) * 0.5, 62.0, 4.0, t += 100), "same spot, catch " + i);
         }
-        assertEquals(1, spot.record(30.0, 62.0, 4.0), "casting somewhere new resets the count");
-        assertEquals(2, spot.record(31.0, 62.0, 5.0));
+        assertEquals(1, spot.record(30.0, 62.0, 4.0, t += 100), "a new spot starts its own count");
+        // Hopping back and forth doesn't reset the first spot (it did when only the last spot was kept).
+        assertEquals(13, spot.record(10.0, 62.0, 4.0, t += 100), "back at the first spot, its catches still count");
+        assertEquals(2, spot.record(31.0, 62.0, 5.0, t += 100));
+        // Twenty minutes later the water has recovered.
+        assertEquals(1, spot.record(10.0, 62.0, 4.0, t + FarmGuards.FishingSpot.WINDOW_TICKS + 1),
+            "old catches age out");
     }
 
     @Test
@@ -115,6 +121,30 @@ class IntegrityTest {
         assertFalse(landings.landAndCheckRepeat(40, 70, 40, 300), "a new place is fine");
         assertFalse(landings.landAndCheckRepeat(0, 70, 0, 100 + FarmGuards.Landings.WINDOW_TICKS + 200),
             "the old spot is fine again once a minute has passed");
+    }
+
+    @Test
+    void landingsAreCappedPerMinuteWherever() {
+        // A ring of landing pads, each far from the last, still can't pay more than the quota.
+        FarmGuards.Landings landings = new FarmGuards.Landings();
+        int paid = 0;
+        for (int i = 0; i < 20; i++) {
+            if (!landings.landAndCheckRepeat(i * 50.0, 70, 0, 100 + i * 40L)) paid++;
+        }
+        assertEquals(FarmGuards.Landings.MAX_PER_WINDOW, paid, "at most the quota pays in a minute");
+        assertFalse(landings.landAndCheckRepeat(5000, 70, 0, 100 + 19 * 40L + FarmGuards.Landings.WINDOW_TICKS + 1),
+            "a minute after the run, a landing pays again");
+    }
+
+    @Test
+    void brewingPaysAtMostTheLimitPerMinute() {
+        FarmGuards.Brews brews = new FarmGuards.Brews();
+        int paid = 0;
+        for (int i = 0; i < 40; i++) if (brews.tryPay(1000 + i, 27)) paid++;
+        assertEquals(27, paid, "a wall of stands is capped at the limit");
+        assertTrue(brews.tryPay(1000 + 39 + FarmGuards.Brews.WINDOW_TICKS + 1, 27), "pays again after a minute");
+        FarmGuards.Brews unlimited = new FarmGuards.Brews();
+        for (int i = 0; i < 100; i++) assertTrue(unlimited.tryPay(i, 0), "0 means no limit");
     }
 
     @Test
