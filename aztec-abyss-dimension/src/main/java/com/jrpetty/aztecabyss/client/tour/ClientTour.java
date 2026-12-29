@@ -556,6 +556,16 @@ public final class ClientTour {
         step("console-s4-markers [a real click]").act(mc -> clickAt("Markers"))
                 .until(() -> buttonActive("Publish"), 60).hold(20).shot("9c_s4_console_markers");
         step("console-s3").act(mc -> guiScale(mc, 3)).hold(10);
+        step("creator-art [tour builds something worth a picture]").act(mc -> {
+                    mc.setScreen(null);
+                    mc.options.hideGui = true;
+                    server("creator-art", ClientTour::buildPictureSet);
+                }).hold(160).shot("a2_art_creator");
+        step("creator-art-done").act(mc -> {
+                    mc.options.hideGui = false;
+                    server("console", com.jrpetty.aztecabyss.engine.CreatorConsole::open);
+                })
+                .until(() -> screenIs("CreatorConsoleScreen"), 200).hold(20);
         step("creator-leave").act(mc -> press("Leave the Workshop"))
                 .until(() -> inDimension(Level.OVERWORLD), 600).hold(40);
 
@@ -575,6 +585,25 @@ public final class ClientTour {
         step("published-round").until(() -> com.jrpetty.aztecabyss.engine.EngineArena.active() != null
                         && com.jrpetty.aztecabyss.engine.EngineArena.active().round() >= 1, 1200)
                 .hold(140).shot("58_published_run");
+        step("published-art [tour flies]").act(mc -> mc.options.hideGui = true)
+                .every(5, mc -> server("published-art", sp -> {
+                    var run = com.jrpetty.aztecabyss.engine.EngineArena.active();
+                    if (run != null) {
+                        var b = run.bounds();
+                        sp.getAbilities().mayfly = true;
+                        sp.getAbilities().flying = true;
+                        sp.onUpdateAbilities();
+                        look(sp, (b.minX() + b.maxX() + 1) / 2.0, b.minY() + 9.0, b.maxZ() + 9.0, 180.0F, 6.0F);
+                    }
+                })).hold(100).shot("a3_art_player");
+        step("published-art-done").act(mc -> {
+                    mc.options.hideGui = false;
+                    server("art-done", sp -> {
+                        sp.getAbilities().mayfly = false;
+                        sp.getAbilities().flying = false;
+                        sp.onUpdateAbilities();
+                    });
+                }).hold(5);
         step("published-home [tour banks the run]").act(mc -> server("end-run", sp -> {
                     com.jrpetty.aztecabyss.engine.EngineArena.markOutcome(
                             com.jrpetty.aztecabyss.engine.EngineArena.OUTCOME_EXTRACTED);
@@ -782,6 +811,91 @@ public final class ClientTour {
         com.jrpetty.aztecabyss.engine.BuildTools.setCorner(sp, new BlockPos(x0, y, z0), true);
         com.jrpetty.aztecabyss.engine.BuildTools.setCorner(sp, new BlockPos(x1, y + 4, z1), false);
         look(sp, 16.5, y + 1, z1 + 9.5, 180.0F, 24.0F);
+    }
+
+    /**
+     * A temple gate half way up its scaffolding, for the picture on the portal's
+     * Map Creator tile: the Workshop as it looks once somebody has started.
+     */
+    private static void buildPictureSet(ServerPlayer sp) {
+        ServerLevel shop = sp.serverLevel();
+        var bricks = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState();
+        var mossy = net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+        var dark = net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        var carved = net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
+        var gold = net.minecraft.world.level.block.Blocks.GOLD_BLOCK.defaultBlockState();
+        var red = net.minecraft.world.level.block.Blocks.RED_TERRACOTTA.defaultBlockState();
+        var jade = net.minecraft.world.level.block.Blocks.WARPED_PLANKS.defaultBlockState();
+        var veil = net.minecraft.world.level.block.Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
+        var fire = net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState();
+        // Held up from the start, or each piece would come down as the next went in.
+        var scaffold = net.minecraft.world.level.block.Blocks.SCAFFOLDING.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.ScaffoldingBlock.DISTANCE, 0);
+        int y = 4;
+        int cx = 60;
+        int z = 50;
+        // The court in front.
+        for (int x = cx - 14; x <= cx + 14; x++) {
+            for (int d = 1; d <= 15; d++) {
+                shop.setBlock(new BlockPos(x, y, z + d), Math.floorMod(x * 7 + d * 13, 5) == 0 ? mossy
+                        : (x + d) % 2 == 0 ? bricks : dark, 2);
+            }
+        }
+        // The wall: whole on the left, stepping down to nothing on the right.
+        for (int x = cx - 14; x <= cx + 14; x++) {
+            int top = x <= cx + 5 ? 9 : Math.max(1, 9 - (x - cx - 5));
+            for (int h = 1; h <= top; h++) {
+                boolean band = h == 5 || h == 9;
+                shop.setBlock(new BlockPos(x, y + h, z), band ? (x % 2 == 0 ? red : jade)
+                        : Math.floorMod(x * 31 + h * 17, 7) == 0 ? mossy : bricks, 2);
+            }
+        }
+        // The towers, one finished and one not.
+        for (int side = -1; side <= 1; side += 2) {
+            int tx = cx + side * 8;
+            int top = side < 0 ? 14 : 8;
+            for (int h = 1; h <= top; h++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -1; dz <= 2; dz++) {
+                        boolean corner = Math.abs(dx) == 2;
+                        shop.setBlock(new BlockPos(tx + dx, y + h, z + dz),
+                                h == top ? carved : corner ? dark : h % 4 == 0 ? red : bricks, 2);
+                    }
+                }
+            }
+            if (side < 0) {
+                for (int dx = -2; dx <= 2; dx += 2) {
+                    shop.setBlock(new BlockPos(tx + dx, y + top + 1, z + 2), gold, 2);
+                    shop.setBlock(new BlockPos(tx + dx, y + top + 2, z + 2), fire, 2);
+                }
+            } else {
+                for (int h = 1; h <= 12; h++) {
+                    for (int dx = -3; dx <= 3; dx += 3) {
+                        shop.setBlock(new BlockPos(tx + dx, y + h, z + 3), scaffold, 2);
+                    }
+                }
+                for (int dx = -3; dx <= 3; dx++) {
+                    shop.setBlock(new BlockPos(tx + dx, y + 8, z + 3), scaffold, 2);
+                    shop.setBlock(new BlockPos(tx + dx, y + 12, z + 3), scaffold, 2);
+                }
+            }
+        }
+        // The gate the horde will come through.
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int h = 1; h <= 7; h++) {
+                boolean frame = Math.abs(dx) == 3 || h == 7;
+                shop.setBlock(new BlockPos(cx + dx, y + h, z + (frame ? 1 : 0)), frame ? dark : veil, 2);
+            }
+        }
+        shop.setBlock(new BlockPos(cx, y + 7, z + 2), gold, 2);
+        for (int side = -1; side <= 1; side += 2) {
+            shop.setBlock(new BlockPos(cx + side * 5, y + 1, z + 7), carved, 2);
+            shop.setBlock(new BlockPos(cx + side * 5, y + 2, z + 7), fire, 2);
+        }
+        markerSign(shop, new BlockPos(cx, y + 1, z + 5), "[horde]", "");
+        look(sp, cx + 0.5, y + 7.0, z + 25.5, 180.0F, 2.0F);
+        sp.getAbilities().flying = true;
+        sp.onUpdateAbilities();
     }
 
     private static void markerSign(ServerLevel level, BlockPos pos, String head, String second) {

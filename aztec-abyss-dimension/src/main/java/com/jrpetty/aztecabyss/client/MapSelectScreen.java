@@ -159,7 +159,7 @@ public final class MapSelectScreen extends AbyssScreen {
         addRenderableWidget(new TileButton(left + tileW + GAP, ty, tileW, TILE_H,
                 Component.literal("Player maps"),
                 (g, tile, hot) -> paintTile(g, tile, hot, new ItemStack(Items.WRITABLE_BOOK),
-                        "Player Maps", shelf, 0xFFE08FE0, null),
+                        "Player Maps", shelf, 0xFFE08FE0, "player"),
                 () -> {
                     if (minecraft != null) {
                         minecraft.setScreen(new PlayerMapsScreen(customMaps, this));
