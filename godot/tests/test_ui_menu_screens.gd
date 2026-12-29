@@ -96,7 +96,7 @@ func test_a_new_commander_is_revealed_and_claimed() -> void:
 	U.begin(U.ctx())
 	eq(m.draw(W, H, 0, p), null, "the reveal holds the menu")
 	check(rec.find_text(C.COMMANDERS.marshal.name) != null, "the commander is named")
-	var claim = rec.find_button("Claim")
+	var claim = rec.find_button("Take command")
 	var at := click_center(claim)
 	U.begin(U.ctx(), at.x, at.y, true)
 	m.draw(W, H, 0, p)

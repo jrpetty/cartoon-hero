@@ -50,6 +50,7 @@ const PING_LIFE := 2.4 ## seconds a minimap ping lingers
 const MINIMAP_DOTS_EVERY := 0.1
 
 var minimapBase: GpuLayer = null
+var _shownSelection: Array = []
 var alerts: Array = []
 var pings: Array = []
 var buildMenuOpen := false
@@ -127,15 +128,13 @@ func addPing(x: float, y: float) -> void:
 		pings.pop_front()
 
 
-func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: Array, dt: float,
-		ctrl, attackMoveArmed: bool, spectating: bool = false, placingType = null) -> void:
+func drawTopBar(W: float, world: World, team: int, ctrl, spectating: bool) -> void:
 	var ui := UI.ui
 	var ctx := ui.ctx
 	var PAL: Dictionary = C.PAL
 	var p := world.player(team)
-
 	# ---------------------------------------------------------- top bar --
-	ui.panel(0, 0, W, 34)
+	ui.strip(0, 0, W, 34)
 	if not spectating:
 		var res: Dictionary = p.resources
 		var items := [
@@ -145,22 +144,25 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 		]
 		var x := 14.0
 		for it in items:
-			ui.text(it[0], x, 17, {"size": 15})
-			ui.text(str(it[2]), x + 22, 17, {"size": 14, "color": it[1], "bold": true})
-			x += 92
+			ui.text(it[0], x, 17.5, {"size": 20})
+			ui.text(str(it[2]), x + 32, 17.5, {"size": 16, "color": it[1], "bold": true})
+			x += 96
 		var popBlocked := p.popUsed >= p.popCap
-		ui.text("Pop %s/%s" % [JS.num(p.popUsed), JS.num(p.popCap)], x, 17, {
-			"size": 14,
-			"color": PAL.uiBad if popBlocked else PAL.uiParchment,
-			"bold": popBlocked,
+		ui.text("👥", x, 17.5, {"size": 20})
+		ui.text("%s/%s" % [JS.num(p.popUsed), JS.num(p.popCap)], x + 32, 17.5, {
+			"size": 16,
+			"color": "#ff8a70" if popBlocked else PAL.uiParchment,
+			"bold": true,
 		})
-		x += 110
+		x += 116
 		var ageName: String = C.AGES[p.age].name
-		ui.text(ageName, x, 17, {"size": 14, "color": PAL.uiAccent, "bold": true})
+		SpriteArt.icon(ctx, "age", x - 4, 4, 26, 26)
+		x += 27
+		ui.text(ageName, x, 17.5, {"size": 16, "color": "#ffdc94", "bold": true, "font": "Georgia, serif"})
 		# The Oaths sworn so far, as coloured chips beside the age: this realm's
 		# identity, at a glance.
-		ctx.font = "bold 14px \"Trebuchet MS\", sans-serif"
-		var ox := x + ctx.measureText(ageName).width + 12
+		ctx.font = "bold 16px Georgia, serif"
+		var ox := x + ctx.measureText(ageName).width + 14
 		var chips := Oaths.oathChips(p.oaths)
 		ctx.font = "bold 11.5px \"Trebuchet MS\", sans-serif"
 		var full := 0.0
@@ -183,7 +185,7 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 
 	var mins := floori(world.time / 60)
 	var secs := floori(fmod(world.time, 60))
-	ui.text("%d:%02d" % [mins, secs], W / 2, 17, {"align": "center", "size": 14})
+	ui.text("%d:%02d" % [mins, secs], W / 2, 17.5, {"align": "center", "size": 16, "bold": true})
 
 	# Day/night dial + label.
 	var phase := DayNight.dayPhase(world.time)
@@ -221,6 +223,22 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	# Casters have the caster bar (and Esc / Leave) instead.
 	if not spectating and ui.button("Menu", W - 74, 5, 64, 24, {"size": 13}):
 		ctrl.openMenu()
+
+
+func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: Array, dt: float,
+		ctrl, attackMoveArmed: bool, spectating: bool = false, placingType = null) -> void:
+	var ui := UI.ui
+	var ctx := ui.ctx
+	var PAL: Dictionary = C.PAL
+	var p := world.player(team)
+
+	# The top bar, the command card and the selection panel keep what they drew
+	# (see UI.part); a new selection shows at once.
+	var ids: Array = selection.map(func(e): return e.id)
+	if ids != _shownSelection:
+		_shownSelection = ids
+		ui.poke()
+	ui.part("hud.top", 0, 0, W, 34, 0.15, func(): drawTopBar(W, world, team, ctrl, spectating))
 
 	if attackMoveArmed:
 		ui.text("⚔ ATTACK-MOVE: click a target location", W / 2, 52, {
@@ -269,7 +287,8 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	# ----------------------------------------------------------- minimap --
 	var mmX := 10.0
 	var mmY := H - MINIMAP_SIZE - 10
-	ui.panel(mmX - 4, mmY - 4, MINIMAP_SIZE + 8, MINIMAP_SIZE + 8)
+	Frames.draw(ctx, Frames.SLOT, mmX - 4, mmY - 4, MINIMAP_SIZE + 8, MINIMAP_SIZE + 8)
+	ui.blockPointer(mmX - 4, mmY - 4, MINIMAP_SIZE + 8, MINIMAP_SIZE + 8)
 	if minimapBase != null:
 		ctx.blit(minimapBase.tex, Rect2(0, 0, MINIMAP_SIZE, MINIMAP_SIZE), Rect2(mmX, mmY, MINIMAP_SIZE, MINIMAP_SIZE))
 
@@ -281,7 +300,9 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	var fog: PackedByteArray = world.fog[team]
 	var cellW := float(MINIMAP_SIZE) / world.fogCols
 	var cellH := float(MINIMAP_SIZE) / world.fogRows
-	if retained:
+	if world.revealAll:
+		pass  # nothing is hidden
+	elif retained:
 		_minimapFog(ctx, fog, world.fogCols, world.fogRows, team, mmX, mmY, cellW, cellH, dt)
 	else:
 		ctx.fillStyle = "rgba(8,7,4,0.85)"
@@ -321,6 +342,8 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	ctx.strokeStyle = "rgba(243, 233, 210, 0.9)"
 	ctx.lineWidth = 1
 	ctx.strokeRect(mmX + cam.x * sx - vw / 2, mmY + cam.y * sy - vh / 2, vw, vh)
+
+	Frames.draw(ctx, Frames.FRAME, mmX - 5, mmY - 5, MINIMAP_SIZE + 10, MINIMAP_SIZE + 10)
 
 	# Diplomacy legend (team games only): You / Ally / Enemy swatches.
 	if diplo:
@@ -385,9 +408,10 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	var cardH := CARD_H * (BTN + GAP) + GAP + 8.0
 	var cardX := W - cardW - 10
 	var cardY := H - cardH - 10
-	if not spectating:
-		ui.panel(cardX, cardY, cardW, cardH)
-		drawCommandCard(cardX + 8, cardY + 8, world, team, selection, ctrl)
+	if not spectating and selection.any(func(e): return e.team == team):
+		ui.part("hud.card", cardX, cardY, cardW, cardH, 0.12, func():
+			ui.panel(cardX, cardY, cardW, cardH)
+			drawCommandCard(cardX + 8, cardY + 8, world, team, selection, ctrl))
 
 	# -------------------------------------------------- selection panel --
 	# Works while spectating too (inspect any unit) — kept clear of the right-
@@ -399,8 +423,9 @@ func draw(W: float, H: float, world: World, cam: Camera, team: int, selection: A
 	if selection.size() > 0 and selW > 200:
 		var selH := 104.0
 		var selY := H - selH - 10
-		ui.panel(selX, selY, selW, selH)
-		drawSelectionPanel(selX + 10, selY + 8, selW - 20, world, selection, team, ctrl)
+		ui.part("hud.selection", selX, selY, selW, selH, 0.1, func():
+			ui.panel(selX, selY, selW, selH)
+			drawSelectionPanel(selX + 10, selY + 8, selW - 20, world, selection, team, ctrl))
 
 
 static func _dotColor(world: World, team: int, diplo: bool, e: Entity):
@@ -452,13 +477,12 @@ func _minimapDots(ctx: LayerCtx, world: World, team: int, diplo: bool, mmX: floa
 				if col is String:
 					col = Ctx.parse_color(col)
 				cache[key] = col
-			var s := 3.0 if e.kind == T.Kind.Building else 1.6
+			var s := 4.0 if e.kind == T.Kind.Building else (1.6 if e.kind == T.Kind.Resource else 2.4)
 			RenderingServer.canvas_item_add_rect(dotsItem, Rect2(mmX + e.x * sx - s / 2, mmY + e.y * sy - s / 2, s, s), col, true)
 	ctx.external(dotsItem)
 
 
-## The minimap's fog: the raw fog bytes as a texture, shaded on the GPU the
-## way the TS fills it (every other cell, as a 2×2 block, where unexplored).
+## The minimap's fog: the raw fog bytes as a texture, shaded on the GPU.
 func _minimapFog(ctx: LayerCtx, fog: PackedByteArray, cols: int, rows: int, team: int, mmX: float, mmY: float, cellW: float, cellH: float, dt: float) -> void:
 	if not fogItem.is_valid():
 		fogItem = RenderingServer.canvas_item_create()
@@ -467,6 +491,7 @@ func _minimapFog(ctx: LayerCtx, fog: PackedByteArray, cols: int, rows: int, team
 		sh.code = MINIMAP_FOG_SHADER
 		fogMat.shader = sh
 		RenderingServer.canvas_item_set_material(fogItem, fogMat.get_rid())
+		RenderingServer.canvas_item_set_default_texture_filter(fogItem, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR)
 	fogAge += dt
 	if fogTex == null or fogAge >= 0.12 or fogTeam != team:
 		fogAge = 0.0
@@ -476,46 +501,20 @@ func _minimapFog(ctx: LayerCtx, fog: PackedByteArray, cols: int, rows: int, team
 			fogTex = ImageTexture.create_from_image(img)
 		else:
 			fogTex.update(img)
-		var bw := int(ceil(cols / 2.0)) * 2
-		var bh := int(ceil(rows / 2.0)) * 2
-		fogMat.set_shader_parameter("blocks", Vector2(bw, bh))
-		fogMat.set_shader_parameter("rect_px", Vector2(bw * cellW, bh * cellH))
 		RenderingServer.canvas_item_clear(fogItem)
-		RenderingServer.canvas_item_add_texture_rect(fogItem, Rect2(mmX, mmY, bw * cellW, bh * cellH), fogTex.get_rid())
+		RenderingServer.canvas_item_add_texture_rect(fogItem, Rect2(mmX, mmY, cols * cellW, rows * cellH), fogTex.get_rid())
 	ctx.external(fogItem)
 
 
-## The TS fills every other unexplored cell as a 2×2-cell rect, each one
-## antialiased on its own: where two meet, the shared pixel is covered by both
-## at partial strength, which is the faint grain the minimap fog has. So the
-## shader composites, per pixel, every block its footprint touches, at that
-## block's coverage — 1 − Π(1 − 0.85·coverage) — exactly what the canvas does.
+## Soft-edged: where you have never been is near-black, where you are not
+## looking now is dimmed.
 const MINIMAP_FOG_SHADER := """
 shader_type canvas_item;
-uniform vec2 blocks;   // the rect's size in cells (even)
-uniform vec2 rect_px;  // the rect's size in layout units
 void fragment() {
-	ivec2 size = textureSize(TEXTURE, 0);
-	vec2 p = UV * rect_px;
-	vec2 d = max(fwidth(p), vec2(1e-4));
-	vec2 bsz = 2.0 * rect_px / blocks;
-	vec2 lo = p - 0.5 * d;
-	vec2 hi = p + 0.5 * d;
-	ivec2 b0 = ivec2(floor(lo / bsz));
-	ivec2 b1 = ivec2(floor(hi / bsz));
-	float keep = 1.0;
-	for (int by = b0.y; by <= b1.y; by++) {
-		for (int bx = b0.x; bx <= b1.x; bx++) {
-			ivec2 c = ivec2(bx, by) * 2;
-			if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) continue;
-			if (texelFetch(TEXTURE, c, 0).r > 0.5 / 255.0) continue;
-			vec2 a0 = max(lo, vec2(float(bx), float(by)) * bsz);
-			vec2 a1 = min(hi, vec2(float(bx + 1), float(by + 1)) * bsz);
-			vec2 ov = max(a1 - a0, vec2(0.0));
-			keep *= 1.0 - 0.85 * (ov.x * ov.y) / (d.x * d.y);
-		}
-	}
-	COLOR = vec4(8.0 / 255.0, 7.0 / 255.0, 4.0 / 255.0, 1.0 - keep);
+	float seen = texture(TEXTURE, UV).r * 255.0;  // 0 never, 1 before, 2 now
+	float a = mix(0.96, 0.42, smoothstep(0.25, 0.8, seen));
+	a = mix(a, 0.0, smoothstep(1.2, 1.8, seen));
+	COLOR = vec4(0.045, 0.04, 0.05, a);
 }
 """
 
@@ -535,12 +534,12 @@ func free_gpu() -> void:
 func cost(c: Dictionary) -> String:
 	var parts: Array = []
 	if float(c.get("food", 0)) != 0:
-		parts.append("%sf" % JS.num(c.food))
+		parts.append("🍖%s" % JS.num(c.food))
 	if float(c.get("wood", 0)) != 0:
-		parts.append("%sw" % JS.num(c.wood))
+		parts.append("🪵%s" % JS.num(c.wood))
 	if float(c.get("gold", 0)) != 0:
-		parts.append("%sg" % JS.num(c.gold))
-	return " ".join(parts) if not parts.is_empty() else "free"
+		parts.append("🪙%s" % JS.num(c.gold))
+	return "  ".join(parts) if not parts.is_empty() else "free"
 
 
 func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: Array, ctrl) -> void:
@@ -557,6 +556,16 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 		o.size = opts.get("size", 11)
 		return ui.button(label, bx, by, BTN, BTN, o)
 
+	# What a button shows: a figure, a building, or an icon.
+	var tint: Color = Ctx.parse_color(Palette.teamColor(team).main)
+	var fac = p.faction
+	var unitArt := func(id: String) -> Callable:
+		return func(r: Rect2, a: float): SpriteArt.picture(ui.ctx, SpriteArt.unit(id, fac), r, tint, a, true)
+	var buildArt := func(id: String) -> Callable:
+		return func(r: Rect2, a: float): SpriteArt.picture(ui.ctx, SpriteArt.building(id, fac, 0, p.age), r, tint, a)
+	var iconArt := func(id: String) -> Callable:
+		return func(r: Rect2, a: float): SpriteArt.icon(ui.ctx, id, r.position.x + (r.size.x - r.size.y) / 2, r.position.y, r.size.y, r.size.y, a)
+
 	var villagers: Array = own.filter(func(e): return e.kind == T.Kind.Unit and C.UNITS.has(e.type) and C.UNITS[e.type].get("canBuild", false))
 	var combatUnits: Array = own.filter(func(e): return e.kind == T.Kind.Unit)
 	var building: Entity = null
@@ -570,7 +579,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			if buildCategory == null:
 				# Pick a build category.
 				for cat in BUILD_CATEGORIES:
-					if place.call(cat.label, {"accent": true, "size": 13, "tooltip": [cat.label, cat.hint]}):
+					if place.call(cat.label, {"accent": true, "art": buildArt.call({"economy": "house", "military": "barracks", "defense": "castle"}[cat.id]), "tooltip": [cat.label, cat.hint]}):
 						buildCategory = cat.id
 				if place.call("Close", {"danger": true}):
 					buildMenuOpen = false
@@ -595,23 +604,23 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 					tip.append("Requires %s" % C.BUILDINGS[req].name)
 				tip.append_array(shortfall(p.resources, bcost))
 				tip.append(def.desc)
-				if place.call((def.name as String).split(" ")[0], {"disabled": lockedAge or lockedReq or cantAfford, "tooltip": tip}):
+				if place.call((def.name as String).split(" ")[0], {"disabled": lockedAge or lockedReq or cantAfford, "art": buildArt.call(id), "tooltip": tip}):
 					ctrl.startPlacement(id)
 					buildMenuOpen = false
 					buildCategory = null
 			if place.call("Back", {"danger": true}):
 				buildCategory = null
 			return
-		if place.call("Build", {"accent": true, "tooltip": ["Open the construction menu (B)"]}):
+		if place.call("Build", {"accent": true, "art": iconArt.call("build"), "tooltip": ["Open the construction menu (B)"]}):
 			buildMenuOpen = true
 			buildCategory = null
 
 	if combatUnits.size() > 0:
-		if place.call("Stop", {"tooltip": ["Stop (S)"]}):
+		if place.call("Stop", {"art": iconArt.call("stop"), "tooltip": ["Stop (S)"]}):
 			ctrl.stopSelection()
-		if place.call("Atk Move", {"accent": true, "tooltip": ["Attack-move (A)", "March and engage anything hostile on the way."]}):
+		if place.call("Atk Move", {"accent": true, "art": iconArt.call("attack"), "tooltip": ["Attack-move (A)", "March and engage anything hostile on the way."]}):
 			ctrl.setAttackMoveMode()
-		if place.call("Garrison", {"tooltip": ["Garrison (G)", "Tuck units into the nearest building for cover + extra arrows."]}):
+		if place.call("Garrison", {"art": iconArt.call("garrison"), "tooltip": ["Garrison (G)", "Tuck units into the nearest building for cover + extra arrows."]}):
 			ctrl.garrisonSelection()
 		# Combat stance — highlight the selection's prevailing posture (cycle with Y).
 		var counts := [0, 0, 0, 0, 0]
@@ -644,6 +653,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			if place.call((ab.name as String).split(" ")[0], {
 				"accent": ready.size() > 0,
 				"disabled": ready.size() == 0,
+				"art": unitArt.call(abilityUnit.type),
 				"badge": JS.num(ceil(minCd)) if ready.size() == 0 and minCd > 0 else "",
 				"tooltip": [
 					"%s (Q)" % ab.name,
@@ -693,8 +703,9 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			var queued := 0
 			for b in prodSiblings:
 				queued += b.productionQueue.count("u:%s" % unitId)
-			if place.call((u.name as String).split(" ")[0].substr(0, 7), {
+			if place.call((u.name as String).split(" ")[0], {
 				"accent": u.get("hero", false) and not heroLocked,
+				"art": unitArt.call(unitId),
 				"disabled": lockedAge or heroLocked or not world.canAfford(p.resources, ucost) or p.popUsed + u.pop > p.popCap,
 				"tooltip": tip,
 				"badge": str(queued) if queued > 0 else "",
@@ -716,7 +727,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			if next.requiresCount > 0:
 				tip.append("Build any %s (%s/%s): %s" % [JS.num(next.requiresCount), JS.num(prog.have), JS.num(prog.need), ", ".join(reqNames)])
 			tip.append("Choose one of three Oaths: a lasting bonus, and for some a unit only you can train.")
-			if place.call("%s Age" % next.short, {"accent": true, "disabled": aging, "tooltip": tip}):
+			if place.call("%s Age" % next.short, {"accent": true, "disabled": aging, "art": iconArt.call("age"), "tooltip": tip}):
 				oathPicker.open(building)
 		# Research housed in this building (Blacksmith combat techs, eco techs
 		# at the Mill / Lumber Camp / Mining Camp, etc.).
@@ -730,8 +741,9 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 				tip.append("Requires %s" % C.AGES[up.age].name)
 			tip.append_array(shortfall(p.resources, tc))
 			tip.append(up.desc)
-			if place.call((up.name as String).split(" ")[0].substr(0, 7), {
+			if place.call((up.name as String).split(" ")[0], {
 				"disabled": p.age < up.age or not world.canAfford(p.resources, tc),
+				"art": iconArt.call("research"),
 				"tooltip": tip,
 			}):
 				ctrl.research(building, upId)
@@ -759,6 +771,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 		if building.type == "gate":
 			if place.call("Close Gate" if building.gateOpen else "Open Gate", {
 				"accent": true,
+				"art": buildArt.call("gate"),
 				"tooltip": [
 					"Bar the gate shut" if building.gateOpen else "Swing the gate open",
 					"Otherwise it opens for your troops and shuts when foes draw near.",
@@ -771,6 +784,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			if place.call("Reseed ✓" if p.autoReseed else "Reseed ✗", {
 				"accent": p.autoReseed,
 				"size": 10,
+				"art": buildArt.call("farm"),
 				"tooltip": [
 					"Auto-reseed farms",
 					"A spent field is re-sown on the same ground whenever the wood is there." if p.autoReseed \
@@ -780,7 +794,7 @@ func drawCommandCard(x0: float, y0: float, world: World, team: int, selection: A
 			}):
 				ctrl.setAutoReseed(not p.autoReseed)
 		if building.garrison.size() > 0:
-			if place.call("Eject %d" % building.garrison.size(), {"tooltip": ["Ungarrison all units (G)"]}):
+			if place.call("Eject %d" % building.garrison.size(), {"art": iconArt.call("garrison"), "tooltip": ["Ungarrison all units (G)"]}):
 				ctrl.ungarrison(building)
 
 
@@ -790,27 +804,32 @@ func drawSelectionPanel(x: float, y: float, w: float, world: World, selection: A
 	var PAL: Dictionary = C.PAL
 	if selection.size() == 1:
 		var e: Entity = selection[0]
+		# Its portrait, on the left.
+		Frames.draw(ctx, Frames.SLOT, x - 1, y - 1, 90, 90)
+		drawFace(world, e, Rect2(x + 5, y + 5, 78, 78))
+		x += 102
+		w -= 102
 		var def = C.UNITS.get(e.type) if e.kind == T.Kind.Unit else null
 		var bdef = C.BUILDINGS.get(e.type) if e.kind == T.Kind.Building else null
 		var name: String = def.name if def != null else (bdef.name if bdef != null else e.type)
 		var rarity = Draw.rarityByIndex(e.variantRarity) if e.kind == T.Kind.Unit and e.team == team else null
-		ui.text(name, x, y + 10, {"size": 16, "bold": true, "color": PAL.uiAccent})
+		ui.text(name, x, y + 10, {"size": 18, "bold": true, "color": "#ffdc94", "font": "Georgia, serif"})
 		if rarity != null and int(rarity.index) > 0:
 			ui.text(rarity.name, x + ctx.measureText(name).width + 26, y + 10, {"size": 12, "color": rarity.color, "bold": true})
 		ui.bar(x, y + 26, minf(w, 220), 8, e.hp / e.maxHp, PAL.uiGood if e.hp / e.maxHp > 0.4 else PAL.uiBad)
 		ui.text("%s / %s" % [JS.num(ceil(e.hp)), JS.num(e.maxHp)], x + minf(w, 220) + 10, y + 30, {"size": 12})
 		var line := ""
 		if def != null:
-			line = "⚔ %s   🛡 %s   %s   👟 %s" % [JS.num(e.attack), JS.num(e.armor), ("🎯 %s" % JS.num(e.range)) if def.get("ranged", false) else "melee", JS.num(JS.round(e.speed))]
+			line = "⚔ %s   🛡 %s   %s   👟 %s" % [JS.num(e.attack), JS.num(e.armor), ("Range %s" % JS.num(e.range)) if def.get("ranged", false) else "melee", JS.num(JS.round(e.speed))]
 		elif bdef != null:
 			if e.buildState != T.BuildState.Done:
 				line = "Under construction — %s%%" % JS.num(JS.round(e.buildProgress * 100))
 			elif float(bdef.attack) > 0:
-				line = "⚔ %s   🎯 %s   Garrison %d/%s" % [JS.num(bdef.attack), JS.num(bdef.range), e.garrison.size(), JS.num(bdef.garrisonCap)]
+				line = "⚔ %s   Range %s   Garrison %d/%s" % [JS.num(bdef.attack), JS.num(bdef.range), e.garrison.size(), JS.num(bdef.garrisonCap)]
 			elif e.garrison.size() > 0:
 				line = "Garrison %d/%s" % [e.garrison.size(), JS.num(bdef.garrisonCap)]
 		if line != "":
-			ui.text(line, x, y + 50, {"size": 13})
+			ui.text(line, x, y + 50, {"size": 14})
 
 		# Veterancy. The chevrons over a unit's head say it has *a* rank; they
 		# can't say which, how it was earned, or how close the next one is —
@@ -842,56 +861,73 @@ func drawSelectionPanel(x: float, y: float, w: float, world: World, selection: A
 			var own := e.team == team
 			var item0: String = e.productionQueue[0]
 			var total := world.itemTime(item0)
-			var qw := 62.0
-			var qh := 22.0
+			var qw := 40.0
+			var qh := 34.0
 			var maxN := maxi(1, floori((w + 4) / (qw + 4)))
 			var shown: Array = e.productionQueue.slice(0, maxN)
 			for i in shown.size():
 				var item: String = shown[i]
 				var qx := x + i * (qw + 4)
-				var qy := y + 60
+				var qy := y + 55
 				var full: String = nameOf.call(item)
 				var short: String = full.trim_prefix("Advancing ").split(" ")[0].substr(0, 8)
-				if own and ui.button(short, qx, qy, qw, qh, {"size": 10.5, "accent": i == 0,
+				var tint: Color = Ctx.parse_color(Palette.teamColor(e.team).main)
+				var fac = world.player(e.team).faction
+				var art := func(r: Rect2, a: float):
+					if item.begins_with("u:"):
+						SpriteArt.picture(ctx, SpriteArt.unit(item.substr(2), fac), r, tint, a, true)
+					else:
+						SpriteArt.icon(ctx, "age" if item == "a:age" else "research", r.position.x + (r.size.x - r.size.y) / 2, r.position.y, r.size.y, r.size.y, a)
+				if own and ui.button(short, qx, qy, qw, qh, {"size": 10.5, "accent": i == 0, "art": art, "bare": true,
 						"tooltip": [full, "In progress" if i == 0 else "Queued (%d)" % (i + 1), "Click to cancel — the cost is refunded."]}):
 					ctrl.cancelProduction(e, i)
 				elif not own:
 					ui.text(short, qx + 4, qy + 15, {"size": 10.5, "color": "#bdb49a"})
 				if i == 0:
-					ui.bar(qx + 3, qy + qh - 5, qw - 6, 3, 1 - e.productionTime / total, "#ffe9b0", "rgba(0,0,0,0.4)")
+					ui.bar(qx + 3, qy + qh - 6, qw - 6, 4, 1 - e.productionTime / total, "#ffe9b0", "rgba(0,0,0,0.4)")
 			if e.productionQueue.size() > maxN:
-				ui.text("+%d" % (e.productionQueue.size() - maxN), x + maxN * (qw + 4), y + 76, {"size": 12, "color": "#bdb49a"})
+				ui.text("+%d" % (e.productionQueue.size() - maxN), x + maxN * (qw + 4), y + 72, {"size": 12, "color": "#bdb49a"})
 	else:
-		# Multi-select: count chips by type.
+		# Multi-select: a portrait per type, with how many.
 		var counts := {}
+		var first := {}
 		for e in selection:
 			counts[e.type] = counts.get(e.type, 0) + 1
-		ui.text("%d selected" % selection.size(), x, y + 10, {"size": 15, "bold": true, "color": PAL.uiAccent})
+			if not first.has(e.type):
+				first[e.type] = e
+		ui.text("%d selected" % selection.size(), x, y + 8, {"size": 16, "bold": true, "color": "#ffdc94", "font": "Georgia, serif"})
+		var many := counts.size()
+		var cw := minf(66, (w + 6) / many - 6)
 		var cx := x
-		var cy := y + 34
+		var cy := y + 22
 		for type in counts:
 			var n: int = counts[type]
 			var ud = C.UNITS.get(type)
 			var bd = C.BUILDINGS.get(type)
 			var name: String = ud.name if ud != null else (bd.name if bd != null else type)
-			var label := "%s ×%d" % [name, n]
-			ctx.font = "13px 'Trebuchet MS', sans-serif"
-			var cw := ctx.measureText(label).width + 18
-			if cx + cw > x + w:
-				cx = x
-				cy += 26
-			var hov := counts.size() > 1 and ui.hit(cx, cy - 11, cw, 22)
-			ctx.fillStyle = "rgba(255,233,176,0.18)" if hov else "rgba(255,255,255,0.07)"
-			ctx.beginPath()
-			ctx.roundRect(cx, cy - 11, cw, 22, 11)
-			ctx.fill()
-			var o := {"size": 13}
-			if hov:
-				o.color = "#ffe9b0"
-			ui.text(label, cx + 9, cy, o)
-			if hov:
+			var hov := many > 1 and ui.hit(cx, cy, cw, 66)
+			Frames.draw(ctx, Frames.BUTTON_HOVER if hov else Frames.SLOT, cx, cy, cw, 66)
+			drawFace(world, first[type], Rect2(cx + 4, cy + 4, cw - 8, 56))
+			if cw > 24:
+				for o in [[1, "rgba(0,0,0,0.9)"], [0, "#fff0cc"]]:
+					ui.text("×%d" % n, cx + cw - 6 + o[0], cy + 55 + o[0], {"size": 15, "bold": true, "align": "right", "color": o[1]})
+			if ui.hit(cx, cy, cw, 66):
 				ui.pointerConsumed = true
-				ui.tooltip([name, "Click: select only these", "Shift+click: drop these from the selection"])
-				if ui.clicked:
+				ui.tooltip([name + " ×%d" % n] + (["Click: select only these", "Shift+click: drop these from the selection"] if many > 1 else []))
+				if hov and ui.clicked:
 					ctrl.narrowSelection(type, shiftHeld)
-			cx += cw + 8
+			cx += cw + 6
+
+
+## An entity's portrait in a box, in its realm's looks and colours.
+func drawFace(world: World, e: Entity, box: Rect2) -> void:
+	var ctx := UI.ui.ctx
+	var pl = world.player(e.team) if e.team >= 0 else null
+	var fac = pl.faction if pl != null else null
+	var tint: Color = Ctx.parse_color(Palette.teamColor(e.team).main)
+	if e.kind == T.Kind.Unit:
+		SpriteArt.picture(ctx, SpriteArt.unit(e.type, fac), box, tint, 1.0, true)
+	elif e.kind == T.Kind.Building:
+		SpriteArt.picture(ctx, SpriteArt.building(e.type, fac, e.id, pl.age if pl != null else 0, e.gateOpen), box, tint)
+	else:
+		SpriteArt.icon(ctx, {"tree": "wood", "gold_mine": "gold"}.get(e.type, "food"), box.position.x + 8, box.position.y + 8, box.size.x - 16, box.size.y - 16)

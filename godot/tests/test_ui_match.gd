@@ -232,7 +232,7 @@ func test_hud_command_card_trains_from_the_town_centre() -> void:
 	var ctrl := FakeController.new()
 	var tc := tcOf(w, 0)
 	var buttons := hudFrame(hud, w, [tc], ctrl, 0, 0, false)
-	var vil = buttons.filter(func(b): return b.label == "Village").front()
+	var vil = buttons.filter(func(b): return b.label == "Villager").front()
 	check(vil != null, "a Villager button on the Town Centre's card")
 	check(buttons.any(func(b): return (b.label as String).ends_with("Age")), "and the age advance")
 	hudFrame(hud, w, [tc], ctrl, vil.x + 5, vil.y + 5, true)

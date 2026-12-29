@@ -653,10 +653,63 @@ static func _parse_font(css: String) -> Variant:
 	return [px, fams, weight, italic]
 
 
+## The game's own lettering, bundled in assets/fonts (all under the SIL Open
+## Font License) so it looks the same on every machine: Cinzel for the great
+## titles, Alegreya for headings, Fira Sans Condensed for everything read
+## small. They stand in for the TS's Georgia and Trebuchet MS.
+const FONTS := "res://assets/fonts/"
+const TITLE_PX := 25.0
+
+
+static func _own_font(spec: Array) -> Font:
+	var fams: PackedStringArray = spec[1]
+	var first := fams[0].to_lower()
+	var files: Array
+	if first == "georgia":
+		if spec[3]:
+			files = ["alegreya-latin-500-italic"]
+		elif spec[2] >= 600 and spec[0] >= TITLE_PX:
+			files = ["cinzel-latin-700-normal", "cinzel-latin-ext-700-normal"]
+		elif spec[2] >= 600:
+			files = ["alegreya-latin-700-normal", "alegreya-latin-ext-700-normal"]
+		else:
+			files = ["alegreya-latin-500-normal"]
+	elif first == "trebuchet ms" or first == "sans-serif" or first == "system-ui":
+		if spec[3]:
+			files = ["fira-sans-condensed-latin-400-italic"]
+		elif spec[2] >= 600:
+			files = ["fira-sans-condensed-latin-600-normal", "fira-sans-condensed-latin-ext-600-normal"]
+		else:
+			files = ["fira-sans-condensed-latin-400-normal", "fira-sans-condensed-latin-ext-400-normal"]
+	else:
+		return null
+	var f = _sysfont_cache.get(files[0])
+	if f == null:
+		var path: String = FONTS + files[0] + ".woff2"
+		if not ResourceLoader.exists(path):
+			return null
+		f = FontVariation.new()
+		f.base_font = load(path)
+		var more: Array[Font] = []
+		if files.size() > 1:
+			more.append(load(FONTS + files[1] + ".woff2"))
+		# Signs the lettering lacks (arrows, stars, swords) come from the system.
+		var sys := SystemFont.new()
+		sys.font_names = PackedStringArray(["Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", "Noto Sans Symbols2", "Noto Sans Symbols", "sans-serif"])
+		sys.font_weight = spec[2]
+		more.append(sys)
+		f.fallbacks = more
+		_sysfont_cache[files[0]] = f
+	return f
+
+
 ## The Godot font for a parsed spec: a SystemFont with the CSS families (and
 ## sensible fallbacks), one object per (families, weight, style).
 static func font_for(spec: Array) -> Font:
 	var fams: PackedStringArray = spec[1]
+	var own := _own_font(spec)
+	if own != null:
+		return own
 	var key := "%s|%d|%s" % [",".join(fams), spec[2], spec[3]]
 	var f = _sysfont_cache.get(key)
 	if f != null:
@@ -2716,6 +2769,21 @@ func drawImage(img: Texture2D, a: float, b: float, c = null, d = null, e = null,
 func blit(tex: RID, src: Rect2, dst: Rect2, modulate: Color = Color.WHITE) -> void:
 	modulate.a *= globalAlpha
 	_blit(tex, src, dst, modulate, false)
+
+
+## A nine-patch: region `src` of a texture over `dst`, its edges (`m`: left,
+## top, right, bottom, in texture pixels) kept at `k` user units a pixel and
+## only its middle stretched.
+func nine(tex: RID, src: Rect2, dst: Rect2, m: Vector4, k: float, modulate: Color = Color.WHITE) -> void:
+	if measure_only:
+		_grow_bounds(_xf * _rect_poly(dst))
+		return
+	modulate.a *= globalAlpha
+	var seg := _segment(false)
+	RenderingServer.canvas_item_add_set_transform(seg, _xf * Transform2D(0.0, Vector2(k, k), 0.0, dst.position))
+	RenderingServer.canvas_item_add_nine_patch(seg, Rect2(Vector2.ZERO, dst.size / k), src, tex, Vector2(m.x, m.y), Vector2(m.z, m.w),
+		RenderingServer.NINE_PATCH_STRETCH, RenderingServer.NINE_PATCH_STRETCH, true, modulate)
+	RenderingServer.canvas_item_add_set_transform(seg, Transform2D.IDENTITY)
 
 
 ## Blit from a texture holding premultiplied alpha (what a transparent 2D

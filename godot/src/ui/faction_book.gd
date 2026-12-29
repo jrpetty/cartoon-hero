@@ -56,16 +56,7 @@ func draw(W: float, H: float, time: float, profile: Profile, dt: float = 1.0 / 6
 	var PRICE := Profile.FACTION_PRICE
 
 	# Backdrop: dark parchment with a warm light from above.
-	var bg := ctx.createLinearGradient(0, 0, 0, H)
-	bg.addColorStop(0, "#241b10")
-	bg.addColorStop(1, "#110c06")
-	ctx.fillStyle = bg
-	ctx.fillRect(0, 0, W, H)
-	var glow := ctx.createRadialGradient(W / 2, -H * 0.2, 10, W / 2, -H * 0.2, H * 1.1)
-	glow.addColorStop(0, "rgba(255,200,120,0.14)")
-	glow.addColorStop(1, "rgba(255,200,120,0)")
-	ctx.fillStyle = glow
-	ctx.fillRect(0, 0, W, H)
+	Screens.drawMenuBackground(W, H, time, 0.72)
 
 	var outer := minf(W - 48, 1320)
 	var x0 := JS.round(W / 2 - outer / 2)
@@ -173,9 +164,7 @@ func listCard(f: Dictionary, x: float, y: float, w: float, h: float, profile: Pr
 	var sel: bool = selected == f.id
 	if ui.button("", x, y, w, h, {"accent": sel, "tooltip": [f.name, f.era, f.tagline]}):
 		pick(f.id)
-	ctx.fillStyle = f.color
-	ctx.fillRect(x + 1, y + 8, 4, h - 16)
-	soldier(f, x + 36, y + h * 0.62, 1.7, time)
+	SpriteArt.icon(ctx, "emblem." + String(f.id), x + 9, y + h / 2 - 27, 54, 54)
 	ui.text(f.name, x + 70, y + 26, {"size": 16, "bold": true, "color": "#fff0cc" if sel else f.color, "font": "Georgia, serif"})
 	ui.text(f.era, x + 70, y + 44, {"size": 11.5, "color": "#c9bea3"})
 	ui.text(CURVE[f.curve], x + 70, y + 62, {"size": 11, "color": "#8f8770"})
@@ -199,16 +188,11 @@ func page(f: Dictionary, x: float, y: float, w: float, profile: Profile, time: f
 	ui.panel(x, y, w, heroH)
 	var dioW := minf(360, w * 0.42)
 	var dx := x + w - dioW - 10
-	var dg := ctx.createLinearGradient(0, y + 10, 0, y + heroH - 10)
-	dg.addColorStop(0, Palette.shade(PAL.grass, 0.08))
-	dg.addColorStop(1, Palette.shade(PAL.grassDark, -0.1))
-	ctx.fillStyle = dg
-	ctx.beginPath()
-	ctx.roundRect(dx, y + 10, dioW, heroH - 20, 8)
-	ctx.fill()
+	# A clearing in the valley: a piece of the menu's painting behind them.
+	ctx.blit(SpriteArt.painting.get_rid(), Rect2(980, 1440 - 1180.0 * (heroH - 20) / dioW - 40, 1180, 1180.0 * (heroH - 20) / dioW), Rect2(dx, y + 10, dioW, heroH - 20), Color(0.92, 0.92, 0.9))
 	ctx.save()
 	ctx.beginPath()
-	ctx.roundRect(dx, y + 10, dioW, heroH - 20, 8)
+	ctx.rect(dx, y + 10, dioW, heroH - 20)
 	ctx.clip()
 	townCentre(f, dx + dioW * 0.34, y + heroH * 0.62, time)
 	soldier(f, dx + dioW * 0.72, y + heroH * 0.74, 2.4, time)
@@ -216,6 +200,8 @@ func page(f: Dictionary, x: float, y: float, w: float, profile: Profile, time: f
 	if own.size() > 0 and own[0]:
 		unit(f, own[0], dx + dioW * 0.88, y + heroH * 0.66, 2.1, time)
 	ctx.restore()
+	Frames.draw(ctx, Frames.FRAME, dx - 3, y + 7, dioW + 6, heroH - 14)
+	SpriteArt.icon(ctx, "emblem." + String(f.id), dx - 92, y + 14, 84, 84)
 	var tw := w - dioW - 44
 	ui.text(f.name, x + 22, y + 44, {"size": 32, "bold": true, "color": f.color, "font": "Georgia, serif"})
 	ui.text(f.era, x + 24, y + 68, {"size": 14, "color": "#d8cdb4"})

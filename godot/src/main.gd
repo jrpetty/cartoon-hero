@@ -167,6 +167,7 @@ var gameSpeed := 1.0 # 0.5 / 1 / 2 / 3
 var idleVillIndex := 0
 var matchOverTimer := -1.0
 var playerWon := false
+var workTimer := 0.0  ## until the next stroke of work is heard
 var combatHeat := 0.0 # 0..1 battle intensity, drives combat music
 var matchRewards = null
 var matchWon := false
@@ -335,8 +336,10 @@ func _exit_tree() -> void:
 	Draw.setTeamColorResolver(null)
 	renderer.free_gpu()
 	hud.free_gpu()
+	UI.ui.free_parts()
 	# Static textures and shaders, released now rather than at script unload.
 	SpriteArt.free_all()
+	Frames.free_all()
 	WorldSprites._quad = null
 	WorldSprites._shaders.clear()
 	Ground._bake = null
@@ -426,7 +429,7 @@ func wireInput() -> void:
 			frameClick = {"x": box.x1, "y": box.y1}
 	input.onWheel = func(x: float, y: float, delta: float) -> void:
 		if state == "match":
-			camera.zoomAt(x, y, 0.88 if delta > 0 else 1.14)
+			camera.glideZoom(x, y, 0.86 if delta > 0 else 1.165)
 		else:
 			# Screens that zoom (the map editor) read this off the frame input.
 			frameWheel = delta
@@ -445,6 +448,7 @@ func _mods() -> Dictionary:
 
 
 func handleKey(key: String) -> void:
+	UI.ui.poke()  # whatever it does, the interface shows it at once
 	# Fullscreen works on every screen, so it is checked before any screen
 	# gets the key — except a rebind in progress, which owns every chord.
 	if not (state == "settings" and settingsScreen != null and settingsScreen.isListening()):
@@ -1434,19 +1438,9 @@ func drawControlGroups(W: float, H: float) -> void:
 		var hover := ui.mx >= x and ui.mx <= x + chipW and ui.my >= y and ui.my <= y + chipH
 		# A chip is "active" if its members are exactly the current selection.
 		var active := live.size() == selSet.size() and live.all(func(id): return selSet.has(id))
-		ctx.fillStyle = Palette.withAlpha(PAL.uiAccent, 0.85) if active else ("rgba(40,32,20,0.95)" if hover else "rgba(20,16,10,0.85)")
-		ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 1.0 if active else 0.4)
-		ctx.lineWidth = 1
-		ctx.fillRect(x, y, chipW, chipH)
-		ctx.strokeRect(x, y, chipW, chipH)
-		ctx.fillStyle = "#1a1208" if active else PAL.uiAccent
-		ctx.font = "bold 12px sans-serif"
-		ctx.textAlign = "left"
-		ctx.fillText(str(g), x + 5, y + 15)
-		ctx.fillStyle = "#1a1208" if active else "#e7ddc4"
-		ctx.font = "11px sans-serif"
-		ctx.textAlign = "right"
-		ctx.fillText(str(live.size()), x + chipW - 5, y + 15)
+		Frames.draw(ctx, (Frames.ACCENT if active else Frames.BUTTON) + (1 if hover else 0), x, y, chipW, chipH)
+		ui.text(str(g), x + 6, y + chipH / 2 + 0.5, {"size": 13, "bold": true, "color": "#fff3d0" if active else "#e8c060"})
+		ui.text(str(live.size()), x + chipW - 6, y + chipH / 2 + 0.5, {"size": 12, "align": "right", "color": "#fff3d0" if active else "#e7ddc4"})
 		if hover and frameClick != null and not ui.pointerConsumed:
 			ui.pointerConsumed = true
 			select(live)
@@ -1559,15 +1553,9 @@ func _chip(label: String, x: float, y: float, w: float, h: float, active: bool, 
 	var ui := UI.ui
 	var PAL: Dictionary = C.PAL
 	var hover := ui.mx >= x and ui.mx <= x + w and ui.my >= y and ui.my <= y + h
-	ctx.fillStyle = Palette.withAlpha(PAL.uiAccent, 0.9) if active else ("rgba(54,42,24,0.96)" if hover else "rgba(18,14,9,0.72)")
-	ctx.fillRect(x, y, w, h)
-	ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 1.0 if active else 0.35)
-	ctx.lineWidth = 1
-	ctx.strokeRect(x, y, w, h)
-	ctx.fillStyle = "#1a1208" if active else ("#f0a878" if danger else PAL.uiParchment)
-	ctx.font = "bold 12px sans-serif"
-	ctx.textAlign = "center"
-	ctx.fillText(label, x + w / 2, y + h / 2 + 4)
+	Frames.draw(ctx, (Frames.ACCENT if active else Frames.BUTTON) + (1 if hover else 0), x, y, w, h)
+	ui.text(label, x + w / 2, y + h / 2 + 0.5, {"align": "center", "size": 13, "bold": true,
+		"color": "#fff3d0" if active else ("#f0a878" if danger else PAL.uiParchment)})
 	var clicked := false
 	if hover and frameClick != null and not ui.pointerConsumed:
 		ui.pointerConsumed = true
@@ -1874,6 +1862,26 @@ func shakeAt(x: float, y: float, amount: float) -> void:
 		renderer.addShake(amount * (1.0 - far * 0.8))
 
 
+## Axes on trees, picks on stone and hammers on scaffolds, for what is worked
+## in view: a few at a time, softly, louder the closer you look.
+func _workSounds(dt: float) -> void:
+	workTimer -= dt
+	if workTimer > 0.0 or ingameMenu:
+		return
+	workTimer = 0.16 + randf() * 0.2
+	var near := clampf((camera.zoom - 0.35) / 0.9, 0.15, 1.0)
+	if not renderer.figures.heard.is_empty():
+		var h: Array = renderer.figures.heard.pick_random()
+		renderer.figures.heard.clear()
+		audio.playAt("chop" if h[2] == "tree" else "pick", camera.worldToScreenX(h[0]), camera.worldToScreenY(h[1]), 0.55 * near)
+	elif randf() < 0.35:
+		var sites: Array = renderer.figures.picked.filter(func(e): return e.alive and e.kind == T.Kind.Building \
+			and e.buildState == T.BuildState.UnderConstruction and e.buildProgress > 0.0 and world.visibleTo(me, e))
+		if not sites.is_empty():
+			var e: Entity = sites.pick_random()
+			audio.playAt("build", camera.worldToScreenX(e.x), camera.worldToScreenY(e.y), 0.5 * near)
+
+
 func handleEvents(events: Array) -> void:
 	var PAL: Dictionary = C.PAL
 	var sfx := func(name: String, key: String, cd: float = 0.08) -> void:
@@ -1881,6 +1889,12 @@ func handleEvents(events: Array) -> void:
 		if time - last > cd:
 			sfxCooldown[key] = time
 			audio.play(name)
+	# A sound at the place it happened; what the fog hides is not heard either.
+	var at := func(name: String, ev: Dictionary, seen: bool, key: String, cd: float, gain: float = 1.0) -> void:
+		var last: float = sfxCooldown.get(key, -99.0)
+		if seen and time - last > cd:
+			sfxCooldown[key] = time
+			audio.playAt(name, camera.worldToScreenX(ev.x), camera.worldToScreenY(ev.y), gain * lerpf(0.6, 1.0, clampf(camera.zoom, 0.0, 1.0)))
 	var heat := {"sword": 0.06, "bow": 0.03, "siege": 0.12, "death": 0.1, "collapse": 0.15}
 	var fx := renderer.fx
 	for ev in events:
@@ -1892,13 +1906,13 @@ func handleEvents(events: Array) -> void:
 			combatHeat = minf(1, combatHeat + heat[kind])
 		match kind:
 			"sword":
-				sfx.call("sword", "sword")
+				at.call("sword", ev, seen, "sword", 0.055)
 				if seen:
 					fx.clash(ev.x, ev.y)
 			"bow":
-				sfx.call("bow", "bow")
+				at.call("bow", ev, seen, "bow", 0.05)
 			"arrowHit":
-				sfx.call("arrowHit", "arrowHit")
+				at.call("arrowHit", ev, seen, "arrowHit", 0.06)
 				if seen:
 					fx.arrow_hit(ev.x, ev.y)
 			"hit":
@@ -1906,18 +1920,18 @@ func handleEvents(events: Array) -> void:
 					var friendly: bool = ev.team == me
 					renderer.addFloater(ev.x, ev.y, str(data), "#fff0c0" if friendly else "#ff9a8a", 13)
 			"siege":
-				sfx.call("siege", "siege", 0.2)
+				at.call("siege", ev, seen, "siege", 0.09)
 				if seen:
 					fx.blast(ev.x, ev.y)
 					shakeAt(ev.x, ev.y, 4)
 			"death":
-				sfx.call("death", "death", 0.14)
+				at.call("death", ev, seen, "death", 0.07)
 				if seen:
 					var look := renderer.lookOf(ev.team)
 					var ut := str(data) if data != null else "militia"
 					fx.death(ev.x, ev.y, SpriteArt.unit(ut, look[0]), look[1], WorldSprites.MOUNTED.has(ut), WorldSprites.MACHINE.has(ut))
 			"collapse":
-				sfx.call("collapse", "collapse", 0.3)
+				at.call("collapse", ev, seen, "collapse", 0.15)
 				if seen:
 					var look := renderer.lookOf(ev.team)
 					var bt := str(data) if data != null else "house"
@@ -1925,7 +1939,7 @@ func handleEvents(events: Array) -> void:
 					fx.collapse(ev.x, ev.y, SpriteArt.building(bt, look[0]), look[1], tiles * C.TILE / 2.0)
 					shakeAt(ev.x, ev.y, 3.0 * tiles)
 			"build":
-				sfx.call("build", "build", 0.4)
+				at.call("build", ev, seen, "build", 0.3)
 			"complete":
 				if seen:
 					var done = C.BUILDINGS.get(str(data)) if data != null else null
@@ -1983,8 +1997,7 @@ func handleEvents(events: Array) -> void:
 						break
 				if seen:
 					fx.power(ev.x, ev.y, Color(col))
-				if ev.team == me:
-					sfx.call("command", "ability", 0.1)
+				at.call("power", ev, seen, "ability", 0.15)
 			"deposit":
 				pass
 			"spawn":
@@ -2061,7 +2074,8 @@ func frameBody(dt: float) -> void:
 	else:
 		# Out-of-match screens are pure interface, so the whole block draws
 		# through the interface scale.
-		audio.updateMusic(dt, true)
+		audio.updateMusic(dt, true, 0.0, state != "warband")
+		audio.updateAir(dt, 0.0, 0.0, 0.0)
 		var uis := uiScale()
 		var UW := W / uis
 		var UH := H / uis
@@ -2469,6 +2483,9 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 
 	# Day/night cycle (deterministic off sim time; drives sky tint + vision).
 	renderer.dayPhase = DayNight.dayPhase(w.time)
+	audio.updateAir(dt, DayNight.nightAmount(renderer.dayPhase), 1.0 if weather.type == "rain" and settings.weather else 0.0,
+		(0.3 if ingameMenu else 1.0) * (1.0 - combatHeat * 0.6))
+	_workSounds(dt)
 
 	# Damaged buildings smoke and burn; sites being built kick up dust.
 	smokeTimer -= dt
@@ -2714,7 +2731,7 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 		if w.winner != null and matchOverTimer < 0 and replay == null:
 			matchOverTimer = 8.0
 			hud.addAlert("🏆 %s wins the battle!" % teamLabel(w.winner))
-			audio.play("levelup")
+			audio.play("victory")
 		if matchOverTimer > 0:
 			matchOverTimer -= dt
 			if matchOverTimer <= 0:
@@ -2734,10 +2751,7 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 			# Win if your alliance is the last standing (and you're still in it).
 			playerWon = w.winner != null and w.areAllied(w.winner, me) and not playerOut
 			hud.addAlert("🏆 The last enemy is broken!" if playerWon else "💀 Your last building has fallen…")
-			if playerWon:
-				audio.play("levelup")
-			else:
-				audio.play("collapse")
+			audio.play("victory" if playerWon else "defeat")
 		if matchOverTimer > 0:
 			matchOverTimer -= dt
 			if matchOverTimer <= 0:
@@ -2792,11 +2806,9 @@ func _moveCamera(dt: float, W: float, H: float) -> void:
 			dy -= 1
 		if input.my > H - edge:
 			dy += 1
-	if dx != 0 or dy != 0:
-		var l := JS.hypot(dx, dy)
-		if l == 0:
-			l = 1
-		camera.pan((dx / l) * camSpeed * dt, (dy / l) * camSpeed * dt)
+	var l := maxf(1.0, JS.hypot(dx, dy))
+	camera.drive((dx / l) * camSpeed, (dy / l) * camSpeed, dt)
+	camera.step(dt)
 	# Hold the middle button and drag to grab the map.
 	if input.middleDown and middleLast != null:
 		camera.pan(-(input.mx - middleLast.x) / camera.zoom, -(input.my - middleLast.y) / camera.zoom)
@@ -3160,11 +3172,7 @@ func drawPlacementPanel(W: float, H: float) -> void:
 		x = input.mx - w - 16
 	if y + h > H - 8:
 		y = input.my - h - 12
-	ctx.fillStyle = "rgba(12,9,5,0.86)"
-	ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.fill()
-	ctx.strokeStyle = Palette.withAlpha(PAL.uiBad, 0.6) if info.problem != null else Palette.withAlpha(PAL.uiAccent, 0.4)
-	ctx.lineWidth = 1
-	ctx.stroke()
+	Frames.draw(ctx, Frames.TIP, x, y, w, h)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		ui.text(r.text, x + 10, y + 20 + i * 18, {"size": r.get("size", 12), "bold": r.get("bold", false), "color": r.color})

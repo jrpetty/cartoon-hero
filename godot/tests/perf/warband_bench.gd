@@ -7,7 +7,7 @@
 ##     --path godot res://tests/perf/warband_bench.tscn -- [--cache] [--frames N]
 extends Node2D
 
-var ctx := Ctx.new()
+var ctx := LayerCtx.new()
 var screen := WarbandScreen.new()
 var run: Warband.WarbandRun
 var time := 0.0
@@ -59,7 +59,7 @@ func _draw() -> void:
 		screen.battle = Autobattle.LiveBattle.new(run.boardUnits(), run.pendingOpp, run.pendingSeed, 30.0, run.sideOpts(), run.fieldOpts())
 		screen.battle.begin()
 	ctx.begin(self)
-	UI.ui.begin(ctx, {"mx": 700.0, "my": 300.0, "clicked": false, "rightClicked": false})
+	UI.ui.begin(ctx, {"mx": 700.0, "my": 300.0, "clicked": false, "rightClicked": false, "clock": time})
 	var t0 := Time.get_ticks_usec()
 	screen.draw(1600, 900, time, run)
 	var us := Time.get_ticks_usec() - t0

@@ -97,35 +97,54 @@ func battle() -> void:
 func menus(args: Array) -> void:
 	var want: Array = args.slice(1).filter(func(a): return not a.begins_with("--"))
 	if want.is_empty():
-		want = ["menu", "setup", "factions", "codex", "career", "nemesis", "armory", "warband", "wardraft"]
+		want = ["reveal", "menu", "setup", "factions", "codex", "career", "nemesis", "armory", "warband", "wardraft", "warfight"]
 	for name in want:
 		app.world = null
-		if name == "factions" or name == "nemesis" or name == "warband" or name == "wardraft":
+		if name == "factions" or name == "nemesis" or name.begins_with("war"):
 			app.state = "menu"
 			await settle(4)
+		if name == "menu" and not app.profile.data.commander.is_empty():
+			app.profile.data.commanderReveal = ""
+			app.profile.chooseFirstFaction("kingdom")
 		match name:
+			"commanders":
+				app.state = "armory"
+				app.armory.tab = "commanders"
+			"reveal":
+				app.profile.data.commanderReveal = "banneret"
+				app.state = "menu"
 			"nemesis":
 				app.rivalScreen.open("kingdom")
 				app.state = name
-			"warband", "wardraft":
-				app.warband = Warband.WarbandRun.new(21, "marshal")
+			"warband", "wardraft", "warfight":
+				var run := Warband.WarbandRun.new(21, "marshal")
+				app.warband = run
 				var guard := 0
-				while name == "warband" and guard < 100 and not (app.warband.round >= 6 and app.warband.phase == "shop"):
+				while name != "wardraft" and run.round < 7 and guard < 100:
 					guard += 1
-					var run = app.warband
 					match run.phase:
 						"augment": run.pickAugment(0)
-						"carousel": run.takeCarousel(0)
-						"commander": run.pickCommander(0)
+						"draft": run.takeCarousel(0)
 						"shop":
-							for i in 5:
-								run.buy(i)
-							run.readyUp()
-						"battle": run.finishBattle()
-						_: break
+							for k in 5:
+								run.buy(k)
+							run.fight()
+						"result": run.next()
+				if name != "wardraft":
+					run.gold = 60
+					run.level = 6
+					for ty in ["knight", "archer", "spearman", "longbow", "monk"]:
+						run.shop = [ty, null, null, null, null]
+						run.buy(0)
+					run.shop = ["militia", "scout", "pikeman", "longbow", "hero"]
+					run.itemStash = ["blade", "hide", "whetstone", "sigil"]
+				if name == "warfight":
+					run.beginFight()
+					app.warbandScreen.battle = Autobattle.LiveBattle.new(run.boardUnits(), run.pendingOpp, run.pendingSeed, 30.0, run.sideOpts(), run.fieldOpts())
+					app.warbandScreen.battle.begin()
 				app.state = "warband"
 			_: app.state = name
-		await settle(40)
+		await settle(150 if name == "warfight" else 40)
 		await h.shot("menu_" + name)
 
 

@@ -24,8 +24,9 @@ func draw(W: float, H: float, time: float, playerFaction: String) -> Variant:
 	var r: Dictionary = st.current
 	var ui := UI.ui
 	var ctx := ui.ctx
+	Screens.drawMenuBackground(W, H, time, 0.6)
 	var bg := ctx.createRadialGradient(W / 2, H * 0.3, 40, W / 2, H * 0.4, maxf(W, H))
-	bg.addColorStop(0, "#2a130f"); bg.addColorStop(1, "#0c0706")
+	bg.addColorStop(0, "rgba(110,24,14,0.42)"); bg.addColorStop(1, "rgba(24,4,4,0.72)")
 	ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H)
 
 	var outer := minf(W - 32, 1100)

@@ -140,7 +140,7 @@ func addFloater(x: float, y: float, text: String, color: String, size: float = 1
 			if o.age < 0.4 and o.color == color and absf(o.x - x) < 16 and absf(o.y0 - y) < 16 and o.text.is_valid_int():
 				o.text = str(o.text.to_int() + text.to_int())
 				o.age = maxf(0.0, o.age - 0.15)
-				o.size = minf(19, o.size + 0.7)
+				o.size = minf(14, o.size + 0.35)
 				return
 	var f := Floater.new()
 	f.y0 = y
@@ -177,6 +177,8 @@ func prepare(map: Dictionary) -> void:
 	figures.prepare(map)
 	_freeGrowth()
 	growth = Scenery.growth(map)
+	if fogLayer != null:
+		fogLayer.free_layer()
 	fogLayer = null
 	fogTex = null
 	fogTeam = -1
@@ -342,6 +344,50 @@ void fragment() {
 """
 
 
+var fogShow := RID()
+var fogShowMat: ShaderMaterial = null
+
+
+## Lay the fog over the world: drifting banks of cloud whose ragged edge
+## follows the blurred mask.
+func _showFog(at: Rect2, from: Rect2) -> void:
+	if not fogShow.is_valid():
+		fogShow = RenderingServer.canvas_item_create()
+		fogShowMat = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = FOG_SHOW_SHADER
+		fogShowMat.shader = sh
+		fogShowMat.set_shader_parameter("noise_tex", Ground.noise())
+		RenderingServer.canvas_item_set_material(fogShow, fogShowMat.get_rid())
+		RenderingServer.canvas_item_set_default_texture_filter(fogShow, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR)
+	fogShowMat.set_shader_parameter("clock", clock)
+	fogShowMat.set_shader_parameter("cells", Vector2(fogLayer.w, fogLayer.h))
+	RenderingServer.canvas_item_clear(fogShow)
+	RenderingServer.canvas_item_add_texture_rect_region(fogShow, at, fogLayer.tex, from)
+	ctx.external(fogShow)
+
+
+const FOG_SHOW_SHADER := """
+shader_type canvas_item;
+render_mode blend_premul_alpha;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float clock;
+uniform vec2 cells;
+void fragment() {
+	vec2 wp = UV * cells;  // in cells
+	vec4 a = texture(noise_tex, wp / 46.0 + vec2(clock * 0.0016, clock * 0.0007));
+	vec4 b = texture(noise_tex, wp / 19.0 - vec2(clock * 0.0021, -clock * 0.0012));
+	float billow = a.x * 0.62 + b.y * 0.38;
+	float m = texture(TEXTURE, UV + (vec2(a.y, b.x) - 0.5) * 1.7 / cells).a;
+	// Ragged only where it is an edge: clear stays clear, dark stays dark.
+	m = clamp(m + (billow - 0.5) * 1.1 * m * (1.0 - m) * 4.0 * 0.5, 0.0, 1.0);
+	float deep = smoothstep(0.55, 1.0, m);
+	vec3 col = mix(vec3(0.03, 0.03, 0.045), mix(vec3(0.045, 0.043, 0.058), vec3(0.115, 0.105, 0.12), smoothstep(0.28, 0.78, billow)), deep);
+	COLOR = vec4(col * m, m);
+}
+"""
+
+
 # ----------------------------------------------------------------- ghost --
 
 ## The placement preview: the building itself, see-through, on a tile grid,
@@ -470,9 +516,11 @@ func drawFloaters(ctx: Ctx, dt: float) -> void:
 		f.y += f.vy * dt
 		var t := f.age / f.life
 		ctx.globalAlpha = 1 - t * t
-		ctx.font = "bold %spx \"Trebuchet MS\", sans-serif" % JS.num(f.size)
-		ctx.fillStyle = "rgba(0,0,0,0.6)"
-		ctx.fillText(f.text, f.x + 1, f.y + 1)
+		# Popping in, then settling.
+		var px := snappedf(f.size * (1.0 + 0.5 * maxf(0.0, 1.0 - f.age / 0.12)), 0.5)
+		ctx.font = "bold %spx \"Trebuchet MS\", sans-serif" % JS.num(px)
+		ctx.fillStyle = "rgba(20,8,4,0.8)"
+		ctx.fillText(f.text, f.x + 0.7, f.y + 0.8)
 		ctx.fillStyle = f.color
 		ctx.fillText(f.text, f.x, f.y)
 	ctx.globalAlpha = 1
@@ -644,9 +692,7 @@ func render(world: Snapshot, cam: Camera, particles: Particles, dt: float, time:
 		var cx1 := minf(world.worldW, vx1)
 		var cy1 := minf(world.worldH, vy1)
 		if cx1 > cx0 and cy1 > cy0:
-			ctx.blit_premul(fogLayer.tex,
-				Rect2(cx0 * fox, cy0 * foy, (cx1 - cx0) * fox, (cy1 - cy0) * foy),
-				Rect2(cx0, cy0, cx1 - cx0, cy1 - cy0))
+			_showFog(Rect2(cx0, cy0, cx1 - cx0, cy1 - cy0), Rect2(cx0 * fox, cy0 * foy, (cx1 - cx0) * fox, (cy1 - cy0) * foy))
 
 	# Building placement: drawn over the fog, so a site in the dark is as
 	# readable as one in the open.
@@ -780,6 +826,10 @@ func free_gpu() -> void:
 	if fogLayer != null:
 		fogLayer.free_layer()
 	fogLayer = null
+	if fogShow.is_valid():
+		ctx.forget(fogShow)
+		RenderingServer.free_rid(fogShow)
+		fogShow = RID()
 	if nightLayer.layer != null:
 		nightLayer.layer.free_layer()
 		nightLayer.layer = null

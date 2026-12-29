@@ -116,6 +116,7 @@ var _age: PackedInt32Array
 var sceneY := PackedFloat32Array()
 var sceneRow: Array[PackedFloat32Array] = []
 var biome := "temperate"
+var heard: Array = []  ## trees and gold struck in view since they were last asked for: [x, y, type]
 var worked: Array = []  ## resources struck since the last build: [x, y, chip colour]
 var felled: Array = []  ## trees cut down since the last build: [x, y, sprite, scale]
 var count := 0  ## instances drawn, for the perf overlay
@@ -214,6 +215,7 @@ func build(world: World, viewTeam: int, colors: Array, x0: float, y0: float, x1:
 			felled.append([e.x + l[2], e.y + l[3], int(l[0]), l[1]])
 			_seen.erase(e.id)
 	picked.clear()
+	_crowd.clear()
 	var keys := PackedInt64Array()
 	var fog: PackedByteArray = world.fog[viewTeam] if not world.revealAll else PackedByteArray()
 	var fcols := world.fogCols
@@ -236,6 +238,11 @@ func build(world: World, viewTeam: int, colors: Array, x0: float, y0: float, x1:
 			sy = ey - e.radius - 2.0 if e.type == "farm" or e.type == "bridge" else ey + e.radius * 0.25
 		elif e.kind == T.Kind.Projectile:
 			sy = ey + 24.0
+		elif e.kind == T.Kind.Unit:
+			_crowd.append(e)
+			var o = _off.get(e.id)
+			if o != null:
+				sy += o.y
 		keys.append((int(sy * 8.0 + 80000.0) << 20) | picked.size())
 		picked.append(e)
 	var from := sceneY.bsearch(y0)
@@ -245,6 +252,7 @@ func build(world: World, viewTeam: int, colors: Array, x0: float, y0: float, x1:
 		if sx > x0 - 80.0 and sx < x1 + 80.0:
 			keys.append((int(sceneY[i] * 8.0 + 80000.0) << 20) | 0x80000 | i)
 	keys.sort()
+	_spreadOut(world.tickCount)
 
 	for k in keys:
 		if k & 0x80000:
@@ -261,6 +269,75 @@ func build(world: World, viewTeam: int, colors: Array, x0: float, y0: float, x1:
 	sprites.upload()
 	overs.upload()
 	count = marks.n + sprites.n + overs.n
+
+
+## Give a crowd elbow room. Units may stand almost inside each other (the rules
+## let them), which draws as a heap; so each figure is drawn a little aside
+## from the ones it overlaps: up to NUDGE from where it really is, easing there
+## and back over several ticks. Only the picture moves.
+const NUDGE := 14.0
+var _crowd: Array[Entity] = []
+var _off := {}  ## unit id → how far aside it is drawn
+var _offWas := {}  ## and a tick ago
+var _spreadTick := -1
+
+
+func _spreadOut(tick: int) -> void:
+	if tick == _spreadTick:
+		return
+	_spreadTick = tick
+	var n := _crowd.size()
+	var px := PackedFloat32Array()
+	var py := PackedFloat32Array()
+	var room := PackedFloat32Array()
+	var mx := PackedFloat32Array()
+	var my := PackedFloat32Array()
+	px.resize(n); py.resize(n); room.resize(n); mx.resize(n); my.resize(n)
+	var cells := {}
+	for i in n:
+		var e := _crowd[i]
+		var o: Vector2 = _off.get(e.id, Vector2.ZERO)
+		px[i] = e.x + o.x
+		py[i] = (e.y + o.y) * 1.6  # seen from above at a slant: depth counts for more
+		room[i] = 24.0 if MACHINE.has(e.type) else (15.0 if MOUNTED.has(e.type) else 10.0)
+		var key := floori(px[i] / 32.0) * 65536 + floori(py[i] / 32.0)
+		if cells.has(key):
+			cells[key].append(i)
+		else:
+			cells[key] = PackedInt32Array([i])
+	for key: int in cells:
+		var here: PackedInt32Array = cells[key]
+		for step: int in [0, 1, 65535, 65536, 65537]:
+			var there: PackedInt32Array = here if step == 0 else cells.get(key + step, PackedInt32Array())
+			for a in here.size():
+				var i := here[a]
+				for b in range(a + 1 if step == 0 else 0, there.size()):
+					var j := there[b]
+					var dx := px[j] - px[i]
+					var dy := py[j] - py[i]
+					var want := room[i] + room[j]
+					var d2 := dx * dx + dy * dy
+					if d2 >= want * want:
+						continue
+					var d := sqrt(d2)
+					if d < 0.5:  # on the very same spot: part by who they are
+						var turn := _crowd[i].id * 2.4
+						dx = cos(turn)
+						dy = sin(turn)
+						d = 1.0
+					var push := (want - d) * 0.22 / d
+					var share := room[j] / want
+					mx[i] -= dx * push * share
+					my[i] -= dy * push * share
+					mx[j] += dx * push * (1.0 - share)
+					my[j] += dy * push * (1.0 - share)
+	_offWas = _off
+	_off = {}
+	for i in n:
+		var id := _crowd[i].id
+		var o: Vector2 = (_offWas.get(id, Vector2.ZERO) + Vector2(mx[i], my[i] / 1.6)) * 0.9
+		if o.length_squared() > 0.09:
+			_off[id] = o.limit_length(NUDGE)
 
 
 func _put(px: float, py: float, x: float, y: float, a: float, b: float, c: float, d: float, col: Color, sprite: float, flags: float, flash: float, extra: float) -> void:
@@ -307,6 +384,12 @@ func _put_in(l: Layer, px: float, py: float, x: float, y: float, a: float, b: fl
 
 func _unit(e: Entity, t: float, now: float, viewTeam: int, hoveredId: int) -> void:
 	var type := e.type
+	var now_off: Vector2 = _off.get(e.id, Vector2.ZERO)
+	var was_off: Vector2 = _offWas.get(e.id, now_off)
+	var px := e.prevX + was_off.x
+	var py := e.prevY + was_off.y
+	var x := e.x + now_off.x
+	var y := e.y + now_off.y
 	var team := e.team
 	var col: Color = _cols[team] if team >= 0 and team < _cols.size() else Color("#9a8f7a")
 	var fac = _fac[team] if team >= 0 and team < _fac.size() else null
@@ -342,13 +425,13 @@ func _unit(e: Entity, t: float, now: float, viewTeam: int, hoveredId: int) -> vo
 	var foot := e.radius * 0.55
 	var machine := MACHINE.has(type)
 	var rx := e.radius * (1.5 if flags & F_MOUNTED or machine else 1.15)
-	_put(e.prevX, e.prevY + foot, e.x, e.y + foot, t - since, float(e.id % 97) * 0.37, scale,
+	_put(px, py + foot, x, y + foot, t - since, float(e.id % 97) * 0.37, scale,
 		minf(0.5, e.attackInterval * 0.55), col, sprite, flags, e.hitFlash, 0.0 if machine else 1.0)
-	_put_in(marks, e.prevX, e.prevY + foot, e.x, e.y + foot, rx, rx * 0.48, 0.0, 0.0, col, Mark.FOOT, 1.0 if e.selected else 0.0, 0.0, 0.0)
+	_put_in(marks, px, py + foot, x, y + foot, rx, rx * 0.48, 0.0, 0.0, col, Mark.FOOT, 1.0 if e.selected else 0.0, 0.0, 0.0)
 	# What it carries home.
 	if e.carry > 0.0 and e.carryKind != null and type == "villager":
 		var side := -5.0 if bits & 1 else 5.0
-		_put(e.prevX - side, e.prevY + foot - 9.0, e.x - side, e.y + foot - 9.0, 0.0, 0.0, FIGURE, 0.0, Color.WHITE,
+		_put(px - side, py + foot - 9.0, x - side, y + foot - 9.0, 0.0, 0.0, FIGURE, 0.0, Color.WHITE,
 			SpriteArt.names["carry." + str(e.carryKind)], 0.0, 0.0, 0.0)
 	# Auras: a sworn or champion's glow, and whatever power is on it.
 	var aura = null
@@ -368,23 +451,23 @@ func _unit(e: Entity, t: float, now: float, viewTeam: int, hoveredId: int) -> vo
 	if aura != null:
 		var ac := Color(aura)
 		ac.a = strength
-		_put_in(marks, e.prevX, e.prevY + foot, e.x, e.y + foot, rx * 1.75, rx * 0.86, e.id % 31, 0.0, ac, Mark.AURA, 0.0, 0.0, 0.0)
+		_put_in(marks, px, py + foot, x, y + foot, rx * 1.75, rx * 0.86, e.id % 31, 0.0, ac, Mark.AURA, 0.0, 0.0, 0.0)
 	if e.selected:
 		var sc := Color("#8dff7a") if team == viewTeam else Color("#ffe26a")
-		_put_in(marks, e.prevX, e.prevY + foot, e.x, e.y + foot, rx + 3.5, (rx + 3.5) * 0.5, 0.0, 0.0, sc, Mark.SELECT, 0.0, 0.0, 0.0)
+		_put_in(marks, px, py + foot, x, y + foot, rx + 3.5, (rx + 3.5) * 0.5, 0.0, 0.0, sc, Mark.SELECT, 0.0, 0.0, 0.0)
 	var top := (58.0 if flags & F_MOUNTED else 46.0) * scale
 	if e.selected or e.id == hoveredId or (e.hp < e.maxHp and now - e.lastDamageTime < 6.0):
-		_bar(e, 11.0 if not flags & F_MOUNTED else 14.0, top - foot, 0.0)
+		_bar(e, 11.0 if not flags & F_MOUNTED else 14.0, top - foot, 0.0, now_off, was_off)
 	var pips := e.heroLevel if type == "hero" else e.veterancy
 	if pips > 0:
-		_put_in(overs, e.prevX, e.prevY - top - 5.0 + foot, e.x, e.y - top - 5.0 + foot, 4.0 * pips, 3.4, pips, 0.0,
+		_put_in(overs, px, py - top - 5.0 + foot, x, y - top - 5.0 + foot, 4.0 * pips, 3.4, pips, 0.0,
 			Color("#ffd24a") if pips >= 2 or type == "hero" else Color("#f0d9a0"), 1.0 if type != "hero" else 2.0, 0.0, 0.0, 0.0)
 
 
-func _bar(e: Entity, half: float, up: float, seg: float) -> void:
+func _bar(e: Entity, half: float, up: float, seg: float, off := Vector2.ZERO, was := Vector2.ZERO) -> void:
 	var f := clampf(e.hp / e.maxHp, 0.0, 1.0)
 	var col := Color("#63d64f") if f > 0.6 else (Color("#f0c23c") if f > 0.3 else Color("#ea4a36"))
-	_put_in(overs, e.prevX, e.prevY - up, e.x, e.y - up, half, 2.3, f, seg, col, 0.0, 0.0, 0.0, 0.0)
+	_put_in(overs, e.prevX + was.x, e.prevY + was.y - up, e.x + off.x, e.y + off.y - up, half, 2.3, f, seg, col, 0.0, 0.0, 0.0, 0.0)
 
 
 func _resource(e: Entity, t: float) -> void:
@@ -397,6 +480,8 @@ func _resource(e: Entity, t: float) -> void:
 		seen[1] = base + t
 		if worked.size() < 24:
 			worked.append([e.x, e.y, CHIPS.get(e.type, Color.WHITE)])
+		if heard.size() < 12 and e.type in ["tree", "gold_mine"]:
+			heard.append([e.x, e.y, e.type])
 	var look: PackedFloat32Array = seen[2]
 	var sprite := look[0]
 	var x := e.x + look[2]

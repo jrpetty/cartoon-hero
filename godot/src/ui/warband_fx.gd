@@ -110,27 +110,31 @@ func draw(ctx: Ctx, mapX: Callable, mapY: Callable, scale: float) -> void:
 	# Leap streaks sit under the sparks.
 	for t in trails:
 		var a := maxf(0, minf(1, t.life / t.max))
-		ctx.globalAlpha = a * 0.75
-		ctx.strokeStyle = t.color; ctx.lineWidth = maxf(1, 4 * a)
-		ctx.shadowColor = t.color; ctx.shadowBlur = 10
-		ctx.beginPath(); ctx.moveTo(mapX.call(t.x0), mapY.call(t.y0)); ctx.lineTo(mapX.call(t.x1), mapY.call(t.y1)); ctx.stroke()
-	ctx.shadowBlur = 0
+		var from := Vector2(mapX.call(t.x0), mapY.call(t.y0))
+		var to := Vector2(mapX.call(t.x1), mapY.call(t.y1))
+		var len := from.distance_to(to)
+		ctx.save()
+		ctx.translate(from.x, from.y); ctx.rotate((to - from).angle())
+		Frames.glow(ctx, len / 2, 0, len * 0.62, 16 * a, Color(Color(t.color), a * 0.8))
+		Frames.glow(ctx, len / 2, 0, len * 0.56, 5 * a, Color(1, 1, 1, a * 0.7))
+		ctx.restore()
+	# Each spark: a halo of its colour with a hot heart, stretched along its flight.
 	for p in sparks:
 		var a := maxf(0, minf(1, p.life / p.max))
-		var sx: float = mapX.call(p.x)
-		var sy: float = mapY.call(p.y)
 		var r := maxf(0.6, p.size * scale * (0.4 + a * 0.6))
-		ctx.globalAlpha = a
+		var c := Color(p.color)
+		ctx.save()
+		ctx.translate(mapX.call(p.x), mapY.call(p.y)); ctx.rotate(atan2(p.vy, p.vx))
+		var stretch: float = 1.0 + minf(1.6, JS.hypot(p.vx, p.vy) / 60.0)
 		if p.glow:
-			ctx.shadowColor = p.color; ctx.shadowBlur = 8
-		ctx.fillStyle = p.color
-		ctx.beginPath(); ctx.arc(sx, sy, r, 0, PI * 2); ctx.fill()
-	ctx.shadowBlur = 0
+			Frames.glow(ctx, 0, 0, r * 3.0 * stretch, r * 2.6, Color(c, a * 0.55))
+		Frames.glow(ctx, 0, 0, r * 1.5 * stretch, r * 1.3, Color(c.lightened(0.45), a))
+		ctx.restore()
 	ctx.textAlign = "center"
 	for d in dmg:
 		var a := maxf(0, minf(1, d.life / d.max))
 		ctx.globalAlpha = a
-		ctx.font = "bold %dpx Georgia, serif" % JS.round(d.size)
+		ctx.font = "bold %dpx Georgia, serif" % JS.round(d.size * (1.0 + 0.6 * clampf((a - 0.8) / 0.2, 0.0, 1.0)))
 		ctx.fillStyle = "rgba(0,0,0,0.55)"
 		ctx.fillText(d.text, mapX.call(d.x) + 1, mapY.call(d.y) + 1)
 		ctx.fillStyle = d.color

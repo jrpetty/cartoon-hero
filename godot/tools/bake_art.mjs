@@ -123,7 +123,7 @@ function measure(px, W, H, seg, c, soft) {
 
 /** Figures painted without any team cloth: what of them to dye. `cream` takes
  *  linen (the shirts), `white` pale armour plates, as strongly as given. */
-const DYE = { "norse.villager": ["cream", 0.92], "shogunate.villager": ["cream", 0.92], "ascendancy.villager": ["white", 0.62], "ascendancy.knight": ["white", 0.4], "ascendancy.horseman": ["white", 0.35] };
+const DYE = { "norse.villager": ["cream", 0.92], "shogunate.villager": ["cream", 0.92], "ascendancy.villager": ["white", 0.62], "ascendancy.knight": ["white", 0.58], "ascendancy.horseman": ["white", 0.55] };
 function dye(r, [what, k]) {
   r.cloth ??= Buffer.alloc(r.w * r.h * 2);
   for (let j = 0; j < r.w * r.h; j++) {

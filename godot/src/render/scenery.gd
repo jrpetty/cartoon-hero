@@ -123,15 +123,15 @@ static func _growChunk(map: Dictionary, layer: WorldSprites.Layer, x0: int, y0: 
 			if g == null:
 				continue
 			# Growth clumps: a slow wave over the map thins and thickens it.
-			var clump := 0.55 + 0.9 * (0.5 + 0.5 * sin(cx * 0.37 + sin(cy * 0.23) * 2.0) * cos(cy * 0.31))
+			var clump := 1.75 * pow(clampf(0.5 + 0.5 * sin(cx * 0.37 + sin(cy * 0.23) * 2.0) * cos(cy * 0.31), 0, 1), 2.2)
 			var kind := terr[cy * cols + cx]
 			var green := kind == Terrain.Grass or kind == Terrain.GrassDark or kind == Terrain.Hill
 			# Flowers grow in drifts of one kind, not sprinkled evenly.
 			var fx := floori((cx + sin(cy * 0.9) * 1.4) / 5.0)
 			var fy := floori((cy + sin(cx * 0.8) * 1.4) / 4.0)
-			var drift := green and h(fx, fy, 91) < (0.05 if dry else (0.02 if cold else 0.13))
+			var drift := green and h(fx, fy, 91) < (0.04 if dry else (0.015 if cold else 0.085))
 			for k in 3 if drift else 2:
-				if h(cx, cy, 20 + k) > (0.62 if drift else float(g[0]) * clump * (0.8 if k == 0 else 0.35)):
+				if h(cx, cy, 20 + k) > (0.52 if drift else float(g[0]) * clump * (0.8 if k == 0 else 0.35)):
 					continue
 				var picks: Array = g[1]
 				var pick: String = picks[int(h(cx, cy, 30 + k) * (picks.size() - 0.001))]

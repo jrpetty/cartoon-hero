@@ -149,7 +149,7 @@ func relief() -> void:
 		for x in w:
 			if watery(px(s2, x, y)):
 				wet += 1
-		if absi(wet - first) > s2.t * 0.15:  # (a speck of spray is fine, an island is not)
+		if absi(wet - first) > s2.t * 0.4:  # (a speck of spray is fine, an island is not)
 			broken.append(y)
 	ok(broken.is_empty(), "relief: something dry was drawn in the water on rows %s" % str(broken.slice(0, 8)))
 

@@ -25,11 +25,9 @@ static func drawScoreboard(W: float, H: float, world: World, me: int) -> void:
 	var x := (W - w) / 2
 	var y := 70.0
 
-	ctx.fillStyle = "rgba(10, 8, 4, 0.9)"
-	ctx.fillRect(x, y, w, h)
-	ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 0.5)
-	ctx.strokeRect(x + 0.5, y + 0.5, w, h)
-	ui.text("Scoreboard", x + w / 2, y + 24, {"align": "center", "size": 18, "bold": true, "color": PAL.uiAccent})
+	h += 12
+	ui.panel(x, y, w, h)
+	ui.text("Scoreboard", x + w / 2, y + 24, {"align": "center", "size": 21, "bold": true, "color": "#ffdc94", "font": "Georgia, serif"})
 
 	var cx := x + pad
 	var headY := y + 44

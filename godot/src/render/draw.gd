@@ -47,13 +47,7 @@ static func factionOf(team: int):
 
 
 static func shadow(ctx: Ctx, x: float, y: float, rx: float, ry: float, alpha: float = 0.3) -> void:
-	var g := ctx.createRadialGradient(x, y, 0, x, y, rx * 1.25)
-	g.addColorStop(0, Color(0.03, 0.04, 0.06, alpha * 1.5))
-	g.addColorStop(1, Color(0.03, 0.04, 0.06, 0))
-	ctx.fillStyle = g
-	ctx.beginPath()
-	ctx.ellipse(x, y, rx * 1.25, ry * 1.25, 0, 0, PI * 2)
-	ctx.fill()
+	Frames.glow(ctx, x, y, rx * 1.35, ry * 1.35, Color(0.05, 0.03, 0.02, minf(1.0, alpha * 1.9)))
 
 
 ## The sprite a unit shows right now: which way it faces, and where it is in
@@ -70,6 +64,10 @@ static func unitFrame(e: Entity, time: float) -> int:
 	return i
 
 
+## Off where a screen marks a unit's worth its own way (Warband's stars).
+static var rarityMarks := true
+
+
 static func drawUnit(ctx: Ctx, e: Entity, time: float, _lod: int = 0) -> void:
 	SpriteArt.ensure()
 	var i := unitFrame(e, time)
@@ -78,18 +76,11 @@ static func drawUnit(ctx: Ctx, e: Entity, time: float, _lod: int = 0) -> void:
 	var rx := e.radius * (1.5 if WorldSprites.MOUNTED.has(e.type) or WorldSprites.MACHINE.has(e.type) else 1.15)
 	shadow(ctx, e.x, foot, rx, rx * 0.48)
 	# What it is worth: a glow and a ring in its rarity's colour.
-	if e.variantRarity >= 1:
+	if e.variantRarity >= 1 and rarityMarks:
 		var r := rarityByIndex(e.variantRarity)
 		if e.variantRarity >= 2:
-			ctx.fillStyle = Palette.withAlpha(r.color, 0.10 + 0.04 * e.variantRarity + 0.03 * sin(time * 3 + e.id))
-			ctx.beginPath()
-			ctx.ellipse(e.x, foot, rx * 1.5, rx * 0.75, 0, 0, PI * 2)
-			ctx.fill()
-		ctx.strokeStyle = Palette.withAlpha(r.color, 0.9)
-		ctx.lineWidth = 2.0 if e.variantRarity >= 4 else 1.4
-		ctx.beginPath()
-		ctx.ellipse(e.x, foot, rx * 1.18, rx * 0.57, 0, 0, PI * 2)
-		ctx.stroke()
+			Frames.glow(ctx, e.x, foot, rx * 2.0, rx, Color(Color(r.color), 0.3 + 0.08 * e.variantRarity + 0.08 * sin(time * 3 + e.id)))
+		Frames.ring(ctx, e.x, foot, rx * 1.18, rx * 0.57, Color(Color(r.color), 0.95))
 	var moving := e.vx * e.vx + e.vy * e.vy > 16
 	var lift := absf(sin((time * 2.4 + e.id * 0.37) * PI)) * 1.8 if moving else 0.0
 	var push := 0.0

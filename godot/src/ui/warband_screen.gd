@@ -86,6 +86,8 @@ static func boardRect(W: float, H: float) -> Dictionary:
 	return {"x": JS.round(availX + (availW - w) / 2), "y": y, "w": w, "h": cellH * GRID_ROWS}
 
 
+var quitting := false  ## Quit Run was pressed this frame
+var partPhase = null
 var selectedItem := -1 # index into the run's item stash, or -1
 var battle: Autobattle.LiveBattle = null
 var battleSig := ""
@@ -163,37 +165,11 @@ func _pod(ctx: Ctx, ui: UI, x: float, w2: float, label: String, POD_Y: float, PO
 	ui.text(label, x + 9, POD_Y + 14, {"size": 9, "color": "#8f8770"})
 
 
-func draw(W: float, H: float, time: float, run: Warband.WarbandRun):
+## The strip across the top: the run's stats and its rounds.
+func drawHeader(W: float, H: float, time: float, run: Warband.WarbandRun, picking: bool) -> void:
 	var ui: UI = UI.ui
 	var ctx: Ctx = ui.ctx
 	var PAL: Dictionary = C.PAL
-	ctx.fillStyle = "#15110b"
-	ctx.fillRect(0, 0, W, H)
-
-	var dt := minf(0.1, time - lastTime) if lastTime != 0.0 else 0.0
-	lastTime = time
-
-	# Pointer press/drag tracking (for grab-and-drop placement + selling).
-	var down := ui.leftHeld
-	pressEdge = down and not wasDown
-	if pressEdge:
-		pressX = ui.mx; pressY = ui.my; movedSincePress = false; grabbedThisPress = false
-	if down and (absf(ui.mx - pressX) > 5 or absf(ui.my - pressY) > 5):
-		movedSincePress = true
-
-	var action = null
-
-	# A ground seed typed in and submitted last frame.
-	if seedApply != null:
-		var code: String = seedApply
-		seedApply = null
-		if run.applyTerrainCode(code):
-			audio.play("complete"); battleSig = ""
-		else:
-			audio.play("tick")
-	if run.phase != "shop":
-		seedEdit = null # never leave a field armed
-
 	# ---- header ----
 	drawHeaderPlate(W, time)
 	bannerEmblem(ctx, 26, 30, 13, time)
@@ -279,10 +255,16 @@ func draw(W: float, H: float, time: float, run: Warband.WarbandRun):
 	px0 += 90
 	drawRoundTrack(px0 + 10, POD_Y, maxf(0, W - 136 - (px0 + 10)), POD_H, run)
 	# While a modal pick is up nothing behind it may be clicked.
-	var picking := run.phase == "augment" or run.phase == "commander" or run.phase == "draft" or run.phase == "difficulty"
 	if not picking and ui.button("Quit Run", W - 120, 12, 100, 32, {"danger": true, "size": 13}):
-		action = "exit"
+		quitting = true
 
+
+## The rail down the left: standings, commander, augments, synergies, ground,
+## relics.
+func drawRail(W: float, H: float, time: float, run: Warband.WarbandRun, picking: bool) -> void:
+	var ui: UI = UI.ui
+	var ctx: Ctx = ui.ctx
+	var PAL: Dictionary = C.PAL
 	# ---- left rail ----
 	# Everything in the rail is clipped to the space between the header and the
 	# shop counter. Late in a run the relic grid grows past the bottom of the
@@ -521,127 +503,15 @@ func draw(W: float, H: float, time: float, run: Warband.WarbandRun):
 
 	ctx.restore() # end of the rail clip
 
-	# ---- board geometry ----
-	var board := boardRect(W, H)
-	var boardX: float = board.x
-	var boardY: float = board.y
-	var boardW: float = board.w
-	var boardH: float = board.h
+
+## The bench under the board and the counter under that.
+func drawCounter(W: float, H: float, time: float, run: Warband.WarbandRun) -> void:
+	var ui: UI = UI.ui
+	var ctx: Ctx = ui.ctx
+	var PAL: Dictionary = C.PAL
+	var boardBottom: float = boardRect(W, H).y + boardRect(W, H).h
 	var benchH := BENCH_H
 	var shopTop := H - SHOP_H
-	var boardBottom := boardY + boardH
-
-	# Keep a battle world around for the current matchup: during shop it's a
-	# static preview (both warbands standing on the board); FIGHT begins it.
-	if run.phase == "shop" or run.phase == "augment" or run.phase == "draft" or run.phase == "difficulty":
-		var sig_ := sig(run)
-		if sig_ != battleSig or battle == null:
-			battle = Autobattle.LiveBattle.new(run.boardUnits(), run.pendingOpp, run.pendingSeed, 30.0, run.sideOpts(), run.fieldOpts())
-			battleSig = sig_
-	# A merge happened → celebrate the star-up over the board.
-	if run.lastMerge != null:
-		starUp = {"type": run.lastMerge.type, "star": run.lastMerge.star, "t": 0.0}
-		run.lastMerge = null
-		audio.play("levelup")
-	if starUp != null:
-		starUp.t += dt
-		if starUp.t > 1.6:
-			starUp = null
-	if run.lastFusion != null:
-		fusion = {"item": run.lastFusion.item, "type": run.lastFusion.type, "t": 0.0}
-		run.lastFusion = null
-		audio.play("complete")
-	if fusion != null:
-		fusion.t += dt
-		if fusion.t > 1.7:
-			fusion = null
-	if picking:
-		augT += dt
-	else:
-		augT = 0.0
-	# Advance the live fight in real (scaled) time, then bank the result.
-	if run.phase == "battle" and introT > 0:
-		introT -= dt # the clash banner holds the fight for a beat
-		stepAccum = 0.0
-	elif run.phase == "battle" and battle != null:
-		if not battle.started:
-			battle.begin() # safety: always marching once fighting
-		stepAccum += dt * 20 * BATTLE_SPEED # 20 = SIM_HZ
-		var n := floori(stepAccum)
-		if n > 0:
-			stepAccum -= n; battle.step(n)
-		if battle.fxEvents.size() > 0:
-			fx.ingest(battle.fxEvents); battle.fxEvents.clear()
-		if battle.done:
-			run.finishFight(battle.result())
-	fx.update(dt)
-	# Phase-transition stingers.
-	if run.phase != prevPhase:
-		if run.phase == "battle":
-			audio.play("alert")
-			introT = INTRO_LEN
-			starUp = null; fusion = null # shop flourishes don't follow you in
-		elif run.phase == "result" and run.lastResult != null:
-			audio.play("complete" if run.lastResult.won else "collapse")
-			resultT = 0.0
-			starUp = null; fusion = null
-		elif run.phase == "shop":
-			fx.clear(); resultT = -1.0; hpGhost.clear()
-		prevPhase = run.phase
-	if resultT >= 0:
-		resultT += dt
-
-	# ---- board title + matchup banner ----
-	# One clean strip above the kerb: who you are on the left, who you face on
-	# the right. Everything else about the round now lives in the rail.
-	var stripY := boardY - BOARD_RIM - 8
-	if true:
-		var deployed := run.deployedCount()
-		var cap := run.deployCount()
-		ui.text("YOUR WARBAND", boardX - 2, stripY, {"size": 12, "bold": true, "color": PAL.uiAccent, "font": "Georgia, serif"})
-		var dx0 := boardX + 112
-		ui.text("%d / %d" % [deployed, cap], dx0, stripY, {
-			"size": 12, "bold": true, "color": "#7df2a9" if deployed >= cap else ("#e0786a" if deployed == 0 else "#e7ddc4"),
-		})
-		# Deployment pips — how many of your slots are actually on the field.
-		for i in cap:
-			var px2 := dx0 + 40 + i * 9
-			ctx.fillStyle = "#7df2a9" if i < deployed else "rgba(255,255,255,0.16)"
-			ctx.beginPath(); ctx.arc(px2, stripY - 4, 2.8, 0, PI * 2); ctx.fill()
-		if run.bossRound:
-			# The crown. Nothing about this round is routine, so it doesn't get the
-			# routine banner.
-			var camp: Dictionary = run.pendingCamp
-			var pulse := 0.5 + 0.5 * sin(time * 3)
-			ctx.save(); ctx.shadowColor = "#ff6a52"; ctx.shadowBlur = 8 + pulse * 12
-			ui.text(String(camp.name).to_upper(), boardX + boardW - 8, stripY, {
-				"size": 14, "bold": true, "align": "right", "color": "#ff9a86", "font": "Georgia, serif",
-			})
-			ctx.restore()
-			ui.text("FINAL CHALLENGE", boardX + boardW - 24 - String(camp.name).length() * 8.6, stripY, {
-				"size": 10.5, "bold": true, "align": "right", "color": withAlpha("#e0564a", 0.6 + pulse * 0.4),
-			})
-		elif run.isCreepRound():
-			# A PvE camp round reads differently: loot on the line, not your life.
-			var camp: Dictionary = run.pendingCamp
-			roundGlyph(ctx, boardX + boardW - 8, stripY - 5, 6, "camp", "#c8a86a")
-			ui.text(String(camp.name).to_upper(), boardX + boardW - 20, stripY, {"size": 12, "bold": true, "align": "right", "color": "#c8a86a", "font": "Georgia, serif"})
-			ui.text("win → %d relic%s + %dg" % [camp.relics, "s" if camp.relics > 1 else "", camp.gold],
-				boardX + boardW - 32 - String(camp.name).length() * 7.4, stripY, {"size": 10.5, "align": "right", "color": "#9a917b"})
-		else:
-			roundGlyph(ctx, boardX + boardW - 8, stripY - 5, 6, "pvp", "#e0786a")
-			ui.text(run.pendingFoeName().to_upper(), boardX + boardW - 20, stripY, {"size": 12, "bold": true, "align": "right", "color": "#e0786a", "font": "Georgia, serif"})
-			ui.text("vs", boardX + boardW - 26 - run.pendingFoeName().length() * 7.4, stripY, {"size": 10.5, "align": "right", "color": "#8a8278"})
-
-	# The scout panel floats over the left of the board — swallow the pointer
-	# there so a click on it never lands on a board cell underneath.
-	if scoutId >= 0:
-		var r := scoutRect
-		if ui.mx >= r.x and ui.mx <= r.x + r.w and ui.my >= r.y and ui.my <= r.y + r.h:
-			ui.pointerConsumed = true
-
-	drawBoard(boardX, boardY, boardW, boardH, time, dt, run)
-
 	# ---- bench (your pieces) ----
 	# A rack of nine slots, sized to the width the board actually occupies so
 	# the bench reads as the board's shelf rather than a loose row of cards.
@@ -842,6 +712,169 @@ func draw(W: float, H: float, time: float, run: Warband.WarbandRun):
 			ui.text(line, W / 2, shopY + 58, {"align": "center", "size": 14, "color": "#d8cdb4"})
 		if ui.button("Continue", W / 2 - 80, shopY + 80, 160, 40, {"accent": true, "size": 16}):
 			run.next()
+
+
+func draw(W: float, H: float, time: float, run: Warband.WarbandRun):
+	var ui: UI = UI.ui
+	var ctx: Ctx = ui.ctx
+	var PAL: Dictionary = C.PAL
+	ctx.fillStyle = "#15110b"
+	ctx.fillRect(0, 0, W, H)
+
+	var dt := minf(0.1, time - lastTime) if lastTime != 0.0 else 0.0
+	lastTime = time
+
+	# Pointer press/drag tracking (for grab-and-drop placement + selling).
+	var down := ui.leftHeld
+	pressEdge = down and not wasDown
+	if pressEdge:
+		pressX = ui.mx; pressY = ui.my; movedSincePress = false; grabbedThisPress = false
+	if down and (absf(ui.mx - pressX) > 5 or absf(ui.my - pressY) > 5):
+		movedSincePress = true
+
+	var action = null
+
+	# A ground seed typed in and submitted last frame.
+	if seedApply != null:
+		var code: String = seedApply
+		seedApply = null
+		if run.applyTerrainCode(code):
+			audio.play("complete"); battleSig = ""
+		else:
+			audio.play("tick")
+	if run.phase != "shop":
+		seedEdit = null # never leave a field armed
+
+	var picking := run.phase == "augment" or run.phase == "commander" or run.phase == "draft" or run.phase == "difficulty"
+	# The header, the rail and the counter keep what they drew (see UI.part).
+	if run.phase != partPhase:
+		partPhase = run.phase
+		ui.poke()
+	quitting = false
+	ui.part("wb.header", 0, 0, W, HEADER_H, 0.1, func(): drawHeader(W, H, time, run, picking))
+	if quitting:
+		action = "exit"
+	ui.part("wb.rail", 0, HEADER_H, RAIL_W, H - SHOP_H - HEADER_H, 0.12, func(): drawRail(W, H, time, run, picking))
+
+	# ---- board geometry ----
+	var board := boardRect(W, H)
+	var boardX: float = board.x
+	var boardY: float = board.y
+	var boardW: float = board.w
+	var boardH: float = board.h
+
+	# Keep a battle world around for the current matchup: during shop it's a
+	# static preview (both warbands standing on the board); FIGHT begins it.
+	if run.phase == "shop" or run.phase == "augment" or run.phase == "draft" or run.phase == "difficulty":
+		var sig_ := sig(run)
+		if sig_ != battleSig or battle == null:
+			battle = Autobattle.LiveBattle.new(run.boardUnits(), run.pendingOpp, run.pendingSeed, 30.0, run.sideOpts(), run.fieldOpts())
+			battleSig = sig_
+	# A merge happened → celebrate the star-up over the board.
+	if run.lastMerge != null:
+		starUp = {"type": run.lastMerge.type, "star": run.lastMerge.star, "t": 0.0}
+		run.lastMerge = null
+		audio.play("levelup")
+	if starUp != null:
+		starUp.t += dt
+		if starUp.t > 1.6:
+			starUp = null
+	if run.lastFusion != null:
+		fusion = {"item": run.lastFusion.item, "type": run.lastFusion.type, "t": 0.0}
+		run.lastFusion = null
+		audio.play("complete")
+	if fusion != null:
+		fusion.t += dt
+		if fusion.t > 1.7:
+			fusion = null
+	if picking:
+		augT += dt
+	else:
+		augT = 0.0
+	# Advance the live fight in real (scaled) time, then bank the result.
+	if run.phase == "battle" and introT > 0:
+		introT -= dt # the clash banner holds the fight for a beat
+		stepAccum = 0.0
+	elif run.phase == "battle" and battle != null:
+		if not battle.started:
+			battle.begin() # safety: always marching once fighting
+		stepAccum += dt * 20 * BATTLE_SPEED # 20 = SIM_HZ
+		var n := floori(stepAccum)
+		if n > 0:
+			stepAccum -= n; battle.step(n)
+		if battle.fxEvents.size() > 0:
+			fx.ingest(battle.fxEvents); battle.fxEvents.clear()
+		if battle.done:
+			run.finishFight(battle.result())
+	fx.update(dt)
+	# Phase-transition stingers.
+	if run.phase != prevPhase:
+		if run.phase == "battle":
+			audio.play("alert")
+			introT = INTRO_LEN
+			starUp = null; fusion = null # shop flourishes don't follow you in
+		elif run.phase == "result" and run.lastResult != null:
+			audio.play("complete" if run.lastResult.won else "collapse")
+			resultT = 0.0
+			starUp = null; fusion = null
+		elif run.phase == "shop":
+			fx.clear(); resultT = -1.0; hpGhost.clear()
+		prevPhase = run.phase
+	if resultT >= 0:
+		resultT += dt
+
+	# ---- board title + matchup banner ----
+	# One clean strip above the kerb: who you are on the left, who you face on
+	# the right. Everything else about the round now lives in the rail.
+	var stripY := boardY - BOARD_RIM - 8
+	if true:
+		var deployed := run.deployedCount()
+		var cap := run.deployCount()
+		ui.text("YOUR WARBAND", boardX + 20, stripY, {"size": 12, "bold": true, "color": PAL.uiAccent, "font": "Georgia, serif"})
+		var dx0 := boardX + 138
+		ui.text("%d / %d" % [deployed, cap], dx0, stripY, {
+			"size": 12, "bold": true, "color": "#7df2a9" if deployed >= cap else ("#e0786a" if deployed == 0 else "#e7ddc4"),
+		})
+		# Deployment pips — how many of your slots are actually on the field.
+		for i in cap:
+			var px2 := dx0 + 40 + i * 9
+			ctx.fillStyle = "#7df2a9" if i < deployed else "rgba(255,255,255,0.16)"
+			ctx.beginPath(); ctx.arc(px2, stripY - 4, 2.8, 0, PI * 2); ctx.fill()
+		if run.bossRound:
+			# The crown. Nothing about this round is routine, so it doesn't get the
+			# routine banner.
+			var camp: Dictionary = run.pendingCamp
+			var pulse := 0.5 + 0.5 * sin(time * 3)
+			ctx.save(); ctx.shadowColor = "#ff6a52"; ctx.shadowBlur = 8 + pulse * 12
+			ui.text(String(camp.name).to_upper(), boardX + boardW - 24, stripY, {
+				"size": 14, "bold": true, "align": "right", "color": "#ff9a86", "font": "Georgia, serif",
+			})
+			ctx.restore()
+			ui.text("FINAL CHALLENGE", boardX + boardW - 40 - String(camp.name).length() * 8.6, stripY, {
+				"size": 10.5, "bold": true, "align": "right", "color": withAlpha("#e0564a", 0.6 + pulse * 0.4),
+			})
+		elif run.isCreepRound():
+			# A PvE camp round reads differently: loot on the line, not your life.
+			var camp: Dictionary = run.pendingCamp
+			roundGlyph(ctx, boardX + boardW - 24, stripY - 5, 6, "camp", "#c8a86a")
+			ui.text(String(camp.name).to_upper(), boardX + boardW - 36, stripY, {"size": 12, "bold": true, "align": "right", "color": "#c8a86a", "font": "Georgia, serif"})
+			ui.text("win → %d relic%s + %dg" % [camp.relics, "s" if camp.relics > 1 else "", camp.gold],
+				boardX + boardW - 48 - String(camp.name).length() * 7.4, stripY, {"size": 10.5, "align": "right", "color": "#9a917b"})
+		else:
+			roundGlyph(ctx, boardX + boardW - 24, stripY - 5, 6, "pvp", "#e0786a")
+			ui.text(run.pendingFoeName().to_upper(), boardX + boardW - 36, stripY, {"size": 12, "bold": true, "align": "right", "color": "#e0786a", "font": "Georgia, serif"})
+			ui.text("vs", boardX + boardW - 44 - run.pendingFoeName().length() * 7.4, stripY, {"size": 10.5, "align": "right", "color": "#8a8278"})
+
+	# The scout panel floats over the left of the board — swallow the pointer
+	# there so a click on it never lands on a board cell underneath.
+	if scoutId >= 0:
+		var r := scoutRect
+		if ui.mx >= r.x and ui.mx <= r.x + r.w and ui.my >= r.y and ui.my <= r.y + r.h:
+			ui.pointerConsumed = true
+
+	drawBoard(boardX, boardY, boardW, boardH, time, dt, run)
+
+	ui.part("wb.counter", RAIL_W, H - SHOP_H - BENCH_H - 24, W - RAIL_W, SHOP_H + BENCH_H + 24, 0.1, func(): drawCounter(W, H, time, run))
 
 	# ---- run over ----
 	if run.phase == "over" and drawRunSummary(W, H, run, time):
@@ -1239,6 +1272,8 @@ func _dial(ctx: Ctx, ui: UI, x: float, cardW: float, col: String, label: String,
 ## A commander's heraldic crest: a shield bearing a charge picked from what
 ## their perk actually does, over their own colour.
 func crest(ctx: Ctx, cx: float, cy: float, r: float, c: Dictionary, time: float) -> void:
+	if Screens.portrait(c.id, cx - r * 1.25, cy - r * 1.25, r * 2.5, 1.0):
+		return
 	var id = WarbandCommanders.commanderIdentity(c)
 	var col: String = id.color if id != null else "#caa56a"
 	ctx.save()
@@ -1355,7 +1390,7 @@ func drawCommanderPicker(W: float, H: float, run: Warband.WarbandRun, time: floa
 		ctx.strokeStyle = withAlpha(col, 1 if hov else 0.7); ctx.lineWidth = 2.6 if hov else 1.6
 		roundRect(ctx, x + 1.5, y + 1.5, cardW - 3, cardH - 3, 12); ctx.stroke()
 
-		crest(ctx, x + cardW / 2, y + 74, 40, c, time)
+		crest(ctx, x + cardW / 2, y + 74, 50, c, time)
 
 		ui.text(id.name if id != null else c.id, x + cardW / 2, y + 148, {"align": "center", "size": 20, "bold": true, "color": "#f7efdc", "font": "Georgia, serif"})
 		ui.text(id.title if id != null else "", x + cardW / 2, y + 168, {"align": "center", "size": 12, "bold": true, "color": col})
@@ -1539,53 +1574,36 @@ func styleGlyph(ctx: Ctx, cx: float, cy: float, r: float, def: Dictionary) -> vo
 ## extend reach, mires that bog you down. Drawn under the units, and mirrored
 ## across the centre line by the generator so both halves are the same
 ## problem.
-func drawTerrain(bx: float, by: float, cellW: float, cellH: float, features: Array, time: float) -> void:
-	if features.is_empty():
-		return
+func drawTerrain(bx: float, by: float, cellW: float, cellH: float, features: Array) -> void:
 	var ctx := UI.ui.ctx
 	for f in features:
 		var def: Dictionary = Terrain.TERRAIN[f.kind]
 		var cx: float = bx + (f.col + 0.5) * cellW
 		var cy: float = by + (f.row + 0.5) * cellH
-		var rx := cellW * 0.42
-		var ry := cellH * 0.36
-		ctx.save()
+		var rx := cellW * 0.46
+		var ry := cellH * 0.42
+		var seedv: int = f.col * 7 + f.row * 13
+		var bit := func(name: String, dx: float, dy: float, size: float) -> void:
+			var i: int = SpriteArt.names[name]
+			SpriteArt.draw(ctx, i, cx + dx * cellW, cy + dy * cellH, size * cellW * SpriteArt.ppu[i] / SpriteArt.rect[i].size.x, Color.WHITE, seedv % 2 == 0)
 		if f.kind == "boulder":
-			# A solid lump with a lit top and a shadow — reads as "not a cell".
-			ctx.fillStyle = "rgba(0,0,0,0.4)"
-			ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.5, rx * 0.9, ry * 0.5, 0, 0, PI * 2); ctx.fill()
-			var g := ctx.createLinearGradient(cx, cy - ry, cx, cy + ry)
-			g.addColorStop(0, "#a8a294"); g.addColorStop(1, "#4a463e")
-			ctx.fillStyle = g
-			ctx.beginPath()
-			ctx.moveTo(cx - rx * 0.85, cy + ry * 0.45)
-			ctx.lineTo(cx - rx * 0.6, cy - ry * 0.5)
-			ctx.lineTo(cx - rx * 0.05, cy - ry * 0.8)
-			ctx.lineTo(cx + rx * 0.6, cy - ry * 0.35)
-			ctx.lineTo(cx + rx * 0.85, cy + ry * 0.45)
-			ctx.closePath(); ctx.fill()
-			ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1.2; ctx.stroke()
+			# A solid lump: reads as "not a cell".
+			Frames.glow(ctx, cx, cy + ry * 0.55, rx * 1.3, ry * 0.8, Color(0.03, 0.02, 0.01, 0.7))
+			bit.call(["rock.a", "rock.b", "rock.c"][seedv % 3], 0.0, 0.34, 0.92)
 		elif f.kind == "rise":
-			# A shallow terrace: a lit plateau with a contour line around it.
-			ctx.fillStyle = withAlpha(def.color, 0.2)
-			ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, PI * 2); ctx.fill()
-			ctx.strokeStyle = withAlpha(def.color, 0.7); ctx.lineWidth = 1.4
-			ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, PI * 2); ctx.stroke()
-			ctx.strokeStyle = withAlpha(def.color, 0.45); ctx.lineWidth = 1
-			ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.16, rx * 0.6, ry * 0.55, 0, 0, PI * 2); ctx.stroke()
+			# A shallow mound: lit on top, shaded at its foot, tufted round the edge.
+			Frames.glow(ctx, cx, cy + ry * 0.35, rx * 1.35, ry * 1.1, Color(0.03, 0.02, 0.01, 0.55))
+			Frames.glow(ctx, cx, cy - ry * 0.12, rx * 1.25, ry * 1.0, Color(Color(def.color).lerp(Color(1.0, 0.95, 0.75), 0.5), 0.6))
+			Frames.ring(ctx, cx, cy, rx * 0.98, ry * 0.9, Color(Color(def.color), 0.5))
+			for o in [[-0.34, 0.24, 0.24], [0.36, 0.2, 0.22], [0.05, 0.4, 0.26], [-0.2, -0.22, 0.18], [0.24, -0.24, 0.18]]:
+				bit.call("decor.grass", o[0], o[1], o[2])
 		else:
-			# Mire: a dark pool with a slow shimmer so it reads as wet.
-			ctx.fillStyle = withAlpha(def.color, 0.4)
-			ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, PI * 2); ctx.fill()
-			ctx.strokeStyle = withAlpha("#000", 0.35); ctx.lineWidth = 1
-			ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, PI * 2); ctx.stroke()
-			var shimmer := 0.4 + 0.25 * sin(time * 1.4 + f.col * 1.7 + f.row)
-			ctx.strokeStyle = withAlpha("#cfe0c0", shimmer * 0.45); ctx.lineWidth = 1
-			for k in [-0.3, 0.15]:
-				ctx.beginPath()
-				ctx.ellipse(cx, cy + ry * k, rx * 0.55, ry * 0.22, 0, 0, PI * 2)
-				ctx.stroke()
-		ctx.restore()
+			# Mire: a dark pool with a wet glint and reeds at its lip.
+			Frames.glow(ctx, cx, cy, rx * 1.4, ry * 1.3, Color(0.05, 0.05, 0.03, 0.85))
+			Frames.glow(ctx, cx, cy, rx * 1.05, ry * 0.95, Color(Color(def.color).darkened(0.35), 0.9))
+			Frames.glow(ctx, cx - rx * 0.25, cy - ry * 0.25, rx * 0.5, ry * 0.22, Color(0.85, 0.95, 0.9, 0.4))
+			for o in [[-0.36, 0.2, 0.26], [0.36, 0.3, 0.24], [0.3, -0.12, 0.2]]:
+				bit.call("decor.reeds", o[0], o[1], o[2])
 
 
 ## A tiny weather mark for the condition chip: sun, rain, snow or cloud.
@@ -2084,11 +2102,14 @@ func portrait(ctx: Ctx, cx: float, cy: float, px: float, type: String, star: int
 	e.animPhase = time * 0.6 + type.length() # a gentle idle sway, offset per type
 	e.facing = -0.35 # three-quarter view, facing the reader
 	e.hitFlash = 0
-	var scale: float = px / C.TILE
+	# The whole figure, whatever its size, standing at the foot of its box.
+	SpriteArt.ensure()
+	var i := Draw.unitFrame(e, time)
+	var size: Vector2 = SpriteArt.rect[i].size / SpriteArt.ppu[i] * WorldSprites.FIGURE * SpriteArt.SCALE.get(type, 1.0)
+	var scale := minf(px * 1.2 / size.y, px * 1.35 / size.x)
 	ctx.save()
-	ctx.translate(cx, cy)
+	ctx.translate(cx, cy + px * 0.52 - e.radius * 0.55 * scale)
 	ctx.scale(scale, scale)
-	ctx.translate(-e.x, -e.y)
 	Draw.drawUnit(ctx, e, time, 0)
 	ctx.restore()
 
@@ -2471,13 +2492,10 @@ func brazier(ctx: Ctx, cx: float, cy: float, time: float, scale: float = 1.0) ->
 	ctx.fillStyle = "#5a4f40"; ctx.beginPath(); ctx.ellipse(0, -3, 8, 2.4, 0, 0, PI * 2); ctx.fill()
 	ctx.fillStyle = "#120d08"; ctx.beginPath(); ctx.ellipse(0, -3, 6, 1.7, 0, 0, PI * 2); ctx.fill()
 	# Flame + the pool of light it throws on the stone.
-	var pool := ctx.createRadialGradient(0, -2, 2, 0, -2, 54)
-	pool.addColorStop(0, "rgba(255,150,44,0.30)"); pool.addColorStop(1, "rgba(255,150,44,0)")
-	ctx.fillStyle = pool; ctx.beginPath(); ctx.arc(0, -2, 54, 0, PI * 2); ctx.fill()
-	ctx.shadowColor = "#ff9128"; ctx.shadowBlur = 18 * f; ctx.globalAlpha = 0.94
-	ctx.fillStyle = "#ff7a18"; ctx.beginPath(); ctx.ellipse(0, -11 * f, 4.6, 10 * f, 0, 0, PI * 2); ctx.fill()
-	ctx.fillStyle = "#ffd862"; ctx.beginPath(); ctx.ellipse(0, -9 * f2, 2.4, 5.6 * f2, 0, 0, PI * 2); ctx.fill()
-	ctx.fillStyle = "#fff3c8"; ctx.beginPath(); ctx.ellipse(0, -6 * f2, 1.2, 2.6 * f2, 0, 0, PI * 2); ctx.fill()
+	Frames.glow(ctx, 0, -2, 60, 60, Color(1.0, 0.59, 0.17, 0.42 * f))
+	var fi: int = SpriteArt.names["fx.flame%d" % (1 + int(time * 8 + cx) % 3)]
+	SpriteArt.draw(ctx, fi, 0, -2, 30.0 * (0.9 + 0.1 * f2) * SpriteArt.ppu[fi] / SpriteArt.rect[fi].size.y, Color.WHITE)
+	Frames.glow(ctx, 0, -10, 12, 14, Color(1.0, 0.8, 0.4, 0.5 * f2))
 	ctx.restore()
 
 
@@ -2487,201 +2505,111 @@ static func hash(a: float, b: float) -> float:
 	return n - floorf(n)
 
 
-## One inlaid stone plate. Each cell is a real object — bevelled, top-lit,
-## with its own grain — rather than a line on a flat field. This is what
-## makes the arena read as a place rather than a spreadsheet.
-func tile(ctx: Ctx, tx: float, ty: float, tw: float, th: float, col: int, row: int, mine: bool, glow: float) -> void:
-	var inset := maxf(1.5, minf(tw, th) * 0.05)
-	var px := tx + inset
-	var py := ty + inset
-	var pw := tw - inset * 2
-	var ph := th - inset * 2
-	var rad := minf(pw, ph) * 0.16
-	var grain := WarbandScreen.hash(col, row)
-	# Base stone, lighter at the top edge (a single high sun).
-	var base := ctx.createLinearGradient(0, py, 0, py + ph)
-	var lift := 0.06 + grain * 0.07 + glow * 0.1
-	base.addColorStop(0, "rgba(%d,%d,%d,0.30)" % [JS.round(96 + lift * 260), JS.round(104 + lift * 250), JS.round(88 + lift * 230)])
-	base.addColorStop(1, "rgba(18,26,21,0.42)")
-	ctx.fillStyle = base
-	roundRect(ctx, px, py, pw, ph, rad); ctx.fill()
-	# Side tint — cool for your ground, warm for theirs — strongest at the line.
-	# Blue reads weaker than red at the same alpha, so it gets a little more.
-	ctx.fillStyle = withAlpha("#5aa6f0", 0.08 + glow * 0.17) if mine else withAlpha("#e8604a", 0.05 + glow * 0.12)
-	roundRect(ctx, px, py, pw, ph, rad); ctx.fill()
-	# Bevel: bright top-left lip, dark bottom-right.
-	ctx.lineWidth = 1
-	ctx.strokeStyle = "rgba(255,246,224,0.09)"
-	ctx.beginPath()
-	ctx.moveTo(px + rad, py + 0.5); ctx.lineTo(px + pw - rad, py + 0.5)
-	ctx.moveTo(px + 0.5, py + rad); ctx.lineTo(px + 0.5, py + ph - rad)
-	ctx.stroke()
-	ctx.strokeStyle = "rgba(0,0,0,0.40)"
-	ctx.beginPath()
-	ctx.moveTo(px + rad, py + ph - 0.5); ctx.lineTo(px + pw - rad, py + ph - 0.5)
-	ctx.moveTo(px + pw - 0.5, py + rad); ctx.lineTo(px + pw - 0.5, py + ph - rad)
-	ctx.stroke()
-	# A chipped corner or a crack on some stones, so the field isn't uniform.
-	if grain > 0.82:
-		ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 1
-		ctx.beginPath()
-		ctx.moveTo(px + pw * 0.2, py + ph * (0.3 + grain * 0.2))
-		ctx.lineTo(px + pw * 0.55, py + ph * 0.62)
-		ctx.lineTo(px + pw * 0.78, py + ph * 0.44)
-		ctx.stroke()
-
-
 ## The painterly stone arena: platform, inlaid tiles, carved centre channel,
 ## vignette, ornate frame and flickering corner braziers.
-func drawArena(x: float, y: float, w: float, h: float, cellW: float, cellH: float, time: float, cond: Dictionary, setup: bool) -> void:
-	var ctx := UI.ui.ctx
-	var accent: String = C.PAL.uiAccent
-	var RIM := 12.0 # the stone kerb the board is set into
-	# Raised stone platform: a deep shadow, a dark kerb, then a lit rim.
-	ctx.save()
-	ctx.shadowColor = "rgba(0,0,0,0.72)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 10
-	ctx.fillStyle = "#0a0805"; roundRect(ctx, x - RIM, y - RIM, w + RIM * 2, h + RIM * 2, 16); ctx.fill()
-	ctx.restore()
-	var kerb := ctx.createLinearGradient(0, y - RIM, 0, y + h + RIM)
-	kerb.addColorStop(0, "#4d4536"); kerb.addColorStop(0.5, "#2e2a20"); kerb.addColorStop(1, "#16130d")
-	ctx.fillStyle = kerb; roundRect(ctx, x - RIM, y - RIM, w + RIM * 2, h + RIM * 2, 16); ctx.fill()
-	# Kerb blocks, so the rim reads as cut stone rather than a painted band.
-	ctx.save()
-	# (roundRect opens with beginPath, so this clips to the inner rect alone and
-	# the block lines below — all of them out on the kerb — never show. The TS
-	# does exactly this; the port keeps it.)
-	ctx.beginPath(); roundRect(ctx, x - RIM, y - RIM, w + RIM * 2, h + RIM * 2, 16)
-	roundRect(ctx, x, y, w, h, 4); ctx.clip("evenodd")
-	ctx.strokeStyle = "rgba(0,0,0,0.42)"; ctx.lineWidth = 1
-	ctx.beginPath()
-	var i := 0
-	while i * 44 < w + RIM * 2:
-		var gx := x - RIM + i * 44
-		ctx.moveTo(gx, y - RIM); ctx.lineTo(gx, y); ctx.moveTo(gx, y + h); ctx.lineTo(gx, y + h + RIM)
-		i += 1
-	i = 0
-	while i * 44 < h + RIM * 2:
-		var gy := y - RIM + i * 44
-		ctx.moveTo(x - RIM, gy); ctx.lineTo(x, gy); ctx.moveTo(x + w, gy); ctx.lineTo(x + w + RIM, gy)
-		i += 1
-	ctx.stroke()
-	ctx.restore()
-
-	# The ground the tiles are bedded in.
-	var g := ctx.createLinearGradient(0, y, 0, y + h)
-	g.addColorStop(0, "#212d25"); g.addColorStop(0.55, "#161f1a"); g.addColorStop(1, "#0e1512")
-	ctx.fillStyle = g; ctx.fillRect(x, y, w, h)
-
-	# Inlaid stone plates, one per cell.
-	for c in GRID_COLS:
-		var mine := c < GRID_COLS / 2.0
-		var glow := maxf(0, 1 - absf(c - (GRID_COLS / 2.0 - 0.5)) / 4.5) # hottest at the line
-		for r in GRID_ROWS:
-			tile(ctx, x + c * cellW, y + r * cellH, cellW, cellH, c, r, mine, glow)
-
-	# The carved channel down the middle, with a slow glow crawling along it.
+func drawArena(x: float, y: float, w: float, h: float, cellW: float, cellH: float, time: float, cond: Dictionary, setup: bool, terrain: Array = []) -> void:
+	var ui: UI = UI.ui
+	var ctx := ui.ctx
+	# Everything that holds still is drawn once and kept.
+	ui.still("wb.floor", [x, y, w, h, cond.weather, cond.color, setup, terrain.hash()], func():
+		drawFloor(x, y, w, h, cellW, cellH, cond, setup)
+		drawTerrain(x, y, cellW, cellH, terrain))
 	var mid := x + w / 2
+	# The front line, breathing.
 	var pulse := 0.5 + 0.5 * sin(time * 1.7)
-	var chW := maxf(5, cellW * 0.1)
-	var ch := ctx.createLinearGradient(mid - chW, 0, mid + chW, 0)
-	ch.addColorStop(0, "rgba(0,0,0,0)"); ch.addColorStop(0.5, "rgba(0,0,0,0.62)"); ch.addColorStop(1, "rgba(0,0,0,0)")
-	ctx.fillStyle = ch; ctx.fillRect(mid - chW, y, chW * 2, h)
-	ctx.save()
-	ctx.shadowColor = withAlpha(accent, 0.9); ctx.shadowBlur = 8 + pulse * 12
-	ctx.strokeStyle = withAlpha(accent, 0.34 + pulse * 0.26); ctx.lineWidth = 2
-	ctx.beginPath(); ctx.moveTo(mid, y + 6); ctx.lineTo(mid, y + h - 6); ctx.stroke()
-	# Rune notches marching down the seam.
-	ctx.lineWidth = 1.4
-	for r in GRID_ROWS:
-		var ry := y + (r + 0.5) * cellH
-		var a := 0.2 + 0.5 * (0.5 + 0.5 * sin(time * 2.4 - r * 0.55))
-		ctx.strokeStyle = withAlpha(accent, a)
-		ctx.beginPath(); ctx.moveTo(mid - chW * 0.7, ry); ctx.lineTo(mid + chW * 0.7, ry); ctx.stroke()
-	ctx.restore()
+	ctx.blit(Frames.glowTex.get_rid(), Rect2(0, 24, 64, 16), Rect2(mid - cellW * 0.34, y, cellW * 0.68, h), Color(1.0, 0.82, 0.45, 0.35 + pulse * 0.2))
+	ctx.fillStyle = Color(1.0, 0.86, 0.55, 0.75); ctx.fillRect(mid - 1, y, 2, h)
 
-	# During setup, the ground you may actually stand on is marked out.
-	if setup:
-		var dz := mid - x
-		ctx.save()
-		var band := ctx.createLinearGradient(x, 0, mid, 0)
-		band.addColorStop(0, withAlpha(accent, 0.10)); band.addColorStop(1, withAlpha(accent, 0.02))
-		ctx.fillStyle = band; ctx.fillRect(x, y, dz, h)
-		ctx.strokeStyle = withAlpha(accent, 0.30); ctx.lineWidth = 1.5
-		ctx.setLineDash([7, 6]); ctx.lineDashOffset = -time * 14
-		ctx.strokeRect(x + 3, y + 3, dz - 6, h - 6)
-		ctx.restore()
-
-	# Motes drifting in the brazier light — the arena should feel like air, not
-	# a flat plate. Positions are a fixed cycle, so they never stutter.
+	# Motes drifting in the brazier light. Positions are a fixed cycle, so they
+	# never stutter.
 	ctx.save()
 	ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
-	for k in 34:
+	for k in 24:
 		var mx2 := x + fmod(k * 173.7 + time * (9 + (k % 5) * 4), w + 40) - 20
 		var my2 := y + fmod(k * 97.3 + sin(time * 0.35 + k) * 26 + h, h)
-		var a := 0.05 + 0.09 * (0.5 + 0.5 * sin(time * 1.3 + k * 2.1))
-		ctx.fillStyle = Color(255 / 255.0, 232 / 255.0, 186 / 255.0, a)
-		ctx.beginPath(); ctx.arc(mx2, my2, 0.9 + (k % 3) * 0.6, 0, PI * 2); ctx.fill()
+		var mr := 2.2 + (k % 3) * 1.2
+		Frames.glow(ctx, mx2, my2, mr, mr, Color(1.0, 0.91, 0.7, 0.2 + 0.3 * (0.5 + 0.5 * sin(time * 1.3 + k * 2.1))))
+	if cond.weather == "rain":
+		# Slanted streaks: slivers of the glow texture, marching on a fixed cycle.
+		for k in 90:
+			var len := 16.0 + (k % 4) * 6
+			var fall := fmod(k * 61.7 + time * (420 + (k % 5) * 90), h + 60) - 30
+			var sx0 := fposmod(k * 137.5 - fall * 0.32, w + 40) - 20
+			ctx.blit(Frames.glowTex.get_rid(), Rect2(28, 0, 8, 64), Rect2(x + sx0, y + fall, 1.6, len), Color(0.72, 0.82, 0.95, 0.5))
+	elif cond.weather == "snow":
+		for k in 70:
+			var drift := sin(time * 0.8 + k) * 14
+			var sx0 := fmod(k * 149.3, w) + drift
+			var sy0 := fmod(k * 83.1 + time * 52, h + 20) - 10
+			var r := 1.0 + (k % 3) * 0.7
+			Frames.glow(ctx, x + sx0, y + sy0, r * 1.8, r * 1.8, Color(0.94, 0.97, 1.0, 0.85))
+	elif cond.weather != "clear":  # heavy cloud shadows drifting across the field
+		for k in 5:
+			var cy2 := y + h * (0.12 + k * 0.19)
+			var cx2 := x + fmod(k * 337 + time * 20, w + 420) - 210
+			Frames.glow(ctx, cx2, cy2, 230, 150, Color(0, 0, 0, 0.4))
 	ctx.restore()
 
-	# Vignette.
-	var vg := ctx.createRadialGradient(x + w / 2, y + h / 2, minf(w, h) * 0.22, x + w / 2, y + h / 2, maxf(w, h) * 0.62)
-	vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.46)")
-	ctx.fillStyle = vg; ctx.fillRect(x, y, w, h)
-
-	# ---- the round's weather, inside the arena ----
-	if cond.weather != "clear":
-		ctx.save()
-		ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
-		# A colour wash for the sky.
-		var wash := "rgba(40,55,80,0.20)" if cond.weather == "rain" else ("rgba(200,215,235,0.13)" if cond.weather == "snow" else "rgba(48,46,52,0.34)")
-		ctx.fillStyle = wash; ctx.fillRect(x, y, w, h)
-		# A breath of the condition's own colour, so mud reads brown and frost blue.
-		ctx.fillStyle = withAlpha(cond.color, 0.09); ctx.fillRect(x, y, w, h)
-		if cond.weather == "rain":
-			# Slanted streaks, marching on a fixed cycle so it stays smooth.
-			ctx.strokeStyle = "rgba(180,205,235,0.34)"; ctx.lineWidth = 1
-			ctx.beginPath()
-			for k in 90:
-				var sx0 := fmod(k * 137.5, w)
-				var speed := 420 + (k % 5) * 90
-				var sy0 := fmod(k * 61.7 + time * speed, h + 40) - 20
-				var len := 12 + (k % 4) * 4
-				ctx.moveTo(x + sx0, y + sy0)
-				ctx.lineTo(x + sx0 - len * 0.32, y + sy0 + len)
-			ctx.stroke()
-		elif cond.weather == "snow":
-			ctx.fillStyle = "rgba(235,244,255,0.62)"
-			for k in 70:
-				var drift := sin(time * 0.8 + k) * 14
-				var sx0 := fmod(k * 149.3, w) + drift
-				var sy0 := fmod(k * 83.1 + time * 52, h + 20) - 10
-				var r := 1 + (k % 3) * 0.7
-				ctx.beginPath(); ctx.arc(x + sx0, y + sy0, r, 0, PI * 2); ctx.fill()
-		else: # overcast — heavy cloud shadows drifting across the field
-			for k in 5:
-				var cy2 := y + h * (0.12 + k * 0.19)
-				var cx2 := x + fmod(k * 337 + time * 20, w + 420) - 210
-				var g2 := ctx.createRadialGradient(cx2, cy2, 20, cx2, cy2, 210)
-				g2.addColorStop(0, "rgba(0,0,0,0.30)"); g2.addColorStop(1, "rgba(0,0,0,0)")
-				ctx.fillStyle = g2; ctx.fillRect(x, y, w, h)
-		ctx.restore()
-
-	# Ornate frame: a dark shadow line inside the kerb, then a gilded fillet.
-	ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 5; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5)
-	ctx.strokeStyle = withAlpha("#caa56a", 0.45); ctx.lineWidth = 1.5; ctx.strokeRect(x + 6.5, y + 6.5, w - 13, h - 13)
-	# Corner bosses, sitting on the kerb — the braziers are mounted on them.
-	var RIM2 := 12.0
+	ui.still("wb.kerb", [x, y, w, h], func():
+		var c := ui.ctx
+		Frames.draw(c, Frames.FRAME, x - 4, y - 4, w + 8, h + 8, 1.0, 1.3)
+		for o in [[x - 1, y - 1], [x + w + 1, y - 1], [x - 1, y + h + 1], [x + w + 1, y + h + 1]]:
+			Frames.draw(c, Frames.PANEL_LIGHT, o[0] - 15, o[1] - 15, 30, 30))
 	for o in [[x - 1, y - 1], [x + w + 1, y - 1], [x - 1, y + h + 1], [x + w + 1, y + h + 1]]:
-		var ox: float = o[0]
-		var oy: float = o[1]
-		ctx.save()
-		var bg := ctx.createRadialGradient(ox - 3, oy - 3, 1, ox, oy, RIM2 + 4)
-		bg.addColorStop(0, "#6a5f4a"); bg.addColorStop(1, "#231e15")
-		ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(ox, oy, RIM2 + 2, 0, PI * 2); ctx.fill()
-		ctx.strokeStyle = withAlpha("#caa56a", 0.55); ctx.lineWidth = 1.5
-		ctx.beginPath(); ctx.arc(ox, oy, RIM2 + 2, 0, PI * 2); ctx.stroke()
-		ctx.restore()
-		brazier(ctx, ox, oy + 1, time, 0.95)
+		brazier(ctx, o[0], o[1] + 1, time, 0.95)
+
+
+## The arena's ground: turf, or what the round's weather makes of it, ruled
+## into squares and lit cool on your side, warm on theirs.
+func drawFloor(x: float, y: float, w: float, h: float, cellW: float, cellH: float, cond: Dictionary, setup: bool) -> void:
+	var ctx := UI.ui.ctx
+	var kind: String = {"rain": "marsh", "snow": "snow", "overcast": "dry"}.get(cond.weather, "grass")
+	Frames.draw(ctx, Frames.PANEL, x - 16, y - 16, w + 32, h + 32, 1.0, 1.5)
+	var floorTex := SpriteArt.groundTex(kind)
+	var tsz := floorTex.get_size()
+	var span := maxf(w, h) / 1.6  # one tile of the painting
+	var gy0 := 0.0
+	while gy0 < h:
+		var gx0 := 0.0
+		while gx0 < w:
+			var part := Vector2(minf(span, w - gx0), minf(span, h - gy0))
+			ctx.blit(floorTex.get_rid(), Rect2(Vector2.ZERO, tsz * part / span), Rect2(Vector2(x + gx0, y + gy0), part))
+			gx0 += span
+		gy0 += span
+	var mid := x + w / 2
+	ctx.fillStyle = Color(0.22, 0.42, 0.78, 0.17); ctx.fillRect(x, y, w / 2, h)
+	ctx.fillStyle = Color(0.80, 0.26, 0.14, 0.17); ctx.fillRect(mid, y, w / 2, h)
+	for c in GRID_COLS:
+		var near := maxf(0, 1 - absf(c - (GRID_COLS / 2.0 - 0.5)) / 4.5)
+		ctx.fillStyle = Color(1.0, 0.94, 0.78, 0.04 + near * 0.07)
+		ctx.fillRect(x + c * cellW, y, cellW, h)
+		ctx.fillStyle = Color(0.04, 0.03, 0.02, 0.13)
+		for r in range(c % 2, GRID_ROWS, 2):
+			ctx.fillRect(x + c * cellW, y + r * cellH, cellW, cellH)
+	for o in [[0.0, Color(0.05, 0.03, 0.01, 0.42)], [1.0, Color(1.0, 0.95, 0.8, 0.14)]]:
+		ctx.fillStyle = o[1]
+		for c in range(1, GRID_COLS):
+			ctx.fillRect(x + c * cellW + o[0], y, 1, h)
+		for r in range(1, GRID_ROWS):
+			ctx.fillRect(x, y + r * cellH + o[0], w, 1)
+	# During setup, the ground you may actually stand on is marked out.
+	if setup:
+		var accent: String = C.PAL.uiAccent
+		var band := ctx.createLinearGradient(x, 0, mid, 0)
+		band.addColorStop(0, withAlpha(accent, 0.10)); band.addColorStop(1, withAlpha(accent, 0.02))
+		ctx.fillStyle = band; ctx.fillRect(x, y, w / 2, h)
+		ctx.strokeStyle = withAlpha(accent, 0.30); ctx.lineWidth = 1.5
+		ctx.setLineDash([7, 6])
+		ctx.strokeRect(x + 3, y + 3, w / 2 - 6, h - 6)
+		ctx.setLineDash([])
+	if cond.weather != "clear":
+		# A colour wash for the sky, and a breath of the condition's own colour.
+		ctx.fillStyle = "rgba(40,55,80,0.20)" if cond.weather == "rain" else ("rgba(200,215,235,0.13)" if cond.weather == "snow" else "rgba(48,46,52,0.34)")
+		ctx.fillRect(x, y, w, h)
+		ctx.fillStyle = withAlpha(cond.color, 0.09); ctx.fillRect(x, y, w, h)
+	var vg := ctx.createRadialGradient(x + w / 2, y + h / 2, minf(w, h) * 0.22, x + w / 2, y + h / 2, maxf(w, h) * 0.62)
+	vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(10,5,2,0.5)")
+	ctx.fillStyle = vg; ctx.fillRect(x, y, w, h)
 
 
 ## The tiled arena. In setup it shows your placement (enemy hidden); once the
@@ -2699,8 +2627,7 @@ func drawBoard(x: float, y: float, w: float, h: float, time: float, dt: float, r
 	var cellW := w / GRID_COLS
 	var cellH := h / GRID_ROWS
 
-	drawArena(x, y, w, h, cellW, cellH, time, run.condition, setup)
-	drawTerrain(x, y, cellW, cellH, run.terrain, time)
+	drawArena(x, y, w, h, cellW, cellH, time, run.condition, setup, run.terrain)
 
 	if battle == null:
 		return
@@ -2881,6 +2808,7 @@ func drawBoard(x: float, y: float, w: float, h: float, time: float, dt: float, r
 	if not setup:
 		liveTip = null # recomputed each frame from the hovered unit
 	var hoverDist := INF
+	Draw.rarityMarks = false  # the star rings say it here
 	for e: Entity in ents:
 		var cell = cellByEnt.get(e.id)
 		var sx: float = (x + (cell.x + 0.5) * cellW) if cell != null else mapX.call(e.x)
@@ -2897,33 +2825,15 @@ func drawBoard(x: float, y: float, w: float, h: float, time: float, dt: float, r
 		var dry := cellH * 0.15
 		ctx.save()
 		ctx.globalAlpha = 0.2 if lifted else 1.0
-		var pool := ctx.createRadialGradient(sx, footY, 1, sx, footY, dr)
 		var side := "#4a93e8" if e.team == 0 else "#e8604a"
-		pool.addColorStop(0, withAlpha(side, 0.34)); pool.addColorStop(1, withAlpha(side, 0))
-		ctx.save(); ctx.translate(sx, footY); ctx.scale(1, dry / dr); ctx.translate(-sx, -footY)
-		ctx.fillStyle = pool; ctx.beginPath(); ctx.arc(sx, footY, dr, 0, PI * 2); ctx.fill()
-		ctx.restore()
-		ctx.fillStyle = "rgba(0,0,0,0.42)"
-		ctx.beginPath(); ctx.ellipse(sx, footY, cellW * 0.19, cellH * 0.085, 0, 0, PI * 2); ctx.fill()
-		ctx.strokeStyle = withAlpha(side, 0.55); ctx.lineWidth = 1.2
-		ctx.beginPath(); ctx.ellipse(sx, footY, dr * 0.78, dry * 0.78, 0, 0, PI * 2); ctx.stroke()
+		Frames.glow(ctx, sx, footY, dr * 1.5, dry * 1.7, Color(Color(side), 0.6))
+		Frames.ring(ctx, sx, footY, dr * 0.86, dry * 0.86, Color(Color(side), 0.85))
 		ctx.restore()
 		# Star-tier ring at the feet for 2★/3★.
 		if star >= 2:
-			ctx.save()
-			ctx.strokeStyle = withAlpha(starGlow[mini(2, star - 1)], 0.9)
-			ctx.shadowColor = starGlow[mini(2, star - 1)]; ctx.shadowBlur = 8; ctx.lineWidth = 2
-			ctx.beginPath(); ctx.ellipse(sx, footY, cellW * 0.26, cellH * 0.13, 0, 0, PI * 2); ctx.stroke()
-			ctx.restore()
-		# A soft dark pool behind the figure. Without it the sprites sink into
-		# the stone; a per-shape canvas shadow would look slightly better but
-		# costs a blur pass for every one of a sprite's ~30 draw calls, and
-		# there can be twenty sprites on screen at sixty frames a second.
-		if not lifted:
-			var back := ctx.createRadialGradient(sx, footY - cellH * 0.22, 2, sx, footY - cellH * 0.22, cellH * 0.42)
-			back.addColorStop(0, "rgba(0,0,0,0.42)"); back.addColorStop(1, "rgba(0,0,0,0)")
-			ctx.fillStyle = back
-			ctx.beginPath(); ctx.arc(sx, footY - cellH * 0.22, cellH * 0.42, 0, PI * 2); ctx.fill()
+			var tierCol := Color(starGlow[mini(2, star - 1)])
+			Frames.glow(ctx, sx, footY, cellW * 0.42, cellH * 0.22, Color(tierCol, 0.55))
+			Frames.ring(ctx, sx, footY, cellW * 0.29, cellH * 0.145, tierCol)
 		ctx.save()
 		ctx.globalAlpha = 0.3 if lifted else 1.0 # lifted unit rides the cursor
 		ctx.translate(sx, footY) # feet here → body centres on the square
@@ -2994,6 +2904,7 @@ func drawBoard(x: float, y: float, w: float, h: float, time: float, dt: float, r
 			ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(sx - barW / 2 - 1, byy - 1, barW + 2, barH + 2)
 			ctx.fillStyle = "#fff" if e.abilityActive > 0 else withAlpha(ab.color, 0.95)
 			ctx.fillRect(sx - barW / 2, byy, barW * charge, barH)
+	Draw.rarityMarks = true
 	# Combat FX (sparks + floating damage) on top of the units.
 	fx.draw(ctx, mapX, mapY, (sxk + syk) / 2)
 	ctx.restore()

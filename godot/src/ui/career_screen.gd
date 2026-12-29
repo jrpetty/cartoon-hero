@@ -209,11 +209,7 @@ var confirmDelete := ""
 func draw(W: float, H: float, time: float, profile: Profile) -> Variant:
 	var ui := UI.ui
 	var ctx := ui.ctx
-	var bg := ctx.createLinearGradient(0, 0, 0, H)
-	bg.addColorStop(0, "#221a10")
-	bg.addColorStop(1, "#100b06")
-	ctx.fillStyle = bg
-	ctx.fillRect(0, 0, W, H)
+	Screens.drawMenuBackground(W, H, time, 0.72)
 
 	var outer := minf(W - 48, 1280)
 	var x0 := JS.round(W / 2 - outer / 2)

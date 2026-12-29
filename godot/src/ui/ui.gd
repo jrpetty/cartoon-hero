@@ -122,17 +122,112 @@ func begin(c: Ctx, input: Dictionary) -> void:
 	ctrlHeld = bool(input.get("ctrlHeld", false))
 	shiftHeld = bool(input.get("shiftHeld", false))
 	wheel = float(input.get("wheel", 0.0))
+	clock = float(input.get("clock", Time.get_ticks_usec() / 1e6))
 	pointerConsumed = false
 	hoveredTooltip = null
 	scale = 1.0
 	scaleStack.clear()
 	scrollStack.clear()
 	gestureZones.clear()
+	_poked = 3 if clicked or rightClicked or wheel != 0.0 or leftHeld != _wasLeft else maxi(0, _poked - 1)
+	_wasLeft = leftHeld
 
 
 ## Record that this layout rect should act on the raw click. Converted to
 ## canvas pixels through the live transform, so it stays exact under the UI
 ## scale slider and inside a scrolled panel without either knowing about it.
+## A part of the interface that keeps what it drew and is only drawn again when
+## something can have changed: the pointer is on it (or was a moment ago), a
+## click landed anywhere, or `every` seconds went by. `draw` must read the
+## canvas from `ctx` when it runs. (Godot-only; the TS redraws everything.)
+class Part extends RefCounted:
+	var ctx := LayerCtx.new()
+	var item := RID()
+	var at := -1000.0  ## when it was drawn, in seconds
+	var live := false
+	var xf := Transform2D()
+	var alpha := 1.0
+	var frame := -1
+	var key: Variant = null
+	var zones: Array = []  ## the gesture zones it registered
+
+
+var clock := 0.0  ## seconds, for the parts' redraw timers
+var _parts := {}
+var _poked := 0  ## frames left in which every part is drawn, after a click
+var _wasLeft := false
+
+
+func part(id: String, x: float, y: float, w: float, h: float, every: float, draw: Callable) -> void:
+	if not (ctx is LayerCtx) or ctx.measure_only:
+		draw.call()
+		return
+	var p: Part = _parts.get(id)
+	if p == null:
+		p = Part.new()
+		p.item = RenderingServer.canvas_item_create()
+		_parts[id] = p
+	var host: Ctx = ctx
+	var xf := host.getTransform()
+	var now := clock
+	var frame := Engine.get_process_frames()
+	var live := hit(x, y, w, h) or (leftHeld and p.live)
+	if live or p.live or _poked > 0 or now - p.at >= every or p.frame != frame - 1 or p.xf != xf or p.alpha != host.globalAlpha:
+		p.at = now
+		p.xf = xf
+		p.alpha = host.globalAlpha
+		p.ctx.begin(p.item, host.canvas.width, host.canvas.height)
+		p.ctx.setTransform(xf)
+		p.ctx.globalAlpha = host.globalAlpha
+		ctx = p.ctx
+		var first := gestureZones.size()
+		draw.call()
+		p.zones = gestureZones.slice(first)
+		ctx = host
+	else:
+		gestureZones.append_array(p.zones)
+	p.live = live
+	p.frame = frame
+	(host as LayerCtx).external(p.item, Color.WHITE, true)
+
+
+## A part that never reacts to the pointer: drawn again only when `key` (what
+## it depends on) changes, or it was away.
+func still(id: String, key: Variant, draw: Callable) -> void:
+	if not (ctx is LayerCtx) or ctx.measure_only:
+		draw.call()
+		return
+	var p: Part = _parts.get(id)
+	if p == null:
+		p = Part.new()
+		p.item = RenderingServer.canvas_item_create()
+		_parts[id] = p
+	var host: Ctx = ctx
+	var xf := host.getTransform()
+	if p.key != key or p.xf != xf or p.at < 0.0:
+		p.key = key
+		p.at = clock
+		p.xf = xf
+		p.ctx.begin(p.item, host.canvas.width, host.canvas.height)
+		p.ctx.setTransform(xf)
+		ctx = p.ctx
+		draw.call()
+		ctx = host
+	(host as LayerCtx).external(p.item, Color.WHITE, true)
+
+
+## Draw every part afresh for a few frames (something they show has changed).
+func poke() -> void:
+	_poked = 3
+
+
+func free_parts() -> void:
+	for p: Part in _parts.values():
+		p.ctx.reset()
+		RenderingServer.free_rid(p.item)
+	_parts.clear()
+
+
 func registerGestureZone(id: String, x: float, y: float, w: float, h: float) -> void:
 	var m := ctx.getTransform()
 	var p0 := m * Vector2(x, y)
@@ -167,41 +262,86 @@ func blockPointer(x: float, y: float, w: float, h: float) -> void:
 ## outer rim, and the gold line inset from it like a picture frame.
 ## opts: {light}
 func panel(x: float, y: float, w: float, h: float, opts: Dictionary = {}) -> void:
-	var r := 9.0
-	# Drop shadow: an offset dark shape rather than a blur, which is costly.
-	ctx.fillStyle = "rgba(0,0,0,0.28)"
-	ctx.beginPath(); ctx.roundRect(x + 2, y + 4, w, h, r); ctx.fill()
-	var g := ctx.createLinearGradient(0, y, 0, y + h)
-	if opts.get("light", false):
-		g.addColorStop(0, "rgba(64,51,32,0.96)"); g.addColorStop(1, "rgba(40,31,19,0.96)")
-	else:
-		g.addColorStop(0, "rgba(36,28,17,0.94)"); g.addColorStop(1, "rgba(20,15,9,0.94)")
-	ctx.fillStyle = g
-	ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill()
-	ctx.strokeStyle = "rgba(0,0,0,0.55)"
-	ctx.lineWidth = 1.5
-	ctx.beginPath(); ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r); ctx.stroke()
-	ctx.strokeStyle = Palette.withAlpha(C.PAL.uiAccent, 0.5)
-	ctx.lineWidth = 1
-	ctx.beginPath(); ctx.roundRect(x + 3.5, y + 3.5, w - 7, h - 7, r - 3); ctx.stroke()
-	# A faint light along the top edge.
-	ctx.strokeStyle = "rgba(255,236,190,0.08)"
-	ctx.beginPath(); ctx.moveTo(x + r, y + 5); ctx.lineTo(x + w - r, y + 5); ctx.stroke()
+	Frames.draw(ctx, Frames.PANEL_LIGHT if opts.get("light", false) else Frames.PANEL, x, y, w, h)
 	blockPointer(x, y, w, h)
 
 
-## opts: {size, color, align, bold, font}
+## A bar right across, like the one along the top of a match.
+func strip(x: float, y: float, w: float, h: float) -> void:
+	Frames.draw(ctx, Frames.BAR, x, y, w, h)
+	blockPointer(x, y, w, h)
+
+
+## Signs that are drawn as painted icons wherever they turn up in a text.
+const ICONS := {"🍖": "food", "🪵": "wood", "🪙": "gold", "👥": "pop", "⚔": "attack", "🛡": "armor", "👟": "move"}
+var _runs := {}  ## text with icons in it → its runs ([is an icon, what]), or null
+
+
+## `s` split where its icons are; null when it has none.
+func _split(s: String):
+	if _runs.has(s):
+		return _runs[s]
+	var out = null
+	var from := 0
+	for i in s.length():
+		if s.unicode_at(i) < 0x2694 or not ICONS.has(s[i]):
+			continue
+		if out == null:
+			out = []
+		if i > from:
+			out.append([false, s.substr(from, i - from)])
+		out.append([true, ICONS[s[i]]])
+		from = i + 1
+	if out != null and from < s.length():
+		out.append([false, s.substr(from)])
+	if _runs.size() > 1000:
+		_runs.clear()
+	_runs[s] = out
+	return out
+
+
+## How wide `s` comes out in the current font, icons included.
+func measure(s: String, size: float) -> float:
+	var runs = _split(s)
+	if runs == null:
+		return ctx.measureText(s).width
+	var w := 0.0
+	for r in runs:
+		w += size * 1.4 if r[0] else ctx.measureText(r[1]).width
+	return w
+
+
+## opts: {size, color, align, bold, italic, font}
 func text(s: String, x: float, y: float, opts: Dictionary = {}) -> void:
 	var size = opts.get("size")
-	ctx.font = ("bold " if opts.get("bold", false) else "") + JS.num(14.0 if size == null else float(size)) + "px " + str(opts.get("font", "\"Trebuchet MS\", sans-serif"))
+	ctx.font = ("italic " if opts.get("italic", false) else "") + ("bold " if opts.get("bold", false) else "") + JS.num(14.0 if size == null else float(size)) + "px " + str(opts.get("font", "\"Trebuchet MS\", sans-serif"))
 	ctx.fillStyle = opts.get("color", C.PAL.uiParchment)
 	ctx.textAlign = opts.get("align", "left")
 	ctx.textBaseline = "middle"
-	ctx.fillText(s, x, y)
+	var runs = _split(s)
+	if runs == null:
+		ctx.fillText(s, x, y)
+	else:
+		var px := 14.0 if size == null else float(size)
+		var at := x
+		var al: String = opts.get("align", "left")
+		if al != "left":
+			at -= measure(s, px) * (0.5 if al == "center" else 1.0)
+		ctx.textAlign = "left"
+		var faint: float = clampf(Ctx.parse_color(ctx.fillStyle).a, 0, 1) if ctx.fillStyle is String else 1.0
+		for r in runs:
+			if r[0]:
+				SpriteArt.icon(ctx, r[1], at - px * 0.05, y - px * 0.72, px * 1.4, px * 1.4, faint)
+				at += px * 1.4
+			else:
+				ctx.fillText(r[1], at, y)
+				at += ctx.measureText(r[1]).width
 	ctx.textAlign = "left"
 
 
-## opts: {disabled, accent, danger, size, tooltip (Array of lines), badge}
+## opts: {disabled, accent, danger, size, tooltip (Array of lines), badge,
+##   art: Callable(Rect2, alpha) — a picture, with the label small under it,
+##   bare: true — the picture alone}
 func button(label: String, x: float, y: float, w: float, h: float, opts: Dictionary = {}) -> bool:
 	var PAL: Dictionary = C.PAL
 	var disabled: bool = opts.get("disabled", false)
@@ -212,49 +352,34 @@ func button(label: String, x: float, y: float, w: float, h: float, opts: Diction
 	if over:
 		pointerConsumed = true
 
-	# Gold-on-dark as ever, drawn with some depth: a gradient body lighter at
-	# the top, a highlight along the upper edge, a gold rim that brightens on
-	# hover, and a press that sinks it a pixel.
+	# A bronze plate: brighter under the pointer, sunk a pixel while pressed.
 	var pressed := hover and leftHeld
-	var base := "#5e2622" if danger else ("#6a5024" if accent else "#3c3427")
-	var top = "#2c271f" if disabled else Palette.shade(base, 0.3 if hover else 0.14)
-	var bot = "#221e18" if disabled else Palette.shade(base, 0.02 if hover else -0.12)
 	var oy := 1.0 if pressed else 0.0
-	var rad := minf(7, h / 2.6)
-	ctx.fillStyle = "rgba(0,0,0,0.3)"
-	ctx.beginPath(); ctx.roundRect(x, y + 2, w, h, rad); ctx.fill()
-	var g := ctx.createLinearGradient(0, y + oy, 0, y + oy + h)
-	g.addColorStop(0, bot if pressed else top)
-	g.addColorStop(1, top if pressed else bot)
-	ctx.fillStyle = g
-	ctx.beginPath()
-	ctx.roundRect(x, y + oy, w, h, rad)
-	ctx.fill()
-	if not disabled and not pressed:
-		ctx.strokeStyle = "rgba(255,240,205,0.13)"
-		ctx.lineWidth = 1
-		ctx.beginPath(); ctx.moveTo(x + rad, y + 1.5); ctx.lineTo(x + w - rad, y + 1.5); ctx.stroke()
-	if disabled:
-		ctx.strokeStyle = Palette.withAlpha("#888070", 0.28)
-	elif hover:
-		ctx.strokeStyle = "#e0786a" if danger else "#e2b24e"
-	else:
-		ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 0.85 if accent else 0.5)
-	ctx.lineWidth = 1.6 if hover or accent else 1.1
-	ctx.beginPath()
-	ctx.roundRect(x + 0.8, y + oy + 0.8, w - 1.6, h - 1.6, rad - 0.5)
-	ctx.stroke()
+	var kind := Frames.DISABLED
+	if not disabled:
+		kind = (Frames.DANGER if danger else (Frames.ACCENT if accent else Frames.BUTTON)) + (2 if pressed else (1 if hover else 0))
+	Frames.draw(ctx, kind, x, y, w, h)
 
 	# A soft shadow under the label keeps it readable on any fill.
 	var lsize = opts.get("size", 14)
-	if not disabled:
+	var art = opts.get("art")
+	if art != null:
+		var bare: bool = opts.get("bare", false)
+		(art as Callable).call(Rect2(x + 4, y + 4 + oy, w - 8, h - (8.0 if bare else 19.0)), 0.38 if disabled else 1.0)
+		if not bare:
+			ctx.font = "bold 10.5px \"Trebuchet MS\", sans-serif"
+			var lw := ctx.measureText(label).width
+			for o in [[0.8, "rgba(0,0,0,0.85)"], [0.0, "#8a8172" if disabled else "#f6ead0"]]:
+				text(label, x + w / 2, y + h - 10 + oy + o[0], {"align": "center", "size": minf(10.5, 10.5 * (w - 7) / maxf(1, lw)), "bold": true, "color": o[1]})
+	elif not disabled:
 		text(label, x + w / 2, y + h / 2 + 2 + oy, {"align": "center", "size": lsize, "color": "rgba(0,0,0,0.45)", "bold": true})
-	text(label, x + w / 2, y + h / 2 + 1 + oy, {
-		"align": "center",
-		"size": lsize,
-		"color": "#7a7264" if disabled else ("#fff0cc" if accent else PAL.uiParchment),
-		"bold": true,
-	})
+	if art == null:
+		text(label, x + w / 2, y + h / 2 + 1 + oy, {
+			"align": "center",
+			"size": lsize,
+			"color": "#7a7264" if disabled else ("#fff0cc" if accent else PAL.uiParchment),
+			"bold": true,
+		})
 
 	var badge = opts.get("badge")
 	if badge != null and str(badge) != "":
@@ -299,20 +424,14 @@ func flushTooltip(canvasW: float, canvasH: float) -> void:
 	ctx.font = "13px 'Trebuchet MS', sans-serif"
 	var maxW := 0.0
 	for l in lines:
-		maxW = maxf(maxW, ctx.measureText(str(l)).width)
+		maxW = maxf(maxW, measure(str(l), 13))
 	var w := maxW + 20
 	var h := lines.size() * 18 + 14
 	var x := minf(hoveredTooltip.x + 14, canvasW - w - 8)
 	var y: float = hoveredTooltip.y - h - 10
 	if y < 8:
 		y = hoveredTooltip.y + 26
-	ctx.fillStyle = "rgba(16, 12, 6, 0.96)"
-	ctx.beginPath()
-	ctx.roundRect(x, y, w, h, 5)
-	ctx.fill()
-	ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 0.7)
-	ctx.lineWidth = 1
-	ctx.stroke()
+	Frames.draw(ctx, Frames.TIP, x, y, w, h)
 	for i in lines.size():
 		text(str(lines[i]), x + 10, y + 16 + i * 18, {
 			"size": 13,

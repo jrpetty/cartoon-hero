@@ -135,17 +135,30 @@ static func _fields(terr: PackedByteArray, cols: int, rows: int) -> Image:
 			var i := y * cols + x
 			var d := sea[i] - 0.5 if sea[i] > 0.0 else 0.5 - land[i]
 			shore[i] = d
-	# Round off the corners the cells leave in a shoreline.
+	# Round off the corners the cells leave in a shoreline: two soft passes…
+	for pass_ in 2:
+		var from := shore.duplicate()
+		for y in rows:
+			for x in cols:
+				var sum := 0.0
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						sum += from[clampi(y + dy, 0, rows - 1) * cols + clampi(x + dx, 0, cols - 1)] * (2 - absi(dx)) * (2 - absi(dy))
+				shore[y * cols + x] = sum / 16.0
+	# …but keep every cell on its own side (the shore is where units stop), by
+	# a hair along a coast and firmly for a one-cell pond, islet or channel.
 	for y in rows:
 		for x in cols:
 			var i := y * cols + x
 			var k := terr[i]
-			var sum := 0.0
+			var wet := k == Terrain.Water
+			var odd := 0
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
-					sum += shore[clampi(y + dy, 0, rows - 1) * cols + clampi(x + dx, 0, cols - 1)] * (2 - absi(dx)) * (2 - absi(dy))
-			# …but keep every cell on its own side: the shore is where the units stop.
-			var d := maxf(sum / 16.0, 0.42) if k == Terrain.Water else minf(sum / 16.0, -0.42)
+					if (terr[clampi(y + dy, 0, rows - 1) * cols + clampi(x + dx, 0, cols - 1)] == Terrain.Water) != wet:
+						odd += 1
+			var hold := 0.45 if odd >= 7 else (0.3 if odd == 6 else (0.34 if odd == 5 else (0.06 if odd == 4 else 0.16)))
+			var d := maxf(shore[i], hold) if wet else minf(shore[i], -hold)
 			im.set_pixel(x, y, Color(0.5 + d / 8.0, 1.0 if k == Terrain.Hill else (0.75 if k == Terrain.Rock else 0.0),
 				1.0 if k == Terrain.Forest else 0.0, 1.0 if k == Terrain.Rock else 0.0))
 	im.resize(cols * 2, rows * 2, Image.INTERPOLATE_CUBIC)
@@ -185,6 +198,9 @@ static func meanColor(kind: int, biome: String) -> Color:
 		SpriteArt.ensure()
 		for i in SpriteArt.GROUNDS.size():
 			var im := SpriteArt.grounds.get_layer_data(i)
+			if im == null:  # no graphics card to read it back from (headless)
+				_means.append(Color(0.4, 0.42, 0.28))
+				continue
 			im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
 			_means.append(im.get_pixel(0, 0))
 	return _means[SpriteArt.GROUNDS.find(l[0])] * l[1]

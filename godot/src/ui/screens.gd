@@ -49,119 +49,55 @@ static func defaultSkirmishConfig() -> Dictionary:
 
 # ------------------------------------------------------------- background --
 
-## Painterly menu backdrop: dusk sky, hills, castle silhouette.
-static func drawMenuBackground(W: float, H: float, time: float) -> void:
+## The menu's painted backdrop: it breathes (a slow drift, and a lean toward
+## the pointer) under drifting embers. `dim` darkens it for the screens whose
+## panels do the talking.
+static func drawMenuBackground(W: float, H: float, time: float, dim: float = 0.5) -> void:
+	SpriteArt.ensure()
+	var ui := UI.ui
+	var ctx := ui.ctx
+	var tex := SpriteArt.painting
+	var sz := tex.get_size()
+	var k := maxf(W / sz.x, H / sz.y) * (1.05 + 0.012 * sin(time * 0.11))
+	_lean = _lean.lerp(Vector2(clampf(ui.mx / W, 0, 1) - 0.5, clampf(ui.my / H, 0, 1) - 0.5), 0.05)
+	var room := (sz * k - Vector2(W, H)) / 2.0
+	var at := -room - Vector2(room.x * clampf(_lean.x * 0.9 + 0.35 * sin(time * 0.05), -1, 1), room.y * clampf(_lean.y * 0.9, -1, 1))
+	ctx.drawImage(tex, at.x, at.y, sz.x * k, sz.y * k)
+	if dim > 0:
+		ctx.fillStyle = "rgba(14,8,6,%s)" % JS.num(dim)
+		ctx.fillRect(0, 0, W, H)
+	# Dark along the top and bottom edges, so titles and footers read.
+	var g := ctx.createLinearGradient(0, 0, 0, H)
+	g.addColorStop(0, "rgba(16,8,10,0.62)"); g.addColorStop(0.34, "rgba(16,8,10,0)")
+	g.addColorStop(0.7, "rgba(16,8,6,0)"); g.addColorStop(1, "rgba(14,7,4,0.7)")
+	ctx.fillStyle = g
+	ctx.fillRect(0, 0, W, H)
+	# Embers from the camp fires.
+	for i in 46:
+		var sp := 0.018 + float((i * 37) % 23) / 900.0
+		var life := fmod(time * sp + float((i * 7919) % 1000) / 1000.0, 1.0)
+		var ex := (fmod(float((i * 104729) % 1000) / 1000.0 + life * 0.12, 1.0)) * W + sin(time * 0.6 + i) * 14
+		var ey := H * (1.02 - life * (0.55 + float((i * 13) % 10) / 22.0))
+		var a := sin(life * PI) * (0.35 + 0.35 * sin(time * 2.3 + i * 1.7))
+		if a <= 0.02:
+			continue
+		var r := 1.0 + float(i % 4) * 0.45
+		ctx.fillStyle = Palette.withAlpha("#ff9a3c", a * 0.25)
+		ctx.fillRect(ex - r * 2, ey - r * 2, r * 4, r * 4)
+		ctx.fillStyle = Palette.withAlpha("#ffd58a", a)
+		ctx.fillRect(ex - r / 2, ey - r / 2, r, r)
+
+
+static var _lean := Vector2.ZERO
+
+
+## A commander's portrait in a gilt frame. False if there is no painting.
+static func portrait(id, x: float, y: float, s: float, alpha: float = 1.0) -> bool:
 	var ctx := UI.ui.ctx
-	var sky := ctx.createLinearGradient(0, 0, 0, H)
-	sky.addColorStop(0, "#2c2440")
-	sky.addColorStop(0.55, "#7a4a58")
-	sky.addColorStop(0.8, "#c8784a")
-	sky.addColorStop(1, "#e8a05a")
-	ctx.fillStyle = sky
-	ctx.fillRect(0, 0, W, H)
-
-	# The first stars, fading out toward the glow.
-	for i in 70:
-		var sx := float((i * 7919) % 1000) / 1000.0 * W
-		var sy := float((i * 104729) % 1000) / 1000.0 * H * 0.45
-		var tw := 0.35 + 0.35 * sin(time * 1.3 + i * 2.1)
-		ctx.fillStyle = Palette.withAlpha("#fff4dc", tw * (1 - sy / (H * 0.45)))
-		var ss := 2.0 if i % 5 == 0 else 1.2
-		ctx.fillRect(sx, sy, ss, ss)
-	# Long thin clouds catching the last light, drifting.
-	for i in 4:
-		var cyy := H * (0.3 + i * 0.07)
-		var cxx := (fmod(i * 0.37 + time * 0.004 * (i + 1), 1.4) - 0.2) * W
-		var cg := ctx.createLinearGradient(cxx - 220, 0, cxx + 220, 0)
-		cg.addColorStop(0, "rgba(255,190,150,0)")
-		cg.addColorStop(0.5, "rgba(255,190,150,%s)" % JS.num(0.16 - i * 0.02))
-		cg.addColorStop(1, "rgba(255,190,150,0)")
-		ctx.fillStyle = cg
-		ctx.beginPath()
-		ctx.ellipse(cxx, cyy, 220 + i * 40, 7 + i * 2, 0, 0, PI * 2)
-		ctx.fill()
-
-	# sun
-	ctx.fillStyle = Palette.withAlpha("#ffd9a0", 0.9)
-	ctx.beginPath()
-	ctx.arc(W * 0.72, H * 0.62, 46, 0, PI * 2)
-	ctx.fill()
-	ctx.fillStyle = Palette.withAlpha("#ffd9a0", 0.25)
-	ctx.beginPath()
-	ctx.arc(W * 0.72, H * 0.62, 78, 0, PI * 2)
-	ctx.fill()
-
-	# distant hills
-	ctx.fillStyle = "#4a3a52"
-	ctx.beginPath()
-	ctx.moveTo(0, H * 0.78)
-	var x := 0.0
-	while x <= W:
-		ctx.lineTo(x, H * 0.78 - sin(x * 0.004 + 2) * 36 - sin(x * 0.013) * 14)
-		x += 40
-	ctx.lineTo(W, H)
-	ctx.lineTo(0, H)
-	ctx.fill()
-
-	# nearer hills with a ragged treeline
-	ctx.fillStyle = "#3a2e40"
-	ctx.beginPath()
-	ctx.moveTo(0, H * 0.84)
-	x = 0.0
-	while x <= W:
-		var hy := H * 0.84 - sin(x * 0.006 + 0.7) * 22 - sin(x * 0.021) * 6
-		var xi := int(x)
-		ctx.lineTo(x, hy - ((8 + ((xi * 13) % 7)) if (xi * 37) % 11 > 6 else 0))
-		x += 14
-	ctx.lineTo(W, H)
-	ctx.lineTo(0, H)
-	ctx.fill()
-
-	# castle silhouette
-	ctx.fillStyle = "#241c2c"
-	var cx := W * 0.2
-	var base := H * 0.82
-	ctx.fillRect(cx - 90, base - 110, 180, 110)
-	for tx in [-90, 90]:
-		ctx.fillRect(cx + tx - 22, base - 170, 44, 170)
-		for i in 3:
-			ctx.fillRect(cx + tx - 22 + i * 17, base - 184, 10, 16)
-	ctx.fillRect(cx - 14, base - 220, 28, 220)
-	for i in 2:
-		ctx.fillRect(cx - 14 + i * 19, base - 234, 9, 16)
-	# lit windows
-	ctx.fillStyle = Palette.withAlpha("#ffc870", 0.75 + 0.2 * sin(time * 3.1))
-	for wv in [[-60, -80], [-30, -80], [30, -80], [60, -80], [-90, -130], [90, -130], [0, -170]]:
-		ctx.fillRect(cx + wv[0] - 3, base + wv[1], 6, 10)
-	# banner waving from the keep
-	var wave := sin(time * 2.2) * 5
-	ctx.fillStyle = "#b8483e"
-	ctx.beginPath()
-	ctx.moveTo(cx + 14, base - 230)
-	ctx.quadraticCurveTo(cx + 40, base - 226 + wave * 0.4, cx + 58, base - 220 + wave)
-	ctx.lineTo(cx + 52, base - 208 + wave * 0.7)
-	ctx.quadraticCurveTo(cx + 34, base - 212, cx + 14, base - 212)
-	ctx.closePath()
-	ctx.fill()
-
-	# foreground field
-	ctx.fillStyle = "#2c3420"
-	ctx.beginPath()
-	ctx.moveTo(0, H * 0.92)
-	x = 0.0
-	while x <= W:
-		ctx.lineTo(x, H * 0.92 - sin(x * 0.01 + 9) * 10)
-		x += 30
-	ctx.lineTo(W, H)
-	ctx.lineTo(0, H)
-	ctx.fill()
-
-	# A soft vignette pulls the eye to the middle.
-	var vg := ctx.createRadialGradient(W / 2, H * 0.45, minf(W, H) * 0.3, W / 2, H * 0.45, maxf(W, H) * 0.75)
-	vg.addColorStop(0, "rgba(0,0,0,0)")
-	vg.addColorStop(1, "rgba(10,6,14,0.45)")
-	ctx.fillStyle = vg
-	ctx.fillRect(0, 0, W, H)
+	if not (id is String) or not SpriteArt.icon(ctx, "commander." + id, x + 2, y + 2, s - 4, s - 4, alpha):
+		return false
+	Frames.draw(ctx, Frames.FRAME, x, y, s, s, alpha)
+	return true
 
 
 # Track mouse-down state for sliders (set from main each frame).
@@ -211,48 +147,21 @@ static func _unitEntity(type: String, team: int, x: float, y: float, radius: flo
 	return e
 
 
+## A War Chest: the painted one, silvered or gilded by its tier.
 static func drawChestArt(cx: float, cy: float, scale: float, tier: int) -> void:
+	SpriteArt.ensure()
 	var ctx := UI.ui.ctx
-	ctx.save()
-	ctx.translate(cx, cy)
-	ctx.scale(scale, scale)
-	var bodyCol := "#7a5a36" if tier == 0 else ("#6a6f7e" if tier == 1 else "#8a6a2e")
-	var trimCol := "#4a3620" if tier == 0 else ("#b8c2d4" if tier == 1 else "#ffd166")
-	# body
-	ctx.fillStyle = bodyCol
-	ctx.beginPath()
-	ctx.roundRect(-46, -18, 92, 48, 6)
-	ctx.fill()
-	# lid
-	ctx.fillStyle = Palette.shade(bodyCol, 0.15)
-	ctx.beginPath()
-	ctx.roundRect(-46, -40, 92, 28, [14, 14, 0, 0])
-	ctx.fill()
-	# bands
-	ctx.fillStyle = trimCol
-	ctx.fillRect(-46, -16, 92, 5)
-	ctx.fillRect(-14, -40, 8, 70)
-	ctx.fillRect(6, -40, 8, 70)
-	# lock
-	ctx.fillStyle = trimCol
-	ctx.beginPath()
-	ctx.roundRect(-8, -8, 16, 18, 3)
-	ctx.fill()
-	ctx.fillStyle = "#241c10"
-	ctx.beginPath()
-	ctx.arc(0, -1, 3.4, 0, PI * 2)
-	ctx.fill()
-	if tier == 2:
-		# royal glow
-		ctx.strokeStyle = Palette.withAlpha("#ffd166", 0.7)
-		ctx.lineWidth = 2
-		for i in 4:
-			var a := -PI / 2 + (i - 1.5) * 0.5
-			ctx.beginPath()
-			ctx.moveTo(cos(a) * 50, -30 + sin(a) * 22)
-			ctx.lineTo(cos(a) * 64, -30 + sin(a) * 34)
-			ctx.stroke()
-	ctx.restore()
+	if tier > 0:
+		var glow := ctx.createRadialGradient(cx, cy, 4, cx, cy, 86 * scale)
+		var c := "#ffcf5e" if tier == 2 else "#a9c4ea"
+		glow.addColorStop(0, Palette.withAlpha(c, 0.55 if tier == 2 else 0.35)); glow.addColorStop(1, Palette.withAlpha(c, 0))
+		ctx.fillStyle = glow
+		ctx.fillRect(cx - 90 * scale, cy - 90 * scale, 180 * scale, 180 * scale)
+	var r := SpriteArt.rect[SpriteArt.names["chest"]]
+	var w := 104.0 * scale
+	var h := w * r.size.y / r.size.x
+	ctx.blit(SpriteArt.atlas.get_rid(), r, Rect2(cx - w / 2, cy - h / 2, w, h),
+		[Color(0.86, 0.78, 0.7), Color(0.86, 0.95, 1.12), Color(1.3, 1.12, 0.72)][tier])
 
 
 static func num0(n: float) -> String:
@@ -270,29 +179,34 @@ class MenuScreen extends RefCounted:
 	func draw(W: float, H: float, time: float, profile: Profile) -> Variant:
 		var ui := UI.ui
 		var PAL: Dictionary = C.PAL
-		Screens.drawMenuBackground(W, H, time)
+		Screens.drawMenuBackground(W, H, time, 0.0)
 		var ctx := ui.ctx
 
 		# First-launch (or freshly-recruited) commander reveal overlay.
 		var reveal = C.COMMANDERS.get(profile.data.get("commanderReveal", ""))
 		if reveal != null:
-			ctx.fillStyle = "rgba(8,6,3,0.78)"
+			ctx.fillStyle = "rgba(8,6,3,0.6)"
 			ctx.fillRect(0, 0, W, H)
-			ui.text("⚑ A Commander Joins Your Banner ⚑", W / 2, H * 0.26, {
-				"align": "center", "size": 26, "bold": true, "color": "#ffe9b0", "font": "Georgia, serif",
+			ui.text("A commander joins your banner", W / 2, maxf(60, H * 0.17), {
+				"align": "center", "size": 32, "bold": true, "color": "#ffe9b0", "font": "Georgia, serif",
 			})
-			var pw := 460.0
+			var pw := minf(760, W - 40)
+			var ph := 300.0
 			var px := W / 2 - pw / 2
-			var py := H * 0.32
-			ui.panel(px, py, pw, 200, {"light": true})
-			ui.text(reveal.name, W / 2, py + 40, {"align": "center", "size": 30, "bold": true, "color": reveal.color, "font": "Georgia, serif"})
-			ui.text(reveal.title, W / 2, py + 66, {"align": "center", "size": 16, "color": "#d8cdb4"})
-			Screens.wrapText(reveal.desc, px + 30, py + 96, pw - 60, 14, "#bdb49a")
-			var rry := py + 150
+			var py := maxf(110, H * 0.24)
+			ui.panel(px, py, pw, ph, {"light": true})
+			var ps := 236.0
+			Screens.portrait(reveal.id, px + 30, py + 32, ps)
+			var tx := px + 30 + ps + 30
+			var tw := pw - (tx - px) - 30
+			ui.text(reveal.name, tx, py + 62, {"size": 36, "bold": true, "color": reveal.color, "font": "Georgia, serif"})
+			ui.text(reveal.title, tx, py + 94, {"size": 18, "color": "#d8cdb4", "italic": true, "font": "Georgia, serif"})
+			Screens.wrapText(reveal.desc, tx, py + 132, tw, 16, "#d5c8a8")
+			var rry := py + 200
 			for perk in Commanders.commanderPerks(reveal):
-				ui.text("• " + perk, W / 2, rry, {"align": "center", "size": 13, "color": PAL.uiAccent})
-				rry += 18
-			if ui.button("Claim", W / 2 - 90, py + 216, 180, 46, {"accent": true, "size": 18}):
+				ui.text("✦ " + perk, tx, rry, {"size": 15, "bold": true, "color": PAL.uiAccent})
+				rry += 22
+			if ui.button("Take command", W / 2 - 120, py + ph + 26, 240, 54, {"accent": true, "size": 20}):
 				profile.clearCommanderReveal()
 				audio.play("levelup")
 			return null
@@ -302,6 +216,8 @@ class MenuScreen extends RefCounted:
 		# before anything else. The book won't let you leave without one.
 		if profile.needsFirstFaction:
 			return "factions"
+		if W >= 1160 and H >= 640:
+			return drawWide(W, H, time, profile)
 
 		# ---- title ----
 		var narrow := W < 980
@@ -461,6 +377,149 @@ class MenuScreen extends RefCounted:
 
 		ui.text("Banner & Blade", W - 16, H - 14, {"align": "right", "size": 10.5, "color": Palette.withAlpha("#f3e9d2", 0.35)})
 		return action
+
+	## The full-size menu, laid out round the painting: the ways to play down
+	## the open valley in the middle, the castle left in view over your realm's
+	## card and the rider over your record.
+	func drawWide(W: float, H: float, time: float, profile: Profile) -> Variant:
+		var ui := UI.ui
+		var ctx := ui.ctx
+		var PAL: Dictionary = C.PAL
+		var action = null
+		var cx := W / 2
+		title(cx, H * 0.125, clampf(H * 0.088, 60, 104))
+
+		var cw := clampf(W * 0.335, 470, 640)
+		var x := cx - cw / 2
+		var y := H * 0.235
+		var gap := 10.0
+		var rowH := clampf(H * 0.082, 58, 86)
+		var bigH := rowH * 1.55
+		var pool := CustomMaps.listCustomMaps().filter(func(m): return m.get("published")).size()
+		var npre: int = MapGen.PRESETS.size()
+		if tile(x, y, cw, bigH, "Skirmish", "Battle the AI: two to eight realms, any teams, any battlefield.",
+			("%d battlefields + %d published map%s" % [npre, pool, "" if pool == 1 else "s"]) if pool else ("%d battlefields · %d factions · 4 ages" % [npre, C.FACTION_IDS.size()]),
+			func(px, py, sz): MenuIcons.iconSkirmish(ctx, px, py, sz, "#b8483e"), {"accent": true, "big": true}):
+			action = "skirmish"
+		y += bigH + gap
+		if tile(x, y, cw, rowH, "Multiplayer", "Online with friends or strangers, up to 8 v 8.", "",
+			func(px, py, sz): MenuIcons.iconMultiplayer(ctx, px, py, sz, time)):
+			action = "multiplayer"
+		y += rowH + gap
+		var pf = profile.playableFaction()
+		var rival: Dictionary = Rival.loadRival(pf if pf != null else "").current
+		if tile(x, y, cw, rowH, "Nemesis", "%s %s, rank %s, remembers you." % [rival.name, rival.epithet, JS.num(rival.rank)], "",
+			func(px, py, sz): MenuIcons.iconNemesis(ctx, px, py, sz)):
+			action = "nemesis"
+		y += rowH + gap
+		if tile(x, y, cw, rowH, "Warband Tactics", "Draft, merge and outlast seven rival captains.", "",
+			func(px, py, sz): MenuIcons.iconWarband(ctx, px, py, sz)):
+			action = "warband"
+		y += rowH + gap
+		var qw := (cw - gap * 5) / 6
+		var smH := clampf(H * 0.098, 74, 100)
+		var small := [
+			["career", "Career", "%s battles · your stats, skirmish and online" % JS.num(profile.data.stats.played), func(px, py, sz): MenuIcons.iconCareer(ctx, px, py, sz)],
+			["factions", "Factions", "%d/%d owned · read about each, unlock more" % [profile.ownedFactions().size(), C.FACTION_IDS.size()], func(px, py, sz): MenuIcons.iconFactions(ctx, px, py, sz)],
+			["armory", "Armory", "%s ✦ · War Chests & boons" % JS.num(profile.data.renown), func(px, py, sz): MenuIcons.iconArmory(ctx, px, py, sz)],
+			["editor", "Map Editor", "Make a map, publish it", func(px, py, sz): MenuIcons.iconMap(ctx, px, py, sz)],
+			["codex", "Codex", "Units, ages, factions", func(px, py, sz): MenuIcons.iconCodex(ctx, px, py, sz)],
+			["settings", "Settings", "Sound, display, keys", func(px, py, sz): MenuIcons.iconSettings(ctx, px, py, sz)],
+		]
+		for i in small.size():
+			var it: Array = small[i]
+			var sx := x + i * (qw + gap)
+			if ui.button("", sx, y, qw, smH, {"tooltip": [it[1], it[2]]}):
+				action = it[0]
+			(it[3] as Callable).call(sx + qw / 2, y + smH * 0.4, minf(smH * 0.52, 52))
+			ui.text(it[1], sx + qw / 2, y + smH - 15, {"align": "center", "size": 14, "bold": true, "color": PAL.uiParchment})
+
+		# Your realm, bottom left: the commander's portrait and the arms you bear.
+		var m := 26.0
+		var kw := minf(356, x - m * 2)
+		var kh := 132.0
+		var ky := H - m - kh
+		var fac := Factions.factionOf(profile.playableFaction())
+		var cmdr = C.COMMANDERS.get(profile.data.commander)
+		if ui.button("", m, ky, kw, kh, {"tooltip": ["Your realm", "%d of %d factions owned" % [profile.ownedFactions().size(), C.FACTION_IDS.size()], "Open the Factions book: read about each, and unlock more."]}):
+			action = "factions"
+		var tx := m + 16
+		if cmdr != null and Screens.portrait(profile.data.commander, m + 14, ky + 14, kh - 28):
+			tx = m + 14 + kh - 28 + 16
+		ui.text("YOUR REALM", tx, ky + 27, {"size": 11.5, "bold": true, "color": "#b3a887"})
+		ui.text(fac.name, tx, ky + 52, {"size": 23, "bold": true, "color": Palette.shade(fac.color, 0.25), "font": "Georgia, serif"})
+		CareerScreen.fitText("Led by %s" % cmdr.name if cmdr != null else "No commander", tx, ky + 78, m + kw - tx - 14, {"size": 14, "color": "#e6d9b8"})
+		var curve: String = fac.curve
+		ui.text("Strongest %s" % ("early" if curve == "early" else ("mid-game" if curve == "mid" else ("late" if curve == "late" else "throughout"))), tx, ky + 101, {"size": 13, "color": "#b3a887"})
+		SpriteArt.icon(ctx, "emblem." + String(fac.id), m + kw - 66, ky - 22, 76, 76)
+
+		# Your record, bottom right, and the battle you left over it.
+		var info := profile.levelInfo()
+		var stats: Dictionary = profile.data.stats
+		var rx := W - m - kw
+		var ph := 112.0
+		var py := H - m - ph
+		if ui.button("", rx, py, kw, ph, {"tooltip": ["Your career", "Win rates, favourite faction, map and unit, average win time: every game, skirmish and online."]}):
+			action = "career"
+		ui.text(profile.data.name, rx + 18, py + 28, {"size": 21, "bold": true, "color": "#ffe9b0", "font": "Georgia, serif"})
+		ui.text("Level %s" % JS.num(info.level), rx + kw - 18, py + 28, {"align": "right", "size": 14, "bold": true, "color": PAL.uiAccent})
+		ui.bar(rx + 18, py + 44, kw - 36, 9, float(info.into) / info.need, PAL.uiAccent)
+		ui.text("%s / %s XP" % [JS.num(info.into), JS.num(info.need)], rx + 18, py + 68, {"size": 13, "color": "#cbbf9c"})
+		ui.text("%s ✦ renown" % JS.num(profile.data.renown), rx + kw - 18, py + 68, {"align": "right", "size": 13, "bold": true, "color": "#e8c060"})
+		CareerScreen.fitText("%s battles · %s victories · best streak %s" % [JS.num(stats.played), JS.num(stats.wins), JS.num(stats.bestStreak)], rx + 18, py + 92, kw - 36, {"size": 13, "color": "#b3a887"})
+		var saves := Savegame.listSaves()
+		if saves.size():
+			var others := saves.slice(1, 4)
+			var cy := py - gap - 70 - (32 if others.size() else 0)
+			var latest: Dictionary = saves[0]
+			var el: float = latest.summary.elapsed
+			if ui.button("", rx, cy, kw, 70, {
+				"tooltip": ["Continue your last save", "%s · %s players · %s" % [latest.summary.mode, JS.num(latest.summary.players), latest.summary.difficulty],
+					"Loading replays the match from its opening order, so it takes a moment."],
+			}):
+				pickedSave = latest
+				action = "resume"
+			MenuIcons.iconResume(ctx, rx + 38, cy + 35, 46)
+			ui.text("Continue", rx + 74, cy + 26, {"size": 19, "bold": true, "color": "#ffe9b0", "font": "Georgia, serif"})
+			ui.text("%s · %d:%s" % [latest.summary.mapName, floori(el / 60.0), str(floori(fmod(el, 60.0))).lpad(2, "0")], rx + 74, cy + 49, {"size": 13, "color": "#cbbf9c"})
+			if others.size():
+				var cw2 := (kw - (others.size() - 1) * 6) / others.size()
+				for i in others.size():
+					var sv: Dictionary = others[i]
+					if ui.button("%s · %dm" % [String(sv.summary.mapName).substr(0, 10), floori(float(sv.summary.elapsed) / 60.0)], rx + i * (cw2 + 6), cy + 76, cw2, 26, {
+						"size": 12, "tooltip": [sv.label, "%s · %s players" % [sv.summary.mode, JS.num(sv.summary.players)]],
+					}):
+						pickedSave = sv
+						action = "resume"
+		return action
+
+	## The game's name in gold, a rule under it and its line under that.
+	func title(cx: float, y: float, size: float) -> void:
+		var ctx := UI.ui.ctx
+		ctx.save()
+		ctx.textAlign = "center"
+		ctx.textBaseline = "middle"
+		ctx.font = "bold %spx Georgia, 'Times New Roman', serif" % JS.num(size)
+		for o in [[0, 5, 0.35], [0, 3, 0.5], [2, 2, 0.4], [-2, 2, 0.4]]:
+			ctx.fillStyle = "rgba(20,8,2,%s)" % JS.num(o[2])
+			ctx.fillText("Banner & Blade", cx + o[0], y + o[1])
+		var grad := ctx.createLinearGradient(0, y - size * 0.42, 0, y + size * 0.4)
+		grad.addColorStop(0, "#fffbe6"); grad.addColorStop(0.45, "#ffdf95"); grad.addColorStop(0.62, "#d99b3e"); grad.addColorStop(1, "#f3cd80")
+		ctx.fillStyle = grad
+		ctx.fillText("Banner & Blade", cx, y)
+		var ry := y + size * 0.56
+		var rw := size * 3.4
+		var rule := ctx.createLinearGradient(cx - rw, 0, cx + rw, 0)
+		rule.addColorStop(0, "rgba(255,221,150,0)"); rule.addColorStop(0.5, "rgba(255,221,150,0.95)"); rule.addColorStop(1, "rgba(255,221,150,0)")
+		ctx.fillStyle = rule
+		ctx.fillRect(cx - rw, ry, rw * 2, 2)
+		ctx.beginPath(); ctx.moveTo(cx, ry - 6); ctx.lineTo(cx + 6, ry + 1); ctx.lineTo(cx, ry + 8); ctx.lineTo(cx - 6, ry + 1); ctx.closePath()
+		ctx.fillStyle = "#ffe2a0"; ctx.fill()
+		ctx.font = "italic %spx Georgia, serif" % JS.num(maxf(17, size * 0.24))
+		for o in [[1.5, 0.75], [0, 1.0]]:
+			ctx.fillStyle = "rgba(20,8,2,0.7)" if o[0] > 0 else "#fff3d6"
+			ctx.fillText("Raise your banner. Sharpen your blade. Take the field.", cx + o[0], ry + size * 0.3 + o[0])
+		ctx.restore()
 
 	## A menu tile: a drawn icon on the left, a title and a line or two.
 	## o: { accent?, big? }
@@ -979,6 +1038,7 @@ class SetupScreen extends RefCounted:
 			ui.text("Locked" if locked else CURVE[d.curve], cx + cardW / 2, cy + 114, {"align": "center", "size": 10.5, "color": "#8f8770" if locked else (d.color if sel else "#9b927c")})
 
 		var dy := y + 46 + cardH + 22
+		SpriteArt.icon(ctx, "emblem." + String(f.id), x0 + colW - 78, dy - 14, 60, 60)
 		ui.text("%s — %s" % [f.name, f.era], x0 + 18, dy, {"size": 15, "bold": true, "color": f.color})
 		ui.text("“%s”" % f.tagline, x0 + 18, dy + 20, {"size": 12.5, "color": "#d8cdb4", "font": "Georgia, serif"})
 		dy += 44
@@ -994,7 +1054,8 @@ class SetupScreen extends RefCounted:
 		var cur = C.COMMANDERS.get(config.commander)
 		ctx.strokeStyle = Palette.withAlpha(PAL.uiAccent, 0.18)
 		ctx.beginPath(); ctx.moveTo(x0 + 18, cy2 - 12); ctx.lineTo(x0 + colW - 18, cy2 - 12); ctx.stroke()
-		ui.text("Commander", x0 + 18, cy2 + 14, {"size": 13, "bold": true, "color": PAL.uiAccent})
+		if not Screens.portrait(config.commander, x0 + 18, cy2 - 8, 46):
+			ui.text("Commander", x0 + 18, cy2 + 14, {"size": 13, "bold": true, "color": PAL.uiAccent})
 		if owned.size() > 1:
 			if ui.button("‹", x0 + 104, cy2, 28, 28, {}):
 				cycle(-1, owned, profile)
@@ -1429,7 +1490,7 @@ class ArmoryScreen extends RefCounted:
 				audio.play("levelup")
 
 		var cols := 3
-		var cw := 320.0
+		var cw := minf(400.0, (W - 80) / 3)
 		var gap := 18.0
 		var x0 := W / 2 - (cols * cw + (cols - 1) * gap) / 2
 		var y0 := 244.0
@@ -1441,25 +1502,26 @@ class ArmoryScreen extends RefCounted:
 			var x := x0 + (i % cols) * (cw + gap)
 			var y := y0 + floori(float(i) / cols) * 150
 			ui.panel(x, y, cw, 138, {"light": has})
-			if not has:
-				ui.ctx.fillStyle = "rgba(8,6,3,0.45)"
-				ui.ctx.fillRect(x, y, cw, 138)
-			ui.text(("%s — %s" % [def.name, def.title]) if has else ("??? — %s" % def.title), x + 16, y + 26, {
-				"size": 15, "bold": true, "color": def.color if has else "#7a7263",
+			Screens.portrait(id, x + 12, y + 14, 110, 1.0 if has else 0.16)
+			x += 122
+			var tw := cw - 122
+			CareerScreen.fitText(def.name if has else "???", x + 12, y + 26, tw - 84, {
+				"size": 18, "bold": true, "color": def.color if has else "#7a7263", "font": "Georgia, serif",
 			})
+			CareerScreen.fitText(def.title, x + 12, y + 44, tw - 24, {"size": 13, "color": "#cbbf9c" if has else "#7a7263"})
 			if has:
-				Screens.wrapText(def.desc, x + 16, y + 48, cw - 32, 12, "#bdb49a")
-				var py := y + 96
+				Screens.wrapText(def.desc, x + 12, y + 63, tw - 24, 12, "#d0c5a8")
+				var py := y + 108
 				for perk in Commanders.commanderPerks(def):
-					ui.text("• " + perk, x + 16, py, {"size": 11, "color": PAL.uiAccent})
-					py += 16
+					CareerScreen.fitText("• " + perk, x + 12, py, tw - 90, {"size": 12, "color": "#ffcf6e"})
+					py += 15
 				if selected:
-					ui.text("✓ Leading", x + cw - 90, y + 26, {"size": 12, "bold": true, "color": PAL.uiGood})
-				elif ui.button("Lead", x + cw - 78, y + 104, 62, 24, {"size": 12}):
+					ui.text("✓ Leading", x + tw - 14, y + 26, {"size": 13, "bold": true, "align": "right", "color": PAL.uiGood})
+				elif ui.button("Lead", x + tw - 74, y + 104, 62, 24, {"size": 13}):
 					profile.selectCommander(id)
 					audio.play("ui")
 			else:
-				ui.text("Locked — recruit to reveal", x + 16, y + 60, {"size": 12, "color": "#9b927c"})
+				ui.text("Locked: recruit to reveal", x + 12, y + 72, {"size": 13, "color": "#9b927c"})
 
 	func drawCollection(W: float, H: float, profile: Profile) -> void:
 		var ui := UI.ui

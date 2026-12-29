@@ -19,8 +19,10 @@ static var loaded := false
 static var atlas: ImageTexture = null
 static var cloth: ImageTexture = null
 static var ui: ImageTexture = null
+static var painting: ImageTexture = null  ## the menu's backdrop
 static var table: ImageTexture = null  ## the sprite table, for shaders
 static var grounds: Texture2DArray = null
+static var _groundTex := {}  ## one kind of ground as a picture of its own
 static var sets := {}  ## unit look → first of its 8 sprites (front ×4, back ×4)
 static var names := {}  ## other sprites by name
 static var uiRects := {}  ## icon name → Rect2 in `ui`
@@ -51,10 +53,10 @@ static func begin_load() -> void:
 
 
 static func _read() -> void:
-	for n in ["atlas", "cloth", "ui"]:
+	for n in ["atlas", "cloth", "ui", "menu"]:
 		var im := Image.new()
 		im.load_webp_from_buffer(FileAccess.get_file_as_bytes(DIR + n + ".webp"))
-		im.convert(Image.FORMAT_LA8 if n == "cloth" else Image.FORMAT_RGBA8)
+		im.convert(Image.FORMAT_LA8 if n == "cloth" else (Image.FORMAT_RGB8 if n == "menu" else Image.FORMAT_RGBA8))
 		im.generate_mipmaps()
 		_img[n] = im
 	var g: Array[Image] = []
@@ -78,6 +80,7 @@ static func ensure() -> void:
 	atlas = ImageTexture.create_from_image(_img.atlas)
 	cloth = ImageTexture.create_from_image(_img.cloth)
 	ui = ImageTexture.create_from_image(_img.ui)
+	painting = ImageTexture.create_from_image(_img.menu)
 	grounds = Texture2DArray.new()
 	grounds.create_from_images(_img.grounds)
 	var j: Dictionary = _img.json
@@ -102,6 +105,14 @@ static func ensure() -> void:
 	loaded = true
 
 
+## A kind of ground as an ordinary tiling picture (the Warband board's floor).
+static func groundTex(kind: String) -> ImageTexture:
+	ensure()
+	if not _groundTex.has(kind):
+		_groundTex[kind] = ImageTexture.create_from_image(grounds.get_layer_data(GROUNDS.find(kind)))
+	return _groundTex[kind]
+
+
 ## Forget everything (the game calls it on the way out).
 static func free_all() -> void:
 	if _task >= 0:
@@ -111,8 +122,10 @@ static func free_all() -> void:
 	atlas = null
 	cloth = null
 	ui = null
+	painting = null
 	table = null
 	grounds = null
+	_groundTex.clear()
 	loaded = false
 	sets.clear()
 	names.clear()
@@ -159,6 +172,19 @@ static func draw(ctx: Ctx, i: int, x: float, y: float, scale: float, team: Color
 	ctx.blit(atlas.get_rid(), r, at, Color(1, 1, 1, alpha))
 	ctx.blit(cloth.get_rid(), r, at, Color(team.r * CLOTH_GAIN, team.g * CLOTH_GAIN, team.b * CLOTH_GAIN, alpha))
 	ctx.restore()
+
+
+## A sprite as a picture in a box: the whole of it, or with `bust` its upper
+## part, larger (how a figure looks at you from a button).
+static func picture(ctx: Ctx, i: int, box: Rect2, team: Color, alpha: float = 1.0, bust: bool = false) -> void:
+	ensure()
+	var r := rect[i]
+	if bust and r.size.y > r.size.x * 0.8:
+		r.size.y *= clampf(1.15 - 0.36 * r.size.y / r.size.x, 0.6, 1.0)
+	var k := minf(box.size.x / r.size.x, box.size.y / r.size.y)
+	var at := Rect2(box.position + Vector2((box.size.x - r.size.x * k) / 2.0, box.size.y - r.size.y * k), r.size * k)
+	ctx.blit(atlas.get_rid(), r, at, Color(1, 1, 1, alpha))
+	ctx.blit(cloth.get_rid(), r, at, Color(team.r * CLOTH_GAIN, team.g * CLOTH_GAIN, team.b * CLOTH_GAIN, alpha))
 
 
 ## Draw an interface picture (an icon, "emblem.<faction>", "commander.<id>").
