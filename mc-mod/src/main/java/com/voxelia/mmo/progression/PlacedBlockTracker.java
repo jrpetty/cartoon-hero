@@ -137,15 +137,16 @@ public final class PlacedBlockTracker {
 
     /**
      * A piston is about to move {@code pushed} one block toward {@code dir} and destroy
-     * {@code destroyed}: placed blocks keep their "placed" mark at the new position.
+     * {@code destroyed}. Each block's new spot takes its mark exactly: a placed block stays
+     * placed, and a natural one stays natural even where an old mark was left on the empty
+     * spot it moves into (a placed block that burned or popped off there, say).
      */
     public static void pistonMove(ServerLevel level, List<BlockPos> pushed, List<BlockPos> destroyed, Direction dir) {
         for (BlockPos pos : destroyed) forget(level, pos);
-        List<BlockPos> moved = new ArrayList<>();
-        for (BlockPos pos : pushed) {
-            if (forget(level, pos)) moved.add(pos.relative(dir));
-        }
-        for (BlockPos pos : moved) remember(level, pos);
+        List<BlockPos> placed = new ArrayList<>(), natural = new ArrayList<>();
+        for (BlockPos pos : pushed) (forget(level, pos) ? placed : natural).add(pos.relative(dir));
+        for (BlockPos pos : natural) forget(level, pos);
+        for (BlockPos pos : placed) remember(level, pos);
     }
 
     private static String key(ServerLevel level, BlockPos pos) {

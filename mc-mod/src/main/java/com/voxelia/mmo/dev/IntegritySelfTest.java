@@ -25,10 +25,12 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.inventory.BrewingStandMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -96,6 +98,7 @@ final class IntegritySelfTest {
         try {
             blocks(p, level, base);
             tools(p, level, base);
+            boneMealBesideABlock(p, level, base);
             crops(p, level, base);
             fluids(p, level, base);
             mobs(p, level, base);
@@ -110,11 +113,14 @@ final class IntegritySelfTest {
             VoxeliaMMO.LOGGER.error("[selftest] crash", t);
         } finally {
             p.setItemInHand(InteractionHand.MAIN_HAND, held);
+            p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
             p.setGameMode(GameType.SURVIVAL);
             for (int dy = 0; dy <= 2; dy++) level.setBlock(base.above(dy), Blocks.AIR.defaultBlockState(), 3);
         }
         pistons(p, level, base.offset(-6, 2, 5));
         blasts(level, base.offset(-10, 0, 12), base.offset(10, 0, 12));
+        sideBySidePulls(p, level, base.offset(-8, 4, 8));
+        fallOntoAnOldMark(p, level, base.offset(8, 4, 8));
         after(1, wrapUp);
     }
 
@@ -216,6 +222,36 @@ final class IntegritySelfTest {
             check(xp(p, Skill.FORAGING) > before, "chopping a bone-mealed tree pays Foraging");
         }
         clearBox(level, soil.offset(-3, 0, -3), soil.offset(3, 12, 3));
+    }
+
+    /**
+     * Bone meal in one hand, a block in the other. Bone meal does nothing to a block that
+     * can't grow, so the one right-click goes on to the off hand and places the block —
+     * which was built like any other. (It used to slip through unmarked, so it paid XP
+     * and skill Fortune every time it was mined and put back.)
+     */
+    private static void boneMealBesideABlock(ServerPlayer p, ServerLevel level, BlockPos base) {
+        BlockPos top = base.above();
+        level.setBlock(base, Blocks.OAK_LOG.defaultBlockState(), 3);
+        level.setBlock(top, Blocks.AIR.defaultBlockState(), 3);
+        ItemStack meal = new ItemStack(Items.BONE_MEAL), log = new ItemStack(Items.OAK_LOG);
+        p.setItemInHand(InteractionHand.MAIN_HAND, meal);
+        p.setItemInHand(InteractionHand.OFF_HAND, log);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(base).add(0, 0.5, 0), Direction.UP, base, false);
+        // What the client sends for one click: the main hand passes (on the block, then in
+        // the air), so the off hand is tried next.
+        p.gameMode.useItemOn(p, level, meal, InteractionHand.MAIN_HAND, hit);
+        p.gameMode.useItem(p, level, meal, InteractionHand.MAIN_HAND);
+        p.gameMode.useItemOn(p, level, log, InteractionHand.OFF_HAND, hit);
+        boolean placed = level.getBlockState(top).is(Blocks.OAK_LOG);
+        check(placed, "the off hand placed a log after the bone meal did nothing");
+        check(placed && PlacedBlockTracker.isPlaced(level, top), "a log placed beside bone meal is remembered");
+        p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
+        int before = xp(p, Skill.FORAGING);
+        p.gameMode.destroyBlock(top);
+        check(xp(p, Skill.FORAGING) == before, "so chopping it pays nothing");
+        level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
     }
 
     private static void crops(ServerPlayer p, ServerLevel level, BlockPos base) {
@@ -370,6 +406,36 @@ final class IntegritySelfTest {
         }
         check(brewed(slots.get(0)), "the potion a brew made is marked");
         check(!brewed(slots.get(1)), "a potion the brew left untouched isn't marked again");
+
+        // Throwing a brewed potion out of the stand (Q) pays and clears its own mark —
+        // not the mark of a different brewed potion already in the inventory (one that
+        // came out of a hopper's chest, say).
+        int keep = inv.getFreeSlot();
+        if (keep < 0) {
+            fail("no free inventory slot for the throw test");
+            return;
+        }
+        inv.setItem(keep, brewAwkward());
+        stand.setItem(0, brewAwkward());
+        before = xp(p, Skill.ALCHEMY);
+        menu.clicked(0, 0, ClickType.THROW, p);
+        check(xp(p, Skill.ALCHEMY) > before, "a brewed potion thrown out of the stand pays");
+        check(brewed(inv.getItem(keep)), "throwing one out leaves another brewed potion's mark alone");
+        inv.removeItemNoUpdate(keep);
+        for (ItemEntity dropped : p.serverLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4),
+                e -> e.getItem().is(Items.POTION))) dropped.discard();
+    }
+
+    /** One awkward potion, brewed the way the stand brews it (so the brew events mark it). */
+    private static ItemStack brewAwkward() {
+        NonNullList<ItemStack> slots = NonNullList.withSize(5, ItemStack.EMPTY);
+        slots.set(0, PotionContents.createItemStack(Items.POTION, Potions.WATER));
+        slots.set(3, new ItemStack(Items.NETHER_WART));
+        if (!EventHooks.onPotionAttemptBrew(slots)) {
+            slots.set(0, PotionContents.createItemStack(Items.POTION, Potions.AWKWARD));
+            EventHooks.onPotionBrewed(slots);
+        }
+        return slots.get(0);
     }
 
     private static int findPotion(Inventory inv) {
@@ -475,6 +541,67 @@ final class IntegritySelfTest {
                 "a blast that destroys the block forgets it");
             level.setBlock(gust, Blocks.AIR.defaultBlockState(), 3);
             PlacedBlockTracker.forget(level, gust);
+        });
+    }
+
+    /**
+     * Two sticky pistons side by side, the second pulling one tick after the first. The
+     * second pull must leave the first pull's blocks alone: they're still moving, and
+     * moving them "again" handed the placed ore's mark to the slime block in front of it
+     * (mine the ore for XP and Fortune, rebuild, repeat). Also: a block pushed onto a
+     * spot with a leftover mark (its placed block burned, say) doesn't pick it up.
+     */
+    private static void sideBySidePulls(ServerPlayer p, ServerLevel level, BlockPos a) {
+        BlockPos b = a.south();
+        BlockState ore = Blocks.DIAMOND_ORE.defaultBlockState();
+        after(1, () -> {
+            for (BlockPos piston : List.of(a, b)) {
+                level.setBlock(piston, Blocks.STICKY_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.EAST), 3);
+            }
+            level.setBlock(a.east(), Blocks.SLIME_BLOCK.defaultBlockState(), 3);
+            level.setBlock(a.east(2), ore, 3);
+            PlacedBlockTracker.markPlaced(level, a.east(2), ore);
+            level.setBlock(b.east(), Blocks.HONEY_BLOCK.defaultBlockState(), 3); // honey and slime don't stick
+            PlacedBlockTracker.remember(level, b.east(2)); // a leftover mark on an empty spot
+            level.setBlock(a.west(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            level.setBlock(b.west(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        });
+        after(6, () -> {
+            check(level.getBlockState(a.east(3)).is(Blocks.DIAMOND_ORE) && PlacedBlockTracker.isPlaced(level, a.east(3)),
+                "side by side: the first piston pushed its slime and placed ore");
+            check(level.getBlockState(b.east(2)).is(Blocks.HONEY_BLOCK) && !PlacedBlockTracker.isPlaced(level, b.east(2)),
+                "a block pushed onto a leftover mark doesn't pick it up");
+            level.setBlock(a.west(), Blocks.AIR.defaultBlockState(), 3); // the first pulls
+        });
+        after(1, () -> level.setBlock(b.west(), Blocks.AIR.defaultBlockState(), 3)); // the second, a tick later
+        after(6, () -> {
+            check(level.getBlockState(a.east(2)).is(Blocks.DIAMOND_ORE), "side by side: the first piston pulled its ore back");
+            check(PlacedBlockTracker.isPlaced(level, a.east(2)) && !PlacedBlockTracker.isPlaced(level, a.east()),
+                "a pull a tick later doesn't move the first pull's marks again");
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+            int before = xp(p, Skill.MINING);
+            p.gameMode.destroyBlock(a.east(2));
+            check(xp(p, Skill.MINING) == before, "so the ore still pays nothing");
+            clearBox(level, a.west(), b.east(3));
+        });
+    }
+
+    /** Natural sand that falls onto a spot with a leftover mark lands natural, and pays. */
+    private static void fallOntoAnOldMark(ServerPlayer p, ServerLevel level, BlockPos at) {
+        after(1, () -> {
+            level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+            PlacedBlockTracker.remember(level, at);
+            level.setBlock(at.above(), Blocks.SAND.defaultBlockState(), 3);
+        });
+        after(20, () -> {
+            check(level.getBlockState(at).is(Blocks.SAND), "the sand fell");
+            check(!PlacedBlockTracker.isPlaced(level, at), "natural sand landing on a leftover mark doesn't pick it up");
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SHOVEL));
+            int before = xp(p, Skill.EXCAVATION);
+            p.gameMode.destroyBlock(at);
+            check(xp(p, Skill.EXCAVATION) > before, "so digging it pays Excavation");
+            clearBox(level, at.below(), at.above());
         });
     }
 

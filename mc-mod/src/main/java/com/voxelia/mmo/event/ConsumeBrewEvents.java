@@ -33,6 +33,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Cooking: trains from eating (per hunger point actually restored) and from cooking
@@ -135,16 +136,18 @@ public final class ConsumeBrewEvents {
         for (int i = 0; i < Math.min(before.length, event.getLength()); i++) {
             ItemStack stack = event.getItem(i);
             if (stack.isEmpty() || !(stack.getItem() instanceof PotionItem) || ItemStack.matches(stack, before[i])) continue;
-            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(BREWED, true));
+            // Each bottle's mark is its own, so clearing one can never clear another's.
+            long token = ThreadLocalRandom.current().nextLong();
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putLong(BREWED, token));
         }
     }
 
     /**
      * A player took a potion out: pay once if the stand brewed it, and clear the mark.
      * Shift-clicking hands this event a copy — the real potion is already in the
-     * inventory — so the mark is cleared there too; before, putting the potion back and
-     * shift-clicking it out again paid every time. Past the pace limit the mark stays,
-     * so the potion isn't spent.
+     * inventory — so the mark is cleared there too, on the one bottle carrying this exact
+     * mark; before, putting the potion back and shift-clicking it out again paid every
+     * time. Past the pace limit the mark stays, so the potion isn't spent.
      */
     @SubscribeEvent
     public static void onBrew(PlayerBrewedPotionEvent event) {

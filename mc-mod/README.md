@@ -238,6 +238,7 @@ mid-game character, screenshots every Voxelia screen into
 every push and publishes the images to the `voxelia-ui-shots` release, named by
 commit, so UI changes always come with real before/after captures. After the last
 screenshot it runs a live fair-play self-test inside the running world — real block
-placement, tool use, bone meal, sticky pistons, explosions, lava meeting water, the
-brewing stand's shift-click, damage that lands or bounces off, ender pearls, fake
-players — and logs a `[selftest]` PASS/FAIL line for each of 48 checks.
+placement, tool use, bone meal (and bone meal beside a block in the other hand),
+side-by-side sticky pistons, explosions, falling sand, lava meeting water, the brewing
+stand's shift-click and throw, damage that lands or bounces off, ender pearls, fake
+players — and logs a `[selftest]` PASS/FAIL line for each of 61 checks.

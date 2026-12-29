@@ -11,8 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.item.BoneMealItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,7 +27,7 @@ import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.MobSplitEvent;
-import net.neoforged.neoforge.event.entity.player.BonemealEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
@@ -35,10 +36,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -56,9 +55,12 @@ public final class IntegrityEvents {
     /** A piston moves at most 12 blocks; this bounds the search for what a pull moved. */
     private static final int PULL_SEARCH_CAP = 64;
 
-    // Players whose bone meal took this tick, and on what: the "placement" that follows
-    // is a tree, a huge mushroom or a taller bamboo growing, not something they built.
-    private static final Map<UUID, Block> GREW_THIS_TICK = new HashMap<>();
+    // Players whose current right-click is with bone meal. Whatever it grows — a tree, a
+    // huge mushroom, a crop's next stage — arrives as a "placement", but nobody built it.
+    // Decided afresh at the start of every hand's click, so it can't carry over to the
+    // block in the other hand (bone meal on a block that can't grow passes the click on
+    // to the off hand) or to any later click.
+    private static final Set<UUID> USING_BONE_MEAL = new HashSet<>();
 
     /**
      * Remembers what a player builds. LOWEST: after claim and protection mods, so a
@@ -70,14 +72,10 @@ public final class IntegrityEvents {
     public static void onPlace(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(event.getLevel() instanceof ServerLevel level)) return;
-        // Bone meal's growth arrives as the placement right after it: many blocks for a
-        // tree, or one more of the same plant. Anything else placed that tick still counts.
-        Block grewFrom = GREW_THIS_TICK.remove(player.getUUID());
+        if (USING_BONE_MEAL.contains(player.getUUID())) return; // it grew; nobody built it
         if (event instanceof BlockEvent.EntityMultiPlaceEvent multi) {
-            if (grewFrom != null) return;
             for (BlockSnapshot snap : multi.getReplacedBlockSnapshots()) markBuilt(level, snap);
         } else {
-            if (grewFrom != null && event.getPlacedBlock().is(grewFrom)) return;
             markBuilt(level, event.getBlockSnapshot());
         }
     }
@@ -88,9 +86,21 @@ public final class IntegrityEvents {
         PlacedBlockTracker.markPlaced(level, snap.getPos(), level.getBlockState(snap.getPos()));
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onBonemeal(BonemealEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer player) GREW_THIS_TICK.put(player.getUUID(), event.getState().getBlock());
+    /** Each hand's click on a block starts here, before anything it does is placed. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player) noteHeld(player, event.getItemStack());
+    }
+
+    /** …and each hand's click in the air (after the block click passes) here. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getEntity() instanceof ServerPlayer player) noteHeld(player, event.getItemStack());
+    }
+
+    private static void noteHeld(ServerPlayer player, ItemStack stack) {
+        if (stack.getItem() instanceof BoneMealItem) USING_BONE_MEAL.add(player.getUUID());
+        else USING_BONE_MEAL.remove(player.getUUID());
     }
 
     /**
@@ -145,11 +155,17 @@ public final class IntegrityEvents {
         if (!landed.isEmpty()) PlacedBlockTracker.pullMove(level, landed, facing);
     }
 
+    /**
+     * A block this pull just set moving. getProgress(1) is how far it had got at its last
+     * tick: 0 only until its first tick, which comes later in this same server tick — so
+     * a block a neighbouring piston pulled the tick before (still moving, already ticked
+     * once) isn't mistaken for one of ours and moved a second time.
+     */
     private static boolean isFreshPull(ServerLevel level, BlockPos pos, Direction facing) {
         return level.isLoaded(pos)
             && level.getBlockEntity(pos) instanceof PistonMovingBlockEntity moving
             && !moving.isSourcePiston() && !moving.isExtending()
-            && moving.getDirection() == facing && moving.getProgress(0f) == 0f;
+            && moving.getDirection() == facing && moving.getProgress(1f) == 0f;
     }
 
     /**
@@ -181,15 +197,20 @@ public final class IntegrityEvents {
         if (PlacedBlockTracker.forget(level, start)) falling.getPersistentData().putBoolean(PLACED_FALL, true);
     }
 
-    /** …and is marked again where it lands, so dropping it doesn't launder it. */
+    /**
+     * …and lands with it: the spot it lands on takes its mark exactly, so dropping a
+     * placed block doesn't launder it, and natural sand landing where a placed block
+     * once was (burned, popped off) doesn't pick up that old mark.
+     */
     @SubscribeEvent
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
         if (falling.getRemovalReason() != Entity.RemovalReason.DISCARDED) return; // unloaded mid-air, not landed
-        if (!falling.getPersistentData().getBoolean(PLACED_FALL)) return;
         BlockPos at = falling.blockPosition();
-        if (level.getBlockState(at).is(falling.getBlockState().getBlock())) PlacedBlockTracker.remember(level, at);
+        if (!level.getBlockState(at).is(falling.getBlockState().getBlock())) return; // broke instead of landing
+        if (falling.getPersistentData().getBoolean(PLACED_FALL)) PlacedBlockTracker.remember(level, at);
+        else PlacedBlockTracker.forget(level, at);
     }
 
     /** Tags mobs from spawners, buckets, eggs and commands; see {@link MobOrigin}. */
@@ -223,7 +244,7 @@ public final class IntegrityEvents {
     @SubscribeEvent
     public static void onServerTickEnd(ServerTickEvent.Post event) {
         PlacedBlockTracker.endTick();
-        if (!GREW_THIS_TICK.isEmpty()) GREW_THIS_TICK.clear();
+        if (!USING_BONE_MEAL.isEmpty()) USING_BONE_MEAL.clear();
     }
 
     /**
@@ -235,6 +256,6 @@ public final class IntegrityEvents {
     public static void onServerStopped(ServerStoppedEvent event) {
         PlacedBlockTracker.clearAll();
         FarmGuards.clearAll();
-        GREW_THIS_TICK.clear();
+        USING_BONE_MEAL.clear();
     }
 }
