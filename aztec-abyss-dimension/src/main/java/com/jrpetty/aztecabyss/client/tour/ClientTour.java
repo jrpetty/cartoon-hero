@@ -233,14 +233,28 @@ public final class ClientTour {
         step("warlord-falls [tour kills it]").act(mc -> roundCleared = false)
                 .every(20, mc -> killWave())
                 .until(() -> roundCleared, 2400).hold(12).shot("19_warlord_falls");
-        step("temple-art [tour flies]").every(3, mc -> closeBlessing(mc)).act(mc -> {
+        step("murals-west [tour flies, and wakes every god]").every(3, mc -> closeBlessing(mc)).act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.renderDistance().set(12);
-                    server("art", sp -> {
+                    server("murals", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
-                        look(sp, 0.5, 78.0, 58.0, 180.0F, -9.0F);
+                        com.jrpetty.aztecabyss.worldgen.WallMurals.wake(sp.serverLevel(),
+                                com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get());
+                        look(sp, -15.5, 85.0, 0.5, 90.0F, -2.0F);
                     });
-                }).hold(260).shot("a0_art_temple");
+                }).hold(280).shot("28_murals_west");
+        step("murals-east").every(3, mc -> closeBlessing(mc))
+                .act(mc -> server("murals", sp -> look(sp, 16.5, 85.0, 0.5, -90.0F, -2.0F)))
+                .hold(60).shot("28_murals_east");
+        step("murals-north").every(3, mc -> closeBlessing(mc))
+                .act(mc -> server("murals", sp -> look(sp, 0.5, 85.0, -15.5, 180.0F, -2.0F)))
+                .hold(60).shot("28_murals_north");
+        step("murals-south").every(3, mc -> closeBlessing(mc))
+                .act(mc -> server("murals", sp -> look(sp, 0.5, 85.0, 16.5, 0.0F, -2.0F)))
+                .hold(60).shot("28_murals_south");
+        step("temple-art").every(3, mc -> closeBlessing(mc))
+                .act(mc -> server("art", sp -> look(sp, 0.5, 78.0, 58.0, 180.0F, -9.0F)))
+                .hold(80).shot("a0_art_temple");
         step("temple-art-done").act(mc -> {
                     mc.options.hideGui = false;
                     mc.options.renderDistance().set(6);

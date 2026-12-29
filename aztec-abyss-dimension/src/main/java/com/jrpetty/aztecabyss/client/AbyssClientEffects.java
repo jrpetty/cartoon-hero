@@ -265,8 +265,10 @@ public final class AbyssClientEffects {
         // climb. Wider than it was before there was a sky: the far ruins are
         // meant to stand black against it, and a wall of fog at twenty blocks
         // left nothing standing.
-        float far = Mth.lerp(intensity, 128.0f, 52.0f);
-        float near = Mth.lerp(intensity, 14.0f, 4.0f);
+        // It starts a way off, too: the gods are on the far wall, and the
+        // middle of the arena is seventy blocks from it.
+        float far = Mth.lerp(intensity, 150.0f, 84.0f);
+        float near = Mth.lerp(intensity, 34.0f, 14.0f);
         // Fog round: a pea-soup mist - they'll be on you before you see them.
         // Eased in with the sky, so it rolls over the arena rather than snapping on.
         far = Mth.lerp(AbyssMood.murk(), far, 14.0f);

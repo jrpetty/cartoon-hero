@@ -115,6 +115,7 @@ public final class RoundManager {
         BURSTS.clear();
         HAZARDS.clear();
         leapLandsBy = 0L;
+        com.jrpetty.aztecabyss.worldgen.WallMurals.sleep();
         game = new AbyssGame();
     }
 
@@ -363,6 +364,10 @@ public final class RoundManager {
     private static void startRound(ServerLevel level, int round) {
         bossMissing = 0;
         bossRecalls = 0;
+        // Nothing walks from one round into the next: not something that was
+        // written off as lost and has turned up, and not the horde of a run that
+        // was cut short last week and saved with its chunk.
+        clearWaveMobs(level);
         setExtractionGlyph(level, false); // no bailing once the wave is live
         game.setRound(round);
         game.setPhase(AbyssGame.Phase.IN_ROUND);
@@ -1206,6 +1211,14 @@ public final class RoundManager {
         if (!(e instanceof LivingEntity boss) || !boss.isAlive()) {
             game.setBossActive(false);
             return;
+        }
+        if (level.getGameTime() % 40L == 0L && bossRecalls > 0) {
+            // It was sent for twice, so there may be two of it. The later one stands.
+            for (Mob twin : level.getEntitiesOfClass(Mob.class, game.getMap().bounds(),
+                    m -> m != boss && m.getPersistentData().getBoolean("aztecabyss_boss"))) {
+                level.getScoreboard().removePlayerFromTeam(twin.getStringUUID());
+                twin.discard();
+            }
         }
         if (level.getGameTime() % 40L == 0L && boss.isInWall()) {
             // A leap that ended in the masonry. It is let out, not left to choke.

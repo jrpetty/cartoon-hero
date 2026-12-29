@@ -57,6 +57,7 @@ public final class ArenaGenerator {
                 buildPerimeterWall(level);
                 buildMobGates(level);
             }
+            WallMurals.paintIfNeeded(level);
             return; // already built
         }
 
@@ -73,6 +74,7 @@ public final class ArenaGenerator {
         placeArrivalPortal(level);
         buildMobGates(level);
         MonumentBuilder.build(level);
+        WallMurals.paintIfNeeded(level);
     }
 
     /**
@@ -752,6 +754,9 @@ public final class ArenaGenerator {
                 != com.jrpetty.aztecabyss.worldgen.ArenaMap.TEMPLE) {
             return;
         }
+        if (level.getGameTime() % 8 == 0) {
+            WallMurals.tick(level);
+        }
         RandomSource rng = level.random;
         int hw = AztecAbyssConstants.TEMPLE_BASE_HALF_WIDTH;
         int floorY = AztecAbyssConstants.ARENA_FLOOR_Y;
@@ -785,6 +790,7 @@ public final class ArenaGenerator {
      * Called once per round start.
      */
     public static void escalateTemple(ServerLevel level, int round) {
+        WallMurals.wake(level, round);
         int floorY = AztecAbyssConstants.ARENA_FLOOR_Y;
         double ax = AztecAbyssConstants.ALTAR_POS.getX() + 0.5;
         double az = AztecAbyssConstants.ALTAR_POS.getZ() + 0.5;

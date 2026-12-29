@@ -55,6 +55,14 @@ the place a sky, a voice and monsters of its own.
 - **feat** **A sky.** The Abyss was black. It now has a carved sun-stone eclipse
   over the temple, stars, two ranges of far-off pyramids with fires on them, and
   light that changes with the round, the omen and the boss.
+- **feat** **The gods are on the Temple's wall.** The wall round the arena was
+  forty-eight blocks of bare stone. It now carries the faces of all six gods and
+  two sun stones, each the full height of the wall. They are dark when a run
+  begins and wake one by one, the first with round one and the last with round
+  twenty, so the walls show how far you have come. Worlds that already have a
+  Temple are painted the next time they load; nothing has to be reset.
+- **change** The fog in the arenas starts further away, so the far wall can be
+  seen from the middle. The Creeping Fog omen is as thick as it was.
 - **feat** **Original sound and music.** Twenty-seven sounds made for the mod.
   The music is three layers of one piece, and how much of it you hear follows
   the fight: a drone between rounds, drums in a round, the rest for a boss. The

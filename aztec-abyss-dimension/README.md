@@ -49,6 +49,8 @@ To test locally without a full server:
 - **Omens:** from round three, some rounds are played under a different rule.
 - **Creatures:** the Griever, the Obsidian Warlord and the Devourer have their
   own models, animation and moves.
+- **Murals:** the six gods on the Temple's wall, forty-eight blocks high, waking
+  one by one as the rounds climb.
 - **Sky, sound and music** made for the mod, following the state of the fight.
 - **Combat:** damage numbers, hit marks, kill streaks, camera shake.
 
