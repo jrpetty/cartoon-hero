@@ -20,7 +20,7 @@ import java.util.List;
  * @param alive    mob ids still possible
  * @param log      "templateIndex|value|1 or 0" per question asked
  * @param secret   the hidden mob — empty until the game is over
- * @param opponent "name|facesTheyHaveLeft|questionsTheyHaveAsked", empty when solo
+ * @param opponent "name|facesTheyHaveLeft|questionsTheyHaveAsked", or "|wager|fragments" when solo
  */
 public record GuessWhoSyncPayload(int phase, int asked, List<String> alive,
                                   List<String> log, String secret, String opponent)

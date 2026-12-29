@@ -96,6 +96,7 @@ public class GuessWhoScreen extends Screen {
     /** The wager box on the pre-round screen. */
     private EditBox wager;
     private int[] startRect;
+    private final LeaveGuard guard = new LeaveGuard();
     private final List<int[]> quickRects = new ArrayList<>();
 
     // solved per frame
@@ -184,12 +185,28 @@ public class GuessWhoScreen extends Screen {
         String title = "GUESS WHO";
         g.drawString(font, title, -font.width(title) / 2, 0, GOLD, true);
         pose.popPose();
-        g.drawCenteredString(font, "name your wager, then find the mob", width / 2, 48, DIM);
-
+        
         int purse = ClientGuessWho.purse();
         int stake = typedStake();
         boolean free = purse < GuessWhoWager.MIN_STAKE;
         boolean afford = free || purse >= stake;
+        g.drawCenteredString(font, free ? "find the hidden mob in as few questions as you can"
+                : "name your wager, then find the mob", width / 2, 48, DIM);
+        if (free) {
+            int y = Math.max(66, height / 2 - 34);
+            for (String line : new String[]{"One of the 81 mobs is hidden. Ask yes-or-no questions,",
+                    "and every face that doesn't fit drops off the board.",
+                    "Click a face to name it, but one wrong name ends the round."}) {
+                for (var part : font.split(Component.literal(line), width - 40)) {
+                    g.drawCenteredString(font, part, width / 2, y, INK);
+                    y += 13;
+                }
+            }
+            g.drawCenteredString(font, fit("You have no fragments yet, so this round is free and pays XP only.", width - 16),
+                    width / 2, y + 9, GOLD_DIM);
+            startButton(g, "PLAY FOR FREE", true, mouseX, mouseY);
+            return;
+        }
 
         // high enough that the pay ladder below always has room
         int wagerY = Math.min(height / 2 - 6, height - 150);
@@ -217,8 +234,7 @@ public class GuessWhoScreen extends Screen {
             qx += bw + 4;
         }
 
-        g.drawCenteredString(font, free ? "no fragments yet — this one is free, and pays XP only"
-                : "you hold " + purse + " fragments", width / 2, qy + 20, afford ? DIM : NO);
+        g.drawCenteredString(font, "you hold " + purse + " fragments", width / 2, qy + 20, afford ? DIM : NO);
 
         // the ladder, so nothing about the payout is a surprise
         int ly = qy + 36;
@@ -243,7 +259,10 @@ public class GuessWhoScreen extends Screen {
                     + "  (+" + (win - stake) + ")", width / 2, ly, DIM);
         }
 
-        String label = free ? "PLAY FOR FREE" : afford ? "START ROUND" : "NOT ENOUGH FRAGMENTS";
+        startButton(g, afford ? "START ROUND" : "NOT ENOUGH FRAGMENTS", afford, mouseX, mouseY);
+    }
+
+    private void startButton(GuiGraphics g, String label, boolean afford, int mouseX, int mouseY) {
         int bw = font.width(label) + 30;
         int bx = (width - bw) / 2;
         int by = height - 34;
@@ -352,8 +371,9 @@ public class GuessWhoScreen extends Screen {
         if (ClientGuessWho.staking()) {
             // no board exists yet, so nothing below this should be laid out
             search.visible = false;
-            wager.visible = true;
-            wager.setEditable(true);
+            boolean free = ClientGuessWho.purse() < GuessWhoWager.MIN_STAKE;
+            wager.visible = !free; // nothing to bet, nothing to type
+            wager.setEditable(!free);
             drawStakeScreen(g, mouseX, mouseY);
             return;
         }
@@ -640,8 +660,11 @@ public class GuessWhoScreen extends Screen {
             g.drawString(font, "a wrong name ends the board",
                     bx + 126, y + 4, ClientGuessWho.aliveCount() > 1 ? NO : DIM, false);
         } else {
-            g.drawString(font, "click a face to name it  ·  ask questions on the right",
-                    12, y + 4, FAINT, false);
+            boolean warn = costly() && guard.armed();
+            g.drawString(font, !warn ? "click a face to name it  ·  ask questions on the right"
+                            : ClientGuessWho.versusPlayer() ? "press ESC again to leave the game"
+                            : "press ESC again to leave and lose your " + ClientGuessWho.stake() + " fragments",
+                    12, y + 4, warn ? NO : FAINT, false);
         }
     }
 
@@ -880,10 +903,20 @@ public class GuessWhoScreen extends Screen {
             pendingGuess = null; // escape backs out of a guess before it leaves
             return true;
         }
+        if (key == 256 && !guard.leaves(costly())) {
+            click();
+            return true;
+        }
         if (search != null && search.isFocused()) {
             return search.keyPressed(key, scan, mods) || super.keyPressed(key, scan, mods);
         }
         return super.keyPressed(key, scan, mods);
+    }
+
+    /** Whether leaving now would lose a wager, or hand the game to the other player. */
+    private static boolean costly() {
+        return !ClientGuessWho.staking() && !ClientGuessWho.over()
+                && (ClientGuessWho.versusPlayer() || ClientGuessWho.stake() > 0);
     }
 
     private static boolean hit(int[] r, double mouseX, double mouseY) {

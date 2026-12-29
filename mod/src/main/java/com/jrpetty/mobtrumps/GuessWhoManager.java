@@ -520,7 +520,7 @@ public final class GuessWhoManager {
         // the hidden mob crosses the wire only once the game is settled
         String secret = game.done && board.secret != null ? board.secret.id() : "";
 
-        String opponent = "";
+        String opponent = "|" + game.wager + "|" + RecyclerManager.fragments(player);
         if (!game.solo()) {
             UUID them = game.other(me);
             ServerPlayer other = playerOf(player, them);

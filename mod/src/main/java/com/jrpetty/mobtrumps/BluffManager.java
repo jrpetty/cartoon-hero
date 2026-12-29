@@ -17,6 +17,8 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Runs Bluff tables. One table per player, against computer seats.
@@ -185,6 +187,9 @@ public final class BluffManager {
                     TABLES.remove(id);
                 }
             }
+        } else if (table != null && table.wagered == 0) {
+            // nothing was staked on a practice hand, so nothing is kept waiting for it
+            TABLES.remove(player.getUUID());
         } else if (table != null) {
             player.displayClientMessage(Component.literal(
                             "Your hand is still on the table — sit back down to finish it.")
@@ -201,8 +206,8 @@ public final class BluffManager {
         }
         if (!table.game.done()) {
             StatsTracker.bump(player, "bluff_losses");
-            player.displayClientMessage(Component.literal("You folded. "
-                            + table.wagered + " fragments lost.")
+            player.displayClientMessage(Component.literal("You folded."
+                            + (table.wagered == 0 ? "" : " " + table.wagered + " fragments lost."))
                     .withStyle(ChatFormatting.RED), true);
             // Folding out of a hand with other people in it hands them the pot
             // rather than quietly deleting a table they were still playing.
@@ -501,6 +506,16 @@ public final class BluffManager {
         return AI_NAMES[index];
     }
 
+    private static final Pattern SEAT = Pattern.compile("[Ss]eat (\\d+)");
+
+    /** The rules only know seats by number; the people reading the log know them by name. */
+    private static String named(Table table, int mySeat, String line) {
+        return SEAT.matcher(line).replaceAll(m -> {
+            int seat = Integer.parseInt(m.group(1));
+            return Matcher.quoteReplacement(seat != mySeat ? seatName(table, seat) : m.start() == 0 ? "You" : "you");
+        });
+    }
+
     private static void sound(ServerPlayer player, net.minecraft.sounds.SoundEvent event,
                               float pitch) {
         sound(player, event, pitch, 0.7F);
@@ -573,6 +588,7 @@ public final class BluffManager {
         nums.set(BluffSyncPayload.NUM_BURNT, game.burntCount());
         nums.set(BluffSyncPayload.NUM_STAKE, stakeIndexOf(player));
         nums.set(BluffSyncPayload.NUM_MOVES, game.moves());
+        nums.set(BluffSyncPayload.NUM_WAGERED, table.wagered);
         Bluff.Reveal last = game.lastReveal();
         if (last != null) {
             nums.set(BluffSyncPayload.NUM_REVEAL_CHALLENGER, last.challenger());
@@ -593,7 +609,9 @@ public final class BluffManager {
         }
         // the tail of the log; the whole thing would grow without bound
         List<String> full = game.log();
-        log.addAll(full.subList(Math.max(0, full.size() - 40), full.size()));
+        for (String line : full.subList(Math.max(0, full.size() - 40), full.size())) {
+            log.add(named(table, mySeat, line));
+        }
 
         int phase;
         if (game.done()) {

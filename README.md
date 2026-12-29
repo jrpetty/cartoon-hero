@@ -112,7 +112,9 @@ In game:
   open on a coin toss, and the loser of a game leads the next. The same table opens
   the campaign and the side games: Twenty-One, Guess Who, Mob Bluff and Memory. With
   no fragments to wager, the first three deal a free practice round.
-  Awards earned mid-game wait until you leave the battle, so nothing covers the cards
+  Awards earned mid-game wait until you leave the battle, so nothing covers the cards.
+  Leave a staked hand of Mob Bluff half played and the table keeps it: its button says
+  *Still in play*, and takes you back
 - **Card Scanner** (craft: spyglass + emerald + amethyst shard) — hold
   right-click to raise it to your eye like a spyglass and zoom in; any mob you
   look at gets its Mob Trumps card **projected in the air above it**, plus a

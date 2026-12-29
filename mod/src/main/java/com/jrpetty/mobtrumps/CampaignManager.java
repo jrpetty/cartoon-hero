@@ -141,18 +141,17 @@ public final class CampaignManager {
         if (mission == null || !isUnlocked(player, mission)) {
             return;
         }
-        // refusals land on the action bar, over the briefing the player is
-        // looking at, rather than in chat behind it
+        // refusals are notices, which slide in over the briefing the player is
+        // looking at; the action bar is hidden behind it
         if (DuelManager.isInDuel(player) || TableBattleManager.isInBattle(player)) {
-            player.displayClientMessage(Component.literal("Finish your current game first.")
-                    .withStyle(ChatFormatting.RED), true);
+            Notice.send(player, "busy", ModBlocks.DUELING_TABLE.get(), Notice.RED, "One game at a time",
+                    "You are still in another game. Finish it first.");
             return;
         }
         if (!canPlay(player)) {
-            player.displayClientMessage(Component.literal("The campaign needs "
-                            + REQUIRED_CARDS + " cards filed in your Collection Book — you have "
-                            + filedCards(player) + ".")
-                    .withStyle(ChatFormatting.RED), true);
+            Notice.send(player, "busy", ModItems.COLLECTION_BOOK.get(), Notice.RED, "More cards needed",
+                    "The campaign needs " + REQUIRED_CARDS + " cards filed in your Collection Book. You have "
+                            + filedCards(player) + ".");
             return;
         }
         var rng = ThreadLocalRandom.current();
@@ -162,9 +161,8 @@ public final class CampaignManager {
         // at all.
         List<MobCard> playerHand = playerDeck(player);
         if (playerHand.size() < CampaignDecks.DECK_SIZE) {
-            player.displayClientMessage(Component.literal(
-                            "Your book cannot field " + CampaignDecks.DECK_SIZE + " cards yet.")
-                    .withStyle(ChatFormatting.RED), true);
+            Notice.send(player, "busy", ModItems.COLLECTION_BOOK.get(), Notice.RED, "More cards needed",
+                    "Your book cannot field " + CampaignDecks.DECK_SIZE + " cards yet.");
             return;
         }
         // the opponent fields its deck as premium prints where the mission says
@@ -409,6 +407,24 @@ public final class CampaignManager {
     }
 
     // --- screen sync --------------------------------------------------------
+
+    /**
+     * Put a battle whose screen was lost back in front of its player. A
+     * finished one has nothing left to show, so it is cleared away instead.
+     */
+    static boolean resume(ServerPlayer player) {
+        Run game = RUNS.get(player.getUUID());
+        if (game == null) {
+            return false;
+        }
+        if (game.phase == BattleSyncPayload.FINISHED) {
+            RUNS.remove(player.getUUID());
+            return false;
+        }
+        game.held = false;
+        send(player, game);
+        return true;
+    }
 
     private static void send(ServerPlayer player, Run run) {
         boolean reveal = run.phase == BattleSyncPayload.RESULT

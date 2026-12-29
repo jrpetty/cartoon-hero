@@ -555,7 +555,7 @@ public class CollectionBookScreen extends Screen {
         } else {
             hint = switch (section) {
                 case CARDS -> "Click a card to view it  ·  hover it to File or Take out";
-                case AWARDS -> "Press Collect on a finished award and the reward lands straight in your inventory";
+                case AWARDS -> "Press Collect and the reward goes straight to your inventory";
                 case SETS -> "Complete every mob in a set to choose one of them as a spawn egg";
                 case PROFILE -> "Everything you have done, counted — this page updates itself as you play";
                 case SETTINGS -> "Settings are yours alone — they change how the mod looks, never how it plays";
@@ -1476,10 +1476,13 @@ public class CollectionBookScreen extends Screen {
             hoverRect = panelRect();
         }
         g.fill(x0, y, x1, y + rowH - 2, rowHover ? 0x18000000 : 0x0A000000);
-        g.drawString(font, trim(s.label(), bx - x0 - 10), x0 + 4, rowH < 24 ? y + (rowH - 10) / 2 : y + 2,
+        // half a sentence tells nobody anything: the line is there whole or, with
+        // the full story a hover away, not at all
+        boolean blurb = rowH >= 24 && font.width(s.blurb()) <= bx - x0 - 10;
+        g.drawString(font, trim(s.label(), bx - x0 - 10), x0 + 4, blurb ? y + 2 : y + (rowH - 10) / 2,
                 CardRenderer.INK, false);
-        if (rowH >= 24) {
-            g.drawString(font, trim(s.blurb(), bx - x0 - 10), x0 + 4, y + 12, 0xFF9A9083, false);
+        if (blurb) {
+            g.drawString(font, s.blurb(), x0 + 4, y + 12, 0xFF9A9083, false);
         }
 
         int fillCol = isToggle

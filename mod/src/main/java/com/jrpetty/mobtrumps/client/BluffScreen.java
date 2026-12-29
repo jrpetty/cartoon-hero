@@ -400,7 +400,11 @@ public class BluffScreen extends Screen {
 
         g.drawString(font, "STAKE", px + 14, stakeY + 3, BRASS_DIM, false);
         bx = px + 76;
-        for (int i = 0; i < BluffManager.STAKES.length; i++) {
+        boolean free = ClientBluff.fragments() < BluffManager.STAKES[0];
+        if (free) {
+            g.drawString(font, "none, so it pays XP only", bx, stakeY + 3, DIM, false);
+        }
+        for (int i = 0; i < BluffManager.STAKES.length && !free; i++) {
             String label = String.valueOf(BluffManager.STAKES[i]);
             int bw = font.width(label) + 12;
             boolean on = ClientBluff.stakeIndex() == i;
@@ -411,7 +415,7 @@ public class BluffScreen extends Screen {
             bx += bw + 4;
         }
 
-        String deal = ClientBluff.fragments() < BluffManager.STAKES[0] ? "DEAL  ·  free practice"
+        String deal = free ? "DEAL A FREE HAND"
                 : "DEAL  ·  " + ClientBluff.stake() + " fragments";
         int dw = Math.min(pw - 24, font.width(deal) + 30);
         int dx = px + (pw - dw) / 2;
@@ -790,7 +794,7 @@ public class BluffScreen extends Screen {
         // resumed next time you sit down, because the wager was taken when the
         // cards were dealt. Giving it up has to be deliberate, so it is a button
         // that says what it costs and asks twice.
-        labels.add(confirmFold ? "Lose " + ClientBluff.stake() + "?" : "Fold");
+        labels.add(!confirmFold ? "Fold" : ClientBluff.wagered() > 0 ? "Lose " + ClientBluff.wagered() + "?" : "Fold?");
         on.add(true);
 
         // Three buttons at full padding overrun a 320-wide window, so the
@@ -870,7 +874,8 @@ public class BluffScreen extends Screen {
         g.fill(RAIL + 2, y - 4, RAIL + 6 + wide, bottom, 0x40000000);
         g.fill(RAIL + 2, y - 4, RAIL + 3, bottom, BRASS_DARK);
         for (int i = 0; i < max; i++) {
-            String line = lines.get(lines.size() - max + i);
+            // the question is on the sign above in full; the log only marks when it changed
+            String line = lines.get(lines.size() - max + i).replace("Claim: ", "");
             g.drawString(font, fit(line, wide), RAIL + 8, y + i * 10,
                     i == max - 1 ? DIM : FAINT, false);
         }
@@ -896,7 +901,8 @@ public class BluffScreen extends Screen {
         pose.popPose();
 
         String sub = won
-                ? "+" + (ClientBluff.stake() * ClientBluff.seats()) + " fragments"
+                ? ClientBluff.wagered() == 0 ? "A practice hand, so it paid XP only"
+                        : "+" + (ClientBluff.wagered() * ClientBluff.seats()) + " fragments"
                 : ClientBluff.seatName(ClientBluff.winner()) + " emptied their hand first";
         g.drawCenteredString(font, fit(sub, pw - 16), width / 2, py + 34, INK);
         g.fill(px + 24, py + 48, px + pw - 24, py + 49, BRASS_DARK);

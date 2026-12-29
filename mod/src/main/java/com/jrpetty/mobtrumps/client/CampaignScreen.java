@@ -246,6 +246,7 @@ public class CampaignScreen extends Screen {
         pose.pushPose();
         float ns = Math.min(1.7f, (panelW - 16) / (float) font.width(m.name()));
         g.fillGradient(x0, listY + bannerH - 30, x1, listY + bannerH, 0x00000000, 0xB0000000);
+        g.fillGradient(x0, listY, x1, listY + Math.min(24, bannerH - 12), 0xA0000000, 0x00000000);
         pose.translate(x0 + 8, listY + bannerH - 5 - 9 * ns, 0);
         pose.scale(ns, ns, 1f);
         g.drawString(font, m.name(), 0, 0, INK, true);

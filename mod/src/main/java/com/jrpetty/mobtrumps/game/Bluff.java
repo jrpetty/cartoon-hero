@@ -413,10 +413,10 @@ public final class Bluff {
         if (lying && !hands.get(seat).isEmpty()) {
             MobCard binned = hands.get(seat).remove(hands.get(seat).size() - 1);
             burnt.add(binned);
-            log.add("Seat " + seat + " discards " + binned.displayName() + " for the catch");
+            log.add("Seat " + seat + " threw away " + binned.displayName() + " for it");
             if (hands.get(seat).isEmpty()) {
                 winner = seat;
-                log.add("Seat " + winner + " shed their last card catching a liar — they win.");
+                log.add("Seat " + winner + " caught a liar and won");
                 pendingOut = -1;
                 lastSeat = -1;
                 lastCount = 0;
@@ -424,8 +424,8 @@ public final class Bluff {
             }
         }
         log.add(lying
-                ? "Seat " + seat + " caught seat " + lastSeat + " — seat " + loser + " takes the pile"
-                : "Seat " + seat + " was wrong — takes the pile");
+                ? "Seat " + seat + " caught seat " + lastSeat + " lying"
+                : "Seat " + seat + " called it wrong");
         // Surviving a challenge on your last cards wins the game. Without this
         // an honest player who put their final card down and got doubted would
         // be left holding nothing, no longer pending, and unable to ever play
@@ -433,7 +433,7 @@ public final class Bluff {
         // have been erased by the same move.
         if (!lying && hands.get(lastSeat).isEmpty()) {
             winner = lastSeat;
-            log.add("Seat " + winner + " was telling the truth on their last card — they win.");
+            log.add("Seat " + winner + " told the truth and won");
             pendingOut = -1;
             lastSeat = -1;
             lastCount = 0;
@@ -460,7 +460,7 @@ public final class Bluff {
         }
         winner = pendingOut;
         pendingOut = -1;
-        log.add("Nobody challenged — seat " + winner + " is out.");
+        log.add("Nobody called it: seat " + winner + " won");
         return true;
     }
 
@@ -485,6 +485,6 @@ public final class Bluff {
             }
         }
         winner = best;
-        log.add("Move limit reached — seat " + best + " wins on the smallest hand.");
+        log.add("Time: seat " + best + " held the fewest");
     }
 }

@@ -76,7 +76,8 @@ public class MobCardScreen extends Screen {
         size = Math.min(size, Math.max(0.4f, (width - MIN_STORY - 3 * GUTTER) / (float) CardRenderer.CARD_W));
         int w = Math.round(CardRenderer.CARD_W * size);
         int h = Math.round(CardRenderer.CARD_H * size);
-        int storyW = Math.min(MAX_STORY, width - w - 3 * GUTTER);
+        float roomy = Math.max(1f, size); // the words grow with the card beside them
+        int storyW = Math.min(Math.round(MAX_STORY * roomy), width - w - 3 * GUTTER);
         int x = (width - w - GUTTER - storyW) / 2;
         int y = (height - h) / 2;
         int cx = x + w / 2;
@@ -126,7 +127,7 @@ public class MobCardScreen extends Screen {
         int sx = x + w + GUTTER;
         g.fill(sx, y, sx + storyW, y + h, 0xE0121A17);
         g.renderOutline(sx, y, storyW, h, 0xFF000000 | card.category().accent());
-        float fit = 1f;
+        float fit = roomy;
         while (fit > 0.55f && story(null, 0, 0, Math.round((storyW - 16) / fit), 0) * fit > h - 14) {
             fit -= 0.05f;
         }

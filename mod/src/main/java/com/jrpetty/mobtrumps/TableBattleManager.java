@@ -226,6 +226,24 @@ public final class TableBattleManager {
         send(player, game);
     }
 
+    /**
+     * Put a battle whose screen was lost back in front of its player. A
+     * finished one has nothing left to show, so it is cleared away instead.
+     */
+    static boolean resume(ServerPlayer player) {
+        Game game = GAMES.get(player.getUUID());
+        if (game == null) {
+            return false;
+        }
+        if (game.phase == BattleSyncPayload.FINISHED) {
+            GAMES.remove(player.getUUID());
+            return false;
+        }
+        game.held = false;
+        send(player, game);
+        return true;
+    }
+
     /** Drop a player's game when they log out so nothing lingers. */
     public static void clear(UUID uuid) {
         GAMES.remove(uuid);

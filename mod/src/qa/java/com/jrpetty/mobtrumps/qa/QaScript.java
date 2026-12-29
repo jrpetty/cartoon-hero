@@ -3,6 +3,7 @@ package com.jrpetty.mobtrumps.qa;
 import com.jrpetty.mobtrumps.BattleActionPayload;
 import com.jrpetty.mobtrumps.BattleSyncPayload;
 import com.jrpetty.mobtrumps.BinderStorage;
+import com.jrpetty.mobtrumps.BluffActionPayload;
 import com.jrpetty.mobtrumps.BluffManager;
 import com.jrpetty.mobtrumps.CampaignManager;
 import com.jrpetty.mobtrumps.CollectionTracker;
@@ -13,10 +14,14 @@ import com.jrpetty.mobtrumps.DuelingTableBlockEntity;
 import com.jrpetty.mobtrumps.GuessWhoManager;
 import com.jrpetty.mobtrumps.ModAttachments;
 import com.jrpetty.mobtrumps.ModBlocks;
+import com.jrpetty.mobtrumps.ModItems;
 import com.jrpetty.mobtrumps.client.BattleScreen;
+import com.jrpetty.mobtrumps.client.BlackjackScreen;
+import com.jrpetty.mobtrumps.client.BluffScreen;
 import com.jrpetty.mobtrumps.client.CampaignScreen;
 import com.jrpetty.mobtrumps.client.ClientBattle;
 import com.jrpetty.mobtrumps.client.ClientBlackjack;
+import com.jrpetty.mobtrumps.client.ClientBluff;
 import com.jrpetty.mobtrumps.client.ClientHooks;
 import com.jrpetty.mobtrumps.client.CollectionBookScreen;
 import com.jrpetty.mobtrumps.client.DeckBuilderScreen;
@@ -34,6 +39,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -79,6 +85,7 @@ final class QaScript implements Runnable {
         bot.section("draft", this::draft);
         bot.section("campaign", this::campaign);
         bot.section("side games", this::sideGames);
+        bot.section("coming back", this::comingBack);
         bot.section("deck builder", this::deckBuilder);
         bot.section("book", this::book);
         bot.section("card pages", this::cardPages);
@@ -132,9 +139,13 @@ final class QaScript implements Runnable {
 
     /** Right-click the table the way a player does. */
     private void useTable() {
+        clickTable();
+        bot.awaitScreen(TableMenuScreen.class);
+    }
+
+    private void clickTable() {
         bot.onClient(m -> m.gameMode.useItemOn(m.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(table), Direction.UP, table, false)));
-        bot.awaitScreen(TableMenuScreen.class);
     }
 
     private void press(String key) {
@@ -339,6 +350,71 @@ final class QaScript implements Runnable {
         }
         bot.check(ok, game + " deals a free round to somebody with no fragments");
         bot.shot("side-" + game + "-playing", 1200);
+    }
+
+    /** A game left half played has to be somewhere the player can get back to. */
+    private void comingBack() {
+        bot.onServer(p -> p.getInventory().add(new ItemStack(ModItems.CARD_FRAGMENT.get(), 64)));
+        // a staked hand of Bluff survives Escape, and the bench knows it
+        useTable();
+        press("bluff");
+        bot.awaitScreen(BluffScreen.class);
+        bot.shot("bluff-staking", 500);
+        clickRect("newRect");
+        bot.check(bot.waitFor(6000, () -> !ClientBluff.idle() && !ClientBluff.over()), "a staked hand of Mob Bluff is dealt");
+        bot.check(bot.client(m -> ClientBluff.wagered()) > 0, "the hand knows what was staked on it");
+        bot.sleep(2500);
+        bot.check(bot.client(m -> ClientBluff.log().stream().noneMatch(line -> line.matches("(?i).*seat \\d.*"))),
+                "the log calls the players by name");
+        bot.key(ESC);
+        bot.sleep(500);
+        bot.check(bot.server(BluffManager::isPlaying), "leaving keeps a staked hand on the table");
+        useTable();
+        press("memory");
+        bot.sleep(800);
+        bot.check(bot.client(m -> m.screen instanceof TableMenuScreen), "the bench turns a second game away");
+        bot.mouse(1, 1);
+        bot.shot("bench-still-in-play", 300);
+        press("bluff");
+        bot.awaitScreen(BluffScreen.class);
+        bot.check(bot.waitFor(6000, () -> !ClientBluff.idle() && !ClientBluff.over()), "pressing MOB BLUFF goes back to the hand");
+        bot.shot("bluff-resumed", 600);
+        bot.onServer(p -> BluffManager.handle(p, BluffActionPayload.FORFEIT, List.of(), 0));
+        bot.sleep(400);
+        bot.key(ESC);
+        bot.sleep(300);
+
+        // Escape asks before it burns a stake
+        useTable();
+        press("twentyone");
+        bot.awaitScreen(BlackjackScreen.class);
+        bot.sleep(500);
+        clickRect("dealRect");
+        bot.check(bot.waitFor(6000, ClientBlackjack::inHand), "a staked hand of Twenty-One is dealt");
+        bot.key(ESC);
+        bot.shot("twentyone-leaving", 300);
+        bot.check(bot.client(m -> m.screen instanceof BlackjackScreen), "one Escape only warns about the stake");
+        bot.key(ESC);
+        bot.sleep(400);
+        bot.check(bot.client(m -> m.screen == null), "a second Escape leaves");
+
+        // a battle whose screen was taken away comes back from the table
+        useTable();
+        press("cpu_0");
+        bot.awaitScreen(BattleScreen.class);
+        bot.sleep(400);
+        bot.onClient(m -> m.setScreen(null));
+        bot.sleep(300);
+        clickTable();
+        bot.awaitScreen(BattleScreen.class);
+        bot.log("ok    the table hands a lost battle back");
+        bot.sleep(300);
+        bot.key(ESC);
+        bot.key(ESC);
+        bot.sleep(500);
+        bot.onServer(p -> p.getInventory().clearOrCountMatchingItems(
+                item -> item.is(ModItems.CARD_FRAGMENT.get()), -1, p.inventoryMenu.getCraftSlots()));
+        bot.onClient(m -> m.setScreen(null));
     }
 
     /** Press a button the screen remembers as an {x, y, w, h} field. */

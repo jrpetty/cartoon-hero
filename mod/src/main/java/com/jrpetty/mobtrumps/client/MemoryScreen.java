@@ -72,12 +72,23 @@ public class MemoryScreen extends Screen {
         if (phase == MemorySyncPayload.PHASE_OVER) {
             renderResult(g, p, mouseX, mouseY);
         }
-        String hint = phase == MemorySyncPayload.PHASE_OVER
+        boolean warn = matched() && guard.armed();
+        String hint = warn ? "Press ESC again to leave and give them the game"
+                : phase == MemorySyncPayload.PHASE_OVER
                 ? "ESC to leave the table"
                 : p.num(MemorySyncPayload.PEEK_MS) > 0 ? "Remember them…"
                 : p.num(MemorySyncPayload.YOUR_TURN) == 1 ? "Turn over two cards"
                 : "Waiting for " + p.text(MemorySyncPayload.T_THEM);
-        g.drawCenteredString(font, hint, width / 2, height - MemoryLayout.FOOTER_H + 2, 0xFFBBBBBB);
+        g.drawCenteredString(font, hint, width / 2, height - MemoryLayout.FOOTER_H + 2,
+                warn ? 0xFFF0857D : 0xFFBBBBBB);
+    }
+
+    private final LeaveGuard guard = new LeaveGuard();
+
+    /** In a live game against another player, who wins it if this one walks out. */
+    private static boolean matched() {
+        MemorySyncPayload p = ClientMemory.state();
+        return p.num(MemorySyncPayload.PHASE) == MemorySyncPayload.PHASE_PLAYING && p.num(MemorySyncPayload.SOLO) == 0;
     }
 
     // --- the size menu ------------------------------------------------------
@@ -320,7 +331,9 @@ public class MemoryScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == 256) {
-            onClose();
+            if (guard.leaves(matched())) {
+                onClose();
+            }
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

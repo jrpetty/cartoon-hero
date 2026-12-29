@@ -141,7 +141,8 @@ public final class ClientHooks {
     /** Open the dueling table's home menu with the server's seat snapshot. */
     public static void openTableMenu(com.jrpetty.mobtrumps.TableMenuPayload payload) {
         Minecraft.getInstance().setScreen(new TableMenuScreen(
-                payload.pos(), payload.seatedName(), payload.seatedMode(), payload.selfSeated()));
+                payload.pos(), payload.seatedName(), payload.seatedMode(), payload.selfSeated(),
+                payload.waiting()));
     }
 
     /** Show an emote bubble on the battle screen, if one is open. */

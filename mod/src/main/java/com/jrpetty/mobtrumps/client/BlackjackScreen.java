@@ -59,6 +59,7 @@ public class BlackjackScreen extends Screen {
     private final int[][] statRects = new int[Stat.values().length][];
     private final int[][] stakeRects =
             new int[Blackjack.STAKES.length][];
+    private final LeaveGuard guard = new LeaveGuard();
     private int[] dealRect;
     private int[] standRect;
     private int hovered = -1;
@@ -374,9 +375,11 @@ public class BlackjackScreen extends Screen {
             pose.popPose();
         }
 
-        g.drawCenteredString(font, free ? "No fragments: practice hands pay XP only  ·  ESC to leave"
+        boolean warn = staked() && guard.armed();
+        g.drawCenteredString(font, warn ? "Press ESC again to leave and lose your " + ClientBlackjack.stake() + " fragments"
+                        : free ? "Practice hand: it pays XP only  ·  ESC to leave"
                         : ClientBlackjack.fragments() + " fragments  ·  ESC to leave",
-                width / 2, height - 12, DIM);
+                width / 2, height - 12, warn ? LOSE : DIM);
     }
 
     private String fit(String text, int maxWidth) {
@@ -496,9 +499,18 @@ public class BlackjackScreen extends Screen {
                 enabled ? INK : 0xFF4E6A5C, false);
     }
 
-    /** Too poor for even the smallest chip, so the table deals a free hand instead. */
+    /**
+     * The hand on the table was dealt for nothing or, between hands, the next
+     * one will be: too poor for even the smallest chip.
+     */
     private static boolean practice() {
-        return ClientBlackjack.fragments() < Blackjack.STAKES[0];
+        return ClientBlackjack.inHand() ? ClientBlackjack.stake() == 0
+                : ClientBlackjack.fragments() < Blackjack.STAKES[0];
+    }
+
+    /** Whether leaving now would throw a stake away. */
+    private static boolean staked() {
+        return ClientBlackjack.inHand() && ClientBlackjack.stake() > 0;
     }
 
     /** One rule for the button, the click and the key, so they can never disagree. */
@@ -555,6 +567,10 @@ public class BlackjackScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (key == 256 && !guard.leaves(staked())) {
+            click();
+            return true;
+        }
         // 1-6 call a stat, space stands, enter deals — the table should be
         // playable without hunting for a small row with the mouse
         if (ClientBlackjack.inHand()) {

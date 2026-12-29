@@ -60,6 +60,11 @@ public final class DuelTables {
     public static void openMenu(BlockPos pos, ServerPlayer player) {
         BlockReach.opened(player, pos);
         TableShow.satAt(player, pos);
+        // a battle whose screen was lost, to a creeper say, is still being
+        // played: hand it back rather than offer a menu that must refuse them
+        if (TableBattleManager.resume(player) || CampaignManager.resume(player)) {
+            return;
+        }
         BlockPos key = pos.immutable();
         Seat seat = validSeat(key);
         String name = "";
@@ -82,7 +87,7 @@ public final class DuelTables {
                 }
             }
         }
-        PacketDistributor.sendToPlayer(player, new TableMenuPayload(key, name, mode, self));
+        PacketDistributor.sendToPlayer(player, new TableMenuPayload(key, name, mode, self, waiting(player)));
     }
 
     /** A menu choice arriving from the client. Everything is re-validated. */
@@ -98,8 +103,7 @@ public final class DuelTables {
         long now = System.currentTimeMillis();
         switch (payload.action()) {
             case TableActionPayload.SEAT -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (refused(player)) {
                     return;
                 }
                 Seat seat = validSeat(key);
@@ -126,8 +130,7 @@ public final class DuelTables {
             }
             case TableActionPayload.CHALLENGE -> challenge(player, key);
             case TableActionPayload.CPU -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (refused(player)) {
                     return;
                 }
                 Difficulty difficulty = Difficulty.values()[clamp(payload.arg(), Difficulty.values().length)];
@@ -135,32 +138,28 @@ public final class DuelTables {
                 TableBattleManager.start(player, difficulty, payload.useDeck());
             }
             case TableActionPayload.GUESS_WHO -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (!waiting(player).equals("guesswho") && refused(player)) {
                     return;
                 }
                 tableSound(player, key, 1.2F);
                 GuessWhoManager.openSolo(player);
             }
             case TableActionPayload.BLUFF -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (!waiting(player).equals("bluff") && refused(player)) {
                     return;
                 }
                 tableSound(player, key, 0.9F);
                 BluffManager.open(player);
             }
             case TableActionPayload.TWENTY_ONE -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (!waiting(player).equals("twentyone") && refused(player)) {
                     return;
                 }
                 tableSound(player, key, 1.3F);
                 BlackjackManager.open(player);
             }
             case TableActionPayload.MEMORY -> {
-                if (busy(player)) {
-                    player.displayClientMessage(err("Finish your current game first."), true);
+                if (!waiting(player).equals("memory") && refused(player)) {
                     return;
                 }
                 tableSound(player, key, 1.15F);
@@ -188,8 +187,7 @@ public final class DuelTables {
             player.displayClientMessage(err("They've gone offline — the seat is free now."), true);
             return;
         }
-        if (busy(player)) {
-            player.displayClientMessage(err("Finish your current game first."), true);
+        if (refused(player)) {
             return;
         }
         if (busy(opponent)) {
@@ -240,6 +238,36 @@ public final class DuelTables {
                 || DuelManager.isInDuel(player) || DraftManager.isDrafting(player)
                 || BluffManager.isPlaying(player) || BlackjackManager.isPlaying(player)
                 || GuessWhoManager.inGame(player) || MemoryManager.inGame(player);
+    }
+
+    /**
+     * The side game this player left half played, by the name of its button, or
+     * empty. The bench marks that button and lets it through, because the only
+     * way out of an unfinished game is back into it.
+     */
+    private static String waiting(ServerPlayer player) {
+        return BluffManager.isPlaying(player) ? "bluff"
+                : MemoryManager.inGame(player) ? "memory"
+                : GuessWhoManager.inGame(player) ? "guesswho"
+                : BlackjackManager.isPlaying(player) ? "twentyone" : "";
+    }
+
+    /** Turn a busy player away, on screen: the line above the hotbar is hidden behind the bench. */
+    private static boolean refused(ServerPlayer player) {
+        if (!busy(player)) {
+            return false;
+        }
+        String game = switch (waiting(player)) {
+            case "bluff" -> "Mob Bluff";
+            case "memory" -> "Memory";
+            case "guesswho" -> "Guess Who";
+            case "twentyone" -> "Twenty-One";
+            default -> "";
+        };
+        Notice.send(player, "busy", ModBlocks.DUELING_TABLE.get(), Notice.RED, "One game at a time",
+                game.isEmpty() ? "You are still in a game with another player."
+                        : "Your " + game + " game is still on the table. Go back and finish it first.");
+        return true;
     }
 
     private static void tableSound(ServerPlayer player, BlockPos pos, float pitch) {

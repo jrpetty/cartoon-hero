@@ -52,7 +52,9 @@ public record BluffSyncPayload(int phase, List<String> hand, List<Integer> nums,
     public static final int NUM_REVEAL_TAKEN = 16;
     public static final int NUM_MOVES = 17;
     /** Hand sizes start here, one per seat, in seat order. */
-    public static final int NUM_HAND_SIZES = 18;
+    /** What the hand in play was actually dealt for; 0 is a practice hand. */
+    public static final int NUM_WAGERED = 18;
+    public static final int NUM_HAND_SIZES = 19;
 
     public static final CustomPacketPayload.Type<BluffSyncPayload> TYPE =
             new CustomPacketPayload.Type<>(

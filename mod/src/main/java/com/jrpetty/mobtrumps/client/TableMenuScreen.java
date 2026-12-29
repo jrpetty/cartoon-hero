@@ -62,11 +62,14 @@ public class TableMenuScreen extends Screen {
         }
     }
 
+    /** The button of the side game this player left half played, or empty. */
+    private final String waiting;
     private final List<Btn> buttons = new ArrayList<>();
     private final long openedAt = System.currentTimeMillis();
 
-    public TableMenuScreen(BlockPos pos, String seatedName, int seatedMode, boolean selfSeated) {
+    public TableMenuScreen(BlockPos pos, String seatedName, int seatedMode, boolean selfSeated, String waiting) {
         super(Component.literal("Dueling Table"));
+        this.waiting = waiting == null ? "" : waiting;
         this.pos = pos;
         this.seatedName = seatedName == null ? "" : seatedName;
         this.seatedMode = seatedMode;
@@ -306,6 +309,14 @@ public class TableMenuScreen extends Screen {
                       int base, String rule, int mouseX, int mouseY) {
         Btn btn = new Btn(key, r.x(), r.y(), r.w(), r.h(), true);
         buttons.add(btn);
+        boolean unfinished = key.equals(waiting);
+        if (unfinished) {
+            blurb = "Still in play";
+            rule = "You left this game half played. Go back to it here.";
+            float pulse = ClientPrefs.reducedMotion() ? 1f
+                    : 0.65f + 0.35f * (float) Math.sin((System.currentTimeMillis() - openedAt) / 300.0);
+            g.fill(r.x() - 2, r.y() - 2, r.right() + 2, r.bottom() + 2, (int) (0xB0 * pulse) << 24 | GOLD & 0xFFFFFF);
+        }
         boolean hover = btn.hit(mouseX, mouseY);
         if (hover) {
             // layered outer glow instead of scaling, so hit-boxes never lie
@@ -315,7 +326,7 @@ public class TableMenuScreen extends Screen {
         int top = hover ? brighten(base) : base;
         g.fillGradient(r.x(), r.y(), r.right(), r.bottom(), top, ClientPrefs.scale(top, 0.72f));
         g.fill(r.x(), r.y(), r.right(), r.y() + 1, 0x50FFFFFF);
-        g.renderOutline(r.x(), r.y(), r.w(), r.h(), hover ? GOLD : 0x66FFFFFF);
+        g.renderOutline(r.x(), r.y(), r.w(), r.h(), hover || unfinished ? GOLD : 0x66FFFFFF);
         boolean second = r.h() >= BenchLayout.TWO_LINES && (pips > 0 || !blurb.isEmpty());
         int ty = second ? r.y() + (r.h() - 18) / 2 : r.y() + (r.h() - 8) / 2;
         drawCenteredFitted(g, label, r.midX(), ty, r.w() - 6, 0xFFFFFFFF);
@@ -329,7 +340,7 @@ public class TableMenuScreen extends Screen {
                 g.fill(px + i * 6, ty + 12, px + i * 6 + 4, ty + 13, 0xFFFFF0B0);
             }
         } else {
-            drawCenteredFitted(g, blurb, r.midX(), ty + 10, r.w() - 6, hover ? 0xFFEFE8D0 : 0xFFC8D4CC);
+            drawCenteredFitted(g, blurb, r.midX(), ty + 10, r.w() - 6, unfinished ? GOLD : hover ? 0xFFEFE8D0 : 0xFFC8D4CC);
         }
     }
 

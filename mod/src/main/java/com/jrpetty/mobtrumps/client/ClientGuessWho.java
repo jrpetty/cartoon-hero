@@ -168,7 +168,8 @@ public final class ClientGuessWho {
     }
 
     /**
-     * The wager in the box and the purse behind it, on the pre-round screen.
+     * The wager and the purse behind it: the one in the box before the round,
+     * the one actually taken (0 for a free round) while it is played.
      *
      * <p>They ride in the two numeric slots of the opponent field, which is
      * unused on a solo table. The leading separator keeps the name blank so

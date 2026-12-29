@@ -124,6 +124,11 @@ public final class ClientBluff {
         return num(BluffSyncPayload.NUM_STAKE);
     }
 
+    /** What the hand in play was dealt for; 0 is a practice hand. */
+    public static int wagered() {
+        return num(BluffSyncPayload.NUM_WAGERED);
+    }
+
     public static int stake() {
         int index = Math.max(0, Math.min(BluffManager.STAKES.length - 1, stakeIndex()));
         return BluffManager.STAKES[index];
