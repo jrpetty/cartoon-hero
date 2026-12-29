@@ -284,8 +284,10 @@ public final class SmokeTests {
 
         for (Omen omen : Omen.values()) {
             for (boolean boss : new boolean[]{false, true}) {
-                AbyssStatePayload p = new AbyssStatePayload(true, 7, false, 12, 3,
-                        AbyssStatePayload.pack(3, 4, 1, boss, omen.ordinal()));
+                AbyssStatePayload p = new AbyssStatePayload(true, 7, false, 12,
+                        AbyssStatePayload.pack(3, 4, 1, boss, omen.ordinal()), 3);
+                AbyssStatePayload.STREAM_CODEC.encode(buf, p);
+                p = AbyssStatePayload.STREAM_CODEC.decode(buf);
                 if (p.boss() != boss || Omen.byId(p.omen()) != omen || p.playersUp() != 3
                         || p.playersTotal() != 4 || p.mapOrdinal() != 1) {
                     problems.add("the HUD's packed word confuses " + omen + " / boss " + boss);

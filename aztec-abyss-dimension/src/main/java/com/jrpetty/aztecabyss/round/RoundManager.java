@@ -111,6 +111,9 @@ public final class RoundManager {
         HEART_BARS.clear();
         LAST_HUD_STAMP.clear();
         LAST_BAR_TITLE.clear();
+        BURSTS.clear();
+        HAZARDS.clear();
+        leapLandsBy = 0L;
         game = new AbyssGame();
     }
 
@@ -226,9 +229,7 @@ public final class RoundManager {
             broadcastHud(level); // refresh the live HUD ~twice a second
         }
         for (ServerPlayer p : present) {
-            if (!p.getData(ModAttachments.RUN_STATE).isDowned()) {
-                Blessings.tick(level, p, game.getRound());
-            }
+            Blessings.tick(level, p, !p.getData(ModAttachments.RUN_STATE).isDowned());
         }
         tickBursts(level, present);
         // One arena-wide entity sweep drives both retargeting and the stuck check,

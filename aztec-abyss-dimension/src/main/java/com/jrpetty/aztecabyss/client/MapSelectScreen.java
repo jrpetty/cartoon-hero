@@ -38,6 +38,9 @@ public final class MapSelectScreen extends AbyssScreen {
     private static final int TILE_H = 34;
     /** The highest the cards may start: just under the masthead's subtitle. */
     private static final int TOP = 60;
+    /** The pictures' size in the files; every one is the place itself, photographed. */
+    private static final int ART_W = 660;
+    private static final int ART_H = 330;
 
     private final int[] bestRounds;
     private final List<String> customMaps;
@@ -98,8 +101,19 @@ public final class MapSelectScreen extends AbyssScreen {
         return Math.max(0, Math.min(need, room / LINE_H));
     }
 
+    /**
+     * How tall the picture on a card is: whatever the window can spare once the
+     * words and the tiles have what they need, up to the picture's own shape -
+     * and nothing at all rather than a slot too thin to see anything through.
+     */
+    private int artH() {
+        int spare = buttonsY() - 10 - TILE_H - 10 - TOP - CARD_HEAD - CARD_FOOT - blurbLines() * LINE_H;
+        int tall = Math.min(spare, cardW() / 2);
+        return tall < 30 ? 0 : tall;
+    }
+
     private int cardH() {
-        return CARD_HEAD + blurbLines() * LINE_H + CARD_FOOT;
+        return artH() + CARD_HEAD + blurbLines() * LINE_H + CARD_FOOT;
     }
 
     private int tilesY() {
@@ -137,7 +151,7 @@ public final class MapSelectScreen extends AbyssScreen {
                 : customMaps.size() + (customMaps.size() == 1 ? " map" : " maps") + " on the portal";
         addRenderableWidget(new TileButton(left, ty, tileW, TILE_H, Component.literal("The Maze"),
                 (g, tile, hot) -> paintTile(g, tile, hot, new ItemStack(Items.FILLED_MAP),
-                        "The Maze", "A different game", UiKit.PURPLE),
+                        "The Maze", "A different game", UiKit.PURPLE, "maze"),
                 () -> {
                     PacketDistributor.sendToServer(new MapSelectPayload(MapSelectPayload.MAZE));
                     onClose();
@@ -145,7 +159,7 @@ public final class MapSelectScreen extends AbyssScreen {
         addRenderableWidget(new TileButton(left + tileW + GAP, ty, tileW, TILE_H,
                 Component.literal("Player maps"),
                 (g, tile, hot) -> paintTile(g, tile, hot, new ItemStack(Items.WRITABLE_BOOK),
-                        "Player Maps", shelf, 0xFFE08FE0),
+                        "Player Maps", shelf, 0xFFE08FE0, null),
                 () -> {
                     if (minecraft != null) {
                         minecraft.setScreen(new PlayerMapsScreen(customMaps, this));
@@ -156,7 +170,7 @@ public final class MapSelectScreen extends AbyssScreen {
         addRenderableWidget(new TileButton(left + (tileW + GAP) * 2, ty, rowW() - (tileW + GAP) * 2, TILE_H,
                 Component.literal("Map Creator"),
                 (g, tile, hot) -> paintTile(g, tile, hot, new ItemStack(Items.BLAZE_ROD),
-                        "Map Creator", "Build your own", UiKit.CYAN),
+                        "Map Creator", "Build your own", UiKit.CYAN, "creator"),
                 () -> {
                     PacketDistributor.sendToServer(new MapSelectPayload(MapSelectPayload.CREATOR));
                     onClose();
@@ -219,19 +233,30 @@ public final class MapSelectScreen extends AbyssScreen {
         UiKit.panel(g, x, y, w, h, fill, edge);
         // A cap in the map's colour: full strength on the chosen card, a hint
         // of it on the other, so the pair reads as a pair.
+        int art = artH();
+        if (art > 0) {
+            picture(g, map.name().toLowerCase(java.util.Locale.ROOT), x + 1, y + 1, w - 2, art, isSelected || hot);
+            // It ends in the card's own colour, so the words stand on the panel
+            // and the picture reads as what is behind it.
+            g.fillGradient(x + 1, y + art - 26, x + w - 1, y + art + 1, fill & 0xFFFFFF, fill | 0xFF000000);
+            if (!isSelected) {
+                g.fill(x + 1, y + 1, x + w - 1, y + art + 1, hot ? 0x28000000 : 0x78000000);
+            }
+        }
         g.fill(x + 1, y + 1, x + w - 1, y + 3, isSelected ? accent : UiKit.alpha(accent, 0x55));
         if (isSelected) {
             g.fill(x + 1, y + 3, x + 3, y + h - 1, accent);
         }
 
-        g.renderItem(icon(map), x + 8, y + 7);
+        int head = y + art;
+        g.renderItem(icon(map), x + 8, head + 7);
         g.drawString(this.font, Component.literal(map.title()).withStyle(s -> s.withBold(true)),
-                x + 28, y + 11, isSelected ? 0xFFFFF0C8 : UiKit.TEXT, true);
+                x + 28, head + 11, isSelected ? 0xFFFFF0C8 : UiKit.TEXT, true);
         String diff = map.difficulty();
-        UiKit.tag(g, this.font, diff, x + w - UiKit.tagWidth(this.font, diff) - 8, y + 9, accent);
+        UiKit.tag(g, this.font, diff, x + w - UiKit.tagWidth(this.font, diff) - 8, head + 9, accent);
 
         int lines = blurbLines();
-        int by = y + CARD_HEAD + 2;
+        int by = head + CARD_HEAD + 2;
         List<FormattedCharSequence> wrapped = wrap(map);
         for (int i = 0; i < Math.min(lines, wrapped.size()); i++) {
             g.drawString(this.font, wrapped.get(i), x + 10, by, UiKit.TEXT_DIM, true);
@@ -248,13 +273,30 @@ public final class MapSelectScreen extends AbyssScreen {
                 best > 0 ? UiKit.CYAN : UiKit.TEXT_FAINT, true);
     }
 
+    /**
+     * A picture, filling a box and keeping its shape: what does not fit is lost
+     * evenly off the top and bottom. Under the pointer it leans in slightly.
+     */
+    private static void picture(GuiGraphics g, String name, int x, int y, int w, int h, boolean near) {
+        float zoom = near ? 0.95f : 1.0f;
+        int uw = Math.round(ART_W * zoom);
+        int vh = Math.min(ART_H, Math.round((float) uw * h / w));
+        g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        com.jrpetty.aztecabyss.AztecAbyssConstants.MOD_ID, "textures/gui/art/" + name + ".png"),
+                x, y, w, h, (ART_W - uw) / 2.0f, (ART_H - vh) / 2.0f, uw, vh, ART_W, ART_H);
+    }
+
     private void paintTile(GuiGraphics g, TileButton tile, boolean hot, ItemStack icon,
-                           String title, String sub, int accent) {
+                           String title, String sub, int accent, String art) {
         int x = tile.getX();
         int y = tile.getY();
         int w = tile.getWidth();
         int h = tile.getHeight();
         UiKit.panel(g, x, y, w, h, hot ? UiKit.PANEL_HOT : UiKit.PANEL_DEEP, hot ? accent : UiKit.EDGE);
+        if (art != null) {
+            picture(g, art, x + 1, y + 1, w - 2, h - 2, hot);
+            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, hot ? 0x70000000 : 0xA8000000);
+        }
         g.fill(x + 1, y + 1, x + 3, y + h - 1, hot ? accent : UiKit.alpha(accent, 0x90));
         g.renderItem(icon, x + 8, y + (h - 16) / 2);
         int tx = x + 28;

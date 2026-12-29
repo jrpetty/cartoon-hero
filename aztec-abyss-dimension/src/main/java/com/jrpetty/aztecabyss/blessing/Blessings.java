@@ -89,6 +89,8 @@ public final class Blessings {
         private boolean crowned;
         private long deadline;
         private int rerolls = 1;
+        /** Offers still to come after this one: what somebody arriving late has missed. */
+        private int owed;
         private int kills;
         private int flareKills;
         private int swings;
@@ -131,12 +133,24 @@ public final class Blessings {
 
     /** Starts a player's run with nothing, and asks them to choose a patron. */
     public static void begin(ServerPlayer player) {
+        begin(player, 0);
+    }
+
+    /**
+     * As above, for somebody joining a run that is already some rounds old.
+     *
+     * <p>They are owed half of what they missed, up to six choices, one after
+     * another: enough to be of use to the squad on round ten, and not so much
+     * that arriving late is the clever way to play.
+     */
+    public static void begin(ServerPlayer player, int roundsMissed) {
         clear(player);
         Held h = new Held();
         long now = player.level().getGameTime();
         h.lastHurt = now;
         h.lastWrath = now;
         HELD.put(player.getUUID(), h);
+        h.owed = Math.min(6, Math.max(0, roundsMissed) / 2);
         h.opening = true;
         deal(player, h);
     }
@@ -357,6 +371,10 @@ public final class Blessings {
                     + "§7: " + b.god().devotion()), false);
             player.playNotifySound(ModSounds.OMEN.get(), SoundSource.PLAYERS, 0.7F, 1.5F);
         }
+        if (h.owed > 0) {
+            h.owed--;
+            deal(player, h);
+        }
     }
 
     /** Gives a rank outright, past the offer. What the card does, and what the tests use. */
@@ -418,8 +436,14 @@ public final class Blessings {
     // Time
     // ------------------------------------------------------------------
 
-    /** Once a tick for each player in a run: patience, healing, and Tlaloc's temper. */
-    public static void tick(ServerLevel level, ServerPlayer p, int round) {
+    /**
+     * Once a tick for each player in a run: patience, healing, and Tlaloc's temper.
+     *
+     * @param up whether they are on their feet. The clock on an offer runs
+     *           either way - the round waits on it, and somebody face-down in
+     *           the dirt must not be able to hold the round up for ever.
+     */
+    public static void tick(ServerLevel level, ServerPlayer p, boolean up) {
         Held h = HELD.get(p.getUUID());
         if (h == null) {
             return;
@@ -427,6 +451,9 @@ public final class Blessings {
         long now = level.getGameTime();
         if (!h.offer.isEmpty() && now >= h.deadline) {
             take(p, h, h.offer.get(RNG.nextInt(h.offer.size())), false);
+        }
+        if (!up) {
+            return;
         }
         int flesh = h.rank(Blessing.GOLDEN_FLESH);
         if (flesh > 0 && now - h.lastHurt >= 80 && now - h.lastRegen >= 50 - flesh * 10

@@ -213,6 +213,7 @@ points, and perks for souls, and the only thing that changed was text on signs.
 
 ```json
 {
+  "blessings": true,
   "rounds": {
     "mode": "endless",
     "final_round": 0,
@@ -272,6 +273,11 @@ points, and perks for souls, and the only thing that changed was text on signs.
   }
 }
 ```
+
+`"blessings": true` offers every player a blessing on arrival and after each
+round, as in the Temple. Round one then waits for a breather, so the first
+choice is not made in a fight. Special rounds count as omens and `[Boss]` rounds
+as bosses when the cards are weighed. It is off unless a ruleset asks.
 
 Every one of those is currently a constant in a `.java` file. All of it moves here.
 

@@ -459,6 +459,16 @@ when you meant `base_count`. Lenient parsing is what lets a short file work; it
 is also what silently swallows typos, so unrecognised keys are reported rather
 than ignored.
 
+### Blessings
+
+```json
+{ "blessings": true }
+```
+
+Everybody chooses a blessing on arrival and after every round, exactly as in the
+Temple. The next round waits for them, thirty-five seconds at most. `classic` and
+`brutal` have it on; a ruleset that does not mention it has it off.
+
 ### Mob roles
 
 `role` expresses what numbers cannot — you can already set health and speed

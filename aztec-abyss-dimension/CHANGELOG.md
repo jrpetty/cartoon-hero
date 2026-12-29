@@ -13,6 +13,63 @@ behaviour that was already there · **docs**
 
 ## Unreleased
 
+### The Fifth Sun
+
+The Temple and the Bridge were the same run every time. The horde grew; you did
+not, except for a better sword. This is the update that changes that, and gives
+the place a sky, a voice and monsters of its own.
+
+- **feat** **Blessings of the gods.** You choose a patron on arrival and one of
+  three blessings after every round. Six gods, twenty-four blessings, most with
+  three ranks: Huitzilopochtli sets things alight, Tlaloc's lightning leaps
+  through a crowd, Quetzalcoatl makes you faster, Tezcatlipoca deals in luck and
+  dodges, Mictlantecuhtli feeds you on kills, Xipe Totec keeps you standing.
+  Four ranks with one god earns their devotion, which adds something extra. One
+  legendary per god; a boss kill always offers one, while there is one left. You
+  get one reroll, and another for every boss. The next round waits while anybody
+  is choosing, for up to thirty-five seconds; then the gods choose. Closing the
+  cards does not lose them: **G** brings them back (rebindable, under Aztec
+  Abyss). What you carry is shown as icons under the run panel and on the recap.
+  Everything goes when the run ends.
+- **feat** **Blessings on player maps.** A ruleset with `"blessings": true` deals
+  the same cards on the same schedule. Classic Hold and the brutal ruleset both
+  have it; pick either in the Creator's Publish tab. Somebody joining late is
+  owed half of the choices they missed, up to six.
+- **feat** **Omens.** From round three, every two to four rounds is played under
+  a different rule: Creeping Fog, the Swarm, Walk of the Titans, Volatile Blood,
+  Blood Moon, Totality. The sky, the title card, the panel and the bar all say
+  which. Never on a boss round and never the same one twice running. An omen
+  survived makes rare and legendary blessings likelier. The old fog round is now
+  one of the six.
+- **feat** **Three original creatures.** The Griever, the Obsidian Warlord and
+  the Devourer have their own models, textures, glowing eyes and animation in
+  place of a big spider, a ravager and a warden. The spider, ravager and warden
+  underneath are untouched, so everything that worked on them still does.
+- **feat** **Bosses with moves.** Stand off from the Warlord and it leaps to where
+  you were. The Devourer calls the dead up through the floor under every hunter.
+  Both draw the ring they will hit and give a second and a half to leave it.
+- **change** **A boss is as tough as the squad fighting it**: each hunter past the
+  first makes it 55% tougher. The Warlord also has more health than before, to
+  answer blessings.
+- **change** Bosses are only outlined when nobody is within 38 blocks of them.
+- **feat** **A sky.** The Abyss was black. It now has a carved sun-stone eclipse
+  over the temple, stars, two ranges of far-off pyramids with fires on them, and
+  light that changes with the round, the omen and the boss.
+- **feat** **Original sound and music.** Twenty-four sounds made for the mod.
+  The music is three layers of one piece, and how much of it you hear follows
+  the fight: a drone between rounds, drums in a round, the rest for a boss.
+- **feat** **Hits you can read.** Damage comes off what you hit as a number, the
+  crosshair marks hits, criticals and kills, quick kills build a named streak,
+  and the camera shakes for a slam. The shake follows the game's own Distortion
+  Effects slider, down to none.
+- **feat** **The portal's cards show the places**, photographed in the game.
+- **change** Grievers have their own calls, and their footsteps are timed to
+  their legs. They smoke much less, now that there is something to see.
+- **change** The red flash when you are hurt is a third as strong.
+- **fix** You arrived half a block off the arena's centre line, so the Bridge's
+  door and the Temple's stair sat to one side.
+- New setting: `enableBlessings` in the mod's config file, on by default.
+
 ### Player maps play like the built-in arenas
 
 - **feat** **A run panel for player maps and play-tests.** A map played on the

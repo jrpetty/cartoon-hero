@@ -828,7 +828,7 @@ public final class EngineArena {
         }
         giveKit(player);
         if (rules.blessings) {
-            com.jrpetty.aztecabyss.blessing.Blessings.begin(player);
+            com.jrpetty.aztecabyss.blessing.Blessings.begin(player, round);
         }
         // Somebody arriving is a thing a map may want to react to - a lobby
         // greeting, a team assignment, a headcount that opens the gate. The
@@ -1110,7 +1110,7 @@ public final class EngineArena {
         phaseTicks++;
         if (rules.blessings) {
             for (ServerPlayer p : present) {
-                com.jrpetty.aztecabyss.blessing.Blessings.tick(level, p, round);
+                com.jrpetty.aztecabyss.blessing.Blessings.tick(level, p, !downed.containsKey(p.getUUID()));
             }
         }
 
