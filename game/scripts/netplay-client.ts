@@ -119,9 +119,18 @@ function exactHash(world: World): number {
 }
 
 async function main() {
-  let started: NetStart | null = null;
+  // The world and the session are made inside the start callback, as main.ts
+  // does: a turn that arrives before the session is listening is lost for good,
+  // and lockstep would wait for it forever.
+  let started: { s: NetStart; world: World; session: NetSession } | null = null;
   const lobby = new NetLobby();
-  lobby.open((s) => { started = s; }, { name, factions: FACTION_IDS as unknown as string[], faction });
+  lobby.open((s) => {
+    const world = worldFor(s);
+    try { s.transport.send({ t: "factions", list: world.players.map((p) => p.faction) }); } catch { /* */ }
+    const session = new NetSession(s.transport, s.localTeam, s.teams, s.observer);
+    session.attach(world, 5);
+    started = { s, world, session };
+  }, { name, factions: FACTION_IDS as unknown as string[], faction });
   button("Join a Server")!.onclick!();
   const [u, nm, rm] = inputs();
   u.value = url; nm.value = name; rm.value = room;
@@ -131,11 +140,7 @@ async function main() {
   button("Ready")!.onclick!();
   for (let i = 0; i < 1200 && !started; i++) await wait(25);
   if (!started) fail("the host never started");
-  const s = started as NetStart;
-  const world = worldFor(s);
-  try { s.transport.send({ t: "factions", list: world.players.map((p) => p.faction) }); } catch { /* */ }
-  const session = new NetSession(s.transport, s.localTeam, s.teams, s.observer);
-  session.attach(world, 5);
+  const { s, world, session } = started as { s: NetStart; world: World; session: NetSession };
   const lock = session.lock!;
   // Real time, as the game runs it: author a turn whenever we're not too far
   // ahead, step whatever has arrived.

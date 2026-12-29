@@ -310,6 +310,12 @@ func test_play_by_input_select_gather_build_train() -> void:
 	app.gameSpeed = 3.0
 	for i in 900:
 		frames(app, 1)
+	# How many ticks fit in those frames depends on how busy the machine is.
+	for i in 2700:
+		app._joinTask()
+		if house.buildProgress > 0.0 and w.entitiesOf(0, T.Kind.Unit).size() > units0:
+			break
+		frames(app, 1)
 	app._joinTask()
 	check(house.buildProgress > 0.0, "the house went up (%.2f)" % house.buildProgress)
 	check(w.entitiesOf(0, T.Kind.Unit).size() > units0, "a villager was trained (%d → %d)" % [units0, w.entitiesOf(0, T.Kind.Unit).size()])

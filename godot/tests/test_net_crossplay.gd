@@ -37,7 +37,16 @@ func _play(exactWire: bool) -> Dictionary:
 	var starts := {}
 	Storage.setItem("bb_pid", "1".repeat(32))
 	var lobby := NetLobby.new()
-	lobby.open(func(s): starts.g = s, {"name": "Godot"})
+	# World and session made inside the callback, as the game does: a turn that
+	# arrives before the session is listening is lost, and lockstep waits for it
+	# forever.
+	lobby.open(func(st):
+		var w := NetTestUtil.worldFor(st)
+		var ses := NetSession.new(st.transport, st.localTeam, st.teams, false)
+		ses.attach(w, 5)
+		starts.world = w
+		starts.session = ses
+		starts.g = st, {"name": "Godot"})
 	check(U.click(lobby, ctx, "Join a Server"), "server form")
 	lobby.fields.url = srv.url
 	lobby.fields.name = "Godot"
@@ -60,9 +69,8 @@ func _play(exactWire: bool) -> Dictionary:
 		return out
 	var start: Dictionary = starts.g
 	eq(start.factions, ["kingdom", "norse"], "both factions travel")
-	var world := NetTestUtil.worldFor(start)
-	var s := NetSession.new(start.transport, start.localTeam, start.teams, false)
-	s.attach(world, 5)
+	var world: World = starts.world
+	var s: NetSession = starts.session
 	var exactH := {}
 	var t0 := Time.get_ticks_msec()
 	# Play until we're through and the TS client has written its notes.
