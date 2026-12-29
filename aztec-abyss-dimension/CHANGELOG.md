@@ -69,6 +69,20 @@ the place a sky, a voice and monsters of its own.
 - **change** Grievers have their own calls, and their footsteps are timed to
   their legs. They smoke much less, now that there is something to see.
 - **change** The red flash when you are hurt is a third as strong.
+- **fix** **The Bridge could win itself.** The horde comes in 132 blocks from the
+  door you arrive at. With a view distance of eight chunks or less that end was
+  not loaded, so the wave was written off as gone: rounds cleared with no kills,
+  and round twenty handed over the run. The arena now keeps its own ground
+  loaded while somebody is in it, whatever the server's view distance is. Player
+  maps do the same.
+- **fix** **Both Temple bosses arrived inside the pyramid**, in solid stone, and
+  stayed there. They now arrive at the foot of the south stair, on the nearest
+  ground they fit on, and are let out if a leap ends inside a wall.
+- **fix** A boss that vanishes from the world is no longer counted as beaten. It
+  comes back five seconds later, as hurt as it was.
+- **fix** The round bar went on naming the last round, or a dead boss, until the
+  next one began. It now counts down, or says who is being waited for.
+- **fix** F1 hides the run panel along with the rest of the screen.
 - **fix** You arrived half a block off the arena's centre line, so the Bridge's
   door and the Temple's stair sat to one side.
 - New setting: `enableBlessings` in the mod's config file, on by default.

@@ -418,7 +418,9 @@ public final class EngineArena {
             accent = HUD_GOLD;
         } else if (breather > 0) {
             headline = round <= 0 ? "GET READY" : "ROUND " + round + " CLEAR";
-            right = "next in " + Math.max(1, breather / 20) + "s";
+            boolean choosing = rules.blessings && breather <= 60
+                    && present.stream().anyMatch(com.jrpetty.aztecabyss.blessing.Blessings::choosing);
+            right = choosing ? "choosing" : "next in " + Math.max(1, breather / 20) + "s";
             progress = 1000 - Math.min(1000, breather * 1000 / Math.max(1, breatherFor(round)));
             accent = HUD_GREEN;
         } else {
@@ -1165,6 +1167,11 @@ public final class EngineArena {
         tickTeleports(present);
         if (powerupChance() > 0 && (special == null || !special.noPowerups())) {
             EnginePowerUps.tick(level, present, bounds);
+        }
+        if (level.getGameTime() % 100L == 0L) {
+            // A mob in a chunk nobody can see is unloaded, and an unloaded mob is
+            // "not alive" - which on a long map was a round that cleared itself.
+            com.jrpetty.aztecabyss.worldgen.ArenaChunks.hold(level, net.minecraft.world.phys.AABB.of(bounds));
         }
         alive.removeIf(m -> !m.isAlive());
         tickZones(present);

@@ -238,7 +238,7 @@ public final class ClientTour {
                     mc.options.renderDistance().set(12);
                     server("art", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
-                        look(sp, 0.5, 78.0, 58.0, 180.0F, 2.0F);
+                        look(sp, 0.5, 78.0, 58.0, 180.0F, -9.0F);
                     });
                 }).hold(260).shot("a0_art_temple");
         step("temple-art-done").act(mc -> {
@@ -275,15 +275,27 @@ public final class ClientTour {
         blessing("bridge-patron", "26_blessing_bridge", 2, sp -> {
         });
         step("bridge-round").until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.getRound() >= 1
-                        && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 3600)
-                .hold(300).shot("21_bridge_round");
+                        && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 3600).hold(10);
+        // From the deck, looking up the bridge: that is where the game is. Nothing
+        // is done to bring the horde in, so a picture without one is a bug.
+        step("bridge-horde").act(mc -> {
+                    horde = 0;
+                    server("bridge-horde", sp -> look(sp,
+                            com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5,
+                            com.jrpetty.aztecabyss.worldgen.BridgeBuilder.DECK_Y + 1.0, 2.5, 180.0F, 2.0F));
+                })
+                .every(10, mc -> countHorde())
+                .until(() -> horde > 0, 600).hold(170).shot("21_bridge_round");
+        step("bridge-horde-is-real").act(mc -> horde = 0).every(5, mc -> countHorde())
+                .until(() -> horde > 0
+                        && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 60);
         boss("devourer", com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get(), "27_devourer");
         step("bridge-art [tour flies]").act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.renderDistance().set(12);
                     server("art", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
-                        look(sp, com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5, 84.0, 62.0, 180.0F, 9.0F);
+                        look(sp, com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5, 84.0, 58.0, 180.0F, -4.0F);
                     });
                 }).hold(260).shot("a1_art_bridge");
         step("bridge-art-done").act(mc -> {
@@ -497,8 +509,12 @@ public final class ClientTour {
                 .until(() -> screenIs("CreatorConsoleScreen"), 200).hold(30).shot("54_creator_console");
         step("creator-check").act(mc -> press("Check the map")).hold(40).shot("55_creator_check");
         step("creator-playtest").act(mc -> press("Play-test"))
-                .until(() -> com.jrpetty.aztecabyss.engine.EngineArena.isRunning()
-                        && Minecraft.getInstance().screen == null, 600)
+                .until(() -> com.jrpetty.aztecabyss.engine.EngineArena.isRunning(), 600)
+                .every(3, mc -> closeBlessing(mc)).hold(20);
+        blessing("playtest-patron", "56b_playtest_patron", 1, sp -> {
+        });
+        step("playtest-round").until(() -> com.jrpetty.aztecabyss.engine.EngineArena.active() != null
+                        && com.jrpetty.aztecabyss.engine.EngineArena.active().round() >= 1, 1200)
                 .hold(140).shot("56_creator_playtest");
         step("creator-console-again").act(mc -> server("console", com.jrpetty.aztecabyss.engine.CreatorConsole::open))
                 .until(() -> screenIs("CreatorConsoleScreen"), 200).hold(20);
@@ -537,7 +553,12 @@ public final class ClientTour {
                                 com.jrpetty.aztecabyss.network.MapSelectPayload.CUSTOM_BASE)))
                 .until(() -> inDimension(AztecAbyssConstants.ABYSS_LEVEL_KEY)
                         && com.jrpetty.aztecabyss.engine.EngineArena.isRunning(), 1200)
-                .hold(100).shot("58_published_run");
+                .every(3, mc -> closeBlessing(mc)).hold(20);
+        blessing("published-patron", "58b_published_patron", 0, sp -> {
+        });
+        step("published-round").until(() -> com.jrpetty.aztecabyss.engine.EngineArena.active() != null
+                        && com.jrpetty.aztecabyss.engine.EngineArena.active().round() >= 1, 1200)
+                .hold(140).shot("58_published_run");
         step("published-home [tour banks the run]").act(mc -> server("end-run", sp -> {
                     com.jrpetty.aztecabyss.engine.EngineArena.markOutcome(
                             com.jrpetty.aztecabyss.engine.EngineArena.OUTCOME_EXTRACTED);
@@ -640,6 +661,15 @@ public final class ClientTour {
                 .hold(150).shot(shot + "_fighting");
         step(name + "-fights-on").every(6, mc -> server(name, sp -> turnTo(sp)))
                 .hold(70).shot(shot + "_fighting_2");
+    }
+
+    /** How many of the horde are really there, by looking, not by the round's own count. */
+    private static volatile int horde;
+
+    private static void countHorde() {
+        server("count-horde", sp -> horde = sp.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                com.jrpetty.aztecabyss.round.RoundManager.game().getMap().bounds(),
+                m -> m.isAlive() && m.getPersistentData().getBoolean("aztecabyss_wave_mob")).size());
     }
 
     private static net.minecraft.world.entity.Mob findBoss(ServerPlayer sp) {

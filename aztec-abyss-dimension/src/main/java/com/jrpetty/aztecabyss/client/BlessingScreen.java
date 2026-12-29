@@ -182,7 +182,9 @@ public final class BlessingScreen extends AbyssScreen {
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         int cx = this.width / 2;
-        UiKit.masthead(g, this.font, opening ? "THE FIRST OFFERING" : "THE GODS HAVE NOTICED",
+        int round = EngineHud.showing() ? 0 : ClientAbyssState.getRound();
+        UiKit.masthead(g, this.font, opening ? "THE FIRST OFFERING"
+                        : round > 0 ? "ROUND " + round + " CLEARED" : "THE GODS HAVE NOTICED",
                 opening ? "CHOOSE YOUR PATRON" : "CHOOSE A BLESSING", cx, top() - 40, UiKit.GOLD);
 
         int hot = taken >= 0 ? taken : cardAt(mouseX, mouseY);
@@ -259,9 +261,9 @@ public final class BlessingScreen extends AbyssScreen {
         int bob = up > 0.4f ? Math.round(Mth.sin(age() * 0.09f)) : 0;
         g.blit(emblem(god), CARD_W / 2 - 24, 15 + bob, 0.0f, 0.0f, 48, 48, 48, 48);
 
-        g.drawString(this.font, String.valueOf(i + 1), 6, 6, UiKit.TEXT_FAINT, true);
+        g.drawString(this.font, String.valueOf(i + 1), 15, 5, UiKit.TEXT_DIM, true);
         String rarity = b.rarity().label();
-        g.drawString(this.font, rarity, CARD_W - 6 - this.font.width(rarity), 6, b.rarity().colour(), true);
+        g.drawString(this.font, rarity, CARD_W - 14 - this.font.width(rarity), 5, b.rarity().colour(), true);
 
         int mid = CARD_W / 2;
         g.drawCenteredString(this.font, Component.literal(b.title()).withStyle(s -> s.withBold(true)), mid, 69,
@@ -276,10 +278,10 @@ public final class BlessingScreen extends AbyssScreen {
         }
 
         // Along the foot: the thing itself, how far along it goes, and its god.
-        int fy = CARD_H - 22;
-        g.renderItem(new ItemStack(b.icon()), 7, fy);
+        int fy = CARD_H - 27;
+        g.renderItem(new ItemStack(b.icon()), 8, fy);
         for (int p = 0; p < b.maxRank(); p++) {
-            int px = 29 + p * 9;
+            int px = 30 + p * 9;
             boolean had = p < card.rank() - 1;
             boolean now = p == card.rank() - 1;
             int c = had ? colour : now ? UiKit.pulse(0xFFFFFFFF, 0.65f + 0.35f * Mth.sin(age() * 0.12f)) : 0xFF35313F;
@@ -288,7 +290,7 @@ public final class BlessingScreen extends AbyssScreen {
         }
         int devotion = Math.min(God.DEVOTION, ClientBlessings.devotion(god) + 1);
         String dev = "devotion " + devotion + "/" + God.DEVOTION;
-        g.drawString(this.font, dev, CARD_W - 7 - this.font.width(dev), fy + 5,
+        g.drawString(this.font, dev, CARD_W - 9 - this.font.width(dev), fy + 5,
                 devotion >= God.DEVOTION ? UiKit.GOLD : UiKit.TEXT_MUTED, true);
 
         // The turn catches the light; the choice is all light.
@@ -306,8 +308,13 @@ public final class BlessingScreen extends AbyssScreen {
         g.pose().popPose();
     }
 
+    /** A name in capitals, given back its small letters: XIPE TOTEC, Xipe Totec. */
     private static String small(String s) {
-        return s.charAt(0) + s.substring(1).toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder();
+        for (String word : s.split(" ")) {
+            out.append(out.isEmpty() ? "" : " ").append(word.charAt(0)).append(word.substring(1).toLowerCase(Locale.ROOT));
+        }
+        return out.toString();
     }
 
     private static ResourceLocation emblem(God god) {

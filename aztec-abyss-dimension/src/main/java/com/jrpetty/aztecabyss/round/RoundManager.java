@@ -8,6 +8,7 @@ import com.jrpetty.aztecabyss.network.CuePayload;
 import com.jrpetty.aztecabyss.network.ModNetworking;
 import com.jrpetty.aztecabyss.registry.ModAttachments;
 import com.jrpetty.aztecabyss.registry.ModSounds;
+import com.jrpetty.aztecabyss.worldgen.ArenaChunks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -134,6 +135,7 @@ public final class RoundManager {
             game.setMap(com.jrpetty.aztecabyss.worldgen.ArenaMap.byId(
                     player.getPersistentData().getInt("aztecabyss_chosen_map")));
             if (player.level() instanceof ServerLevel abyssLevel) {
+                ArenaChunks.hold(abyssLevel, game.getMap().bounds());
                 clearSupplyCaches(abyssLevel); // sweep away last run's caches
                 com.jrpetty.aztecabyss.worldgen.ArenaMap m = game.getMap();
                 abyssLevel.getWorldBorder().setCenter(m.borderCenterX(), m.borderCenterZ());
@@ -231,6 +233,9 @@ public final class RoundManager {
         for (ServerPlayer p : present) {
             Blessings.tick(level, p, !p.getData(ModAttachments.RUN_STATE).isDowned());
         }
+        if (now % 100L == 0L) {
+            ArenaChunks.hold(level, game.getMap().bounds());
+        }
         tickBursts(level, present);
         // One arena-wide entity sweep drives both retargeting and the stuck check,
         // instead of two overlapping queries on different cadences.
@@ -257,12 +262,17 @@ public final class RoundManager {
                         : breatherTicks(game.getRound());
                 // The gods are given time to be answered, and once they have been
                 // there is always a breath left before the drums.
+                boolean waiting = false;
                 for (ServerPlayer p : present) {
                     if (Blessings.choosing(p)) {
-                        holding = true;
+                        waiting = true;
                         game.setPhaseChangedAt(Math.max(game.getPhaseChangedAt(), now - delay + 60));
                     }
                 }
+                if (now % 10L == 0L) {
+                    updateBreatherBars(delay, delay - (now - game.getPhaseChangedAt()), waiting, holding);
+                }
+                holding |= waiting;
                 if (!holding && now - game.getPhaseChangedAt() >= delay) {
                     startRound(level, game.getRound() + 1);
                 }
@@ -325,7 +335,34 @@ public final class RoundManager {
         game.setAliveZombies(actual);
     }
 
+    /**
+     * The round bar, between rounds: what everybody is waiting for, and how
+     * long it will be. It used to go on showing the last round's title, so a
+     * Warlord a minute dead was still named across the top of the screen.
+     */
+    private static void updateBreatherBars(long delay, long left, boolean waiting, boolean leaving) {
+        Component name;
+        if (leaving) {
+            name = Component.literal("§bSomebody is on the glyph");
+        } else if (waiting) {
+            name = Component.literal("§6The gods are waiting for an answer");
+        } else {
+            name = Component.literal("§7Round " + (game.getRound() + 1) + " in §f" + Math.max(1L, (left + 19) / 20) + "s");
+        }
+        float progress = leaving || waiting ? 1.0F : 1.0F - Math.max(0L, left) / (float) Math.max(1L, delay);
+        for (ServerBossEvent bar : BOSS_BARS.values()) {
+            bar.setName(name);
+            bar.setColor(waiting && !leaving ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.GREEN);
+            bar.setProgress(Math.max(0.0F, Math.min(1.0F, progress)));
+            bar.setDarkenScreen(false);
+            bar.setCreateWorldFog(false);
+            bar.setPlayBossMusic(false);
+        }
+    }
+
     private static void startRound(ServerLevel level, int round) {
+        bossMissing = 0;
+        bossRecalls = 0;
         setExtractionGlyph(level, false); // no bailing once the wave is live
         game.setRound(round);
         game.setPhase(AbyssGame.Phase.IN_ROUND);
@@ -421,6 +458,12 @@ public final class RoundManager {
     }
 
     private static void spawnQueued(ServerLevel level, List<ServerPlayer> present) {
+        // Nobody is sent through a gate that is still being loaded.
+        if (!ArenaChunks.awake(level, game.getMap().gates())
+                && level.getGameTime() - game.getPhaseChangedAt() < 400L) {
+            ArenaChunks.hold(level, game.getMap().bounds());
+            return;
+        }
         // Steeper growth than before so the higher ceiling is actually reachable at
         // late rounds / with a full party, instead of the old ~30-alive plateau.
         int maxConcurrent = Math.min(
@@ -975,14 +1018,83 @@ public final class RoundManager {
     // ------------------------------------------------------------------
 
     /**
-     * Where a boss makes its entrance: on the temple map, between the arrival
-     * walkway and the pyramid; on the bridge, striding out of the far gate.
+     * Where a boss makes its entrance: on the temple map, at the foot of the
+     * south stair; on the bridge, striding out of the far gate.
+     *
+     * <p>Measured from the pyramid rather than written down. It was written
+     * down, as sixteen blocks south of the middle, and the pyramid is
+     * twenty-four from the middle to its edge: every boss the Temple ever had
+     * arrived inside solid stone, and spent the fight there.
      */
-    private static BlockPos bossSpawn() {
-        return switch (game.getMap()) {
+    private static BlockPos bossSpawn(ServerLevel level) {
+        return standingRoom(level, switch (game.getMap()) {
             case BRIDGE -> game.getMap().gates()[0].offset(0, 0, 4);
-            default -> new BlockPos(0, AztecAbyssConstants.ARENA_FLOOR_Y + 1, 16);
-        };
+            default -> new BlockPos(0, AztecAbyssConstants.ARENA_FLOOR_Y + 1,
+                    AztecAbyssConstants.TEMPLE_BASE_HALF_WIDTH + 6);
+        });
+    }
+
+    /** The nearest place to {@code want}, on its own level, that a boss fits in; {@code want} if there is none. */
+    private static BlockPos standingRoom(ServerLevel level, BlockPos want) {
+        BlockPos best = want;
+        int bestD = Integer.MAX_VALUE;
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                int d = dx * dx + dz * dz;
+                if (d < bestD && bossFits(level, want.offset(dx, 0, dz))) {
+                    best = want.offset(dx, 0, dz);
+                    bestD = d;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Five wide and five tall and clear, over a floor. */
+    private static boolean bossFits(ServerLevel level, BlockPos at) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = -1; dy <= 4; dy++) {
+                    p.set(at.getX() + dx, at.getY() + dy, at.getZ() + dz);
+                    boolean open = level.getBlockState(p).getCollisionShape(level, p).isEmpty();
+                    if (open == (dy < 0)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Looks at a boss that is not in the world, in a row. */
+    private static int bossMissing = 0;
+    /** How often this round's boss has had to be called back. */
+    private static int bossRecalls = 0;
+
+    /**
+     * The boss is not there. That is not the same as dead: dying is announced.
+     *
+     * <p>It used to be taken for a kill, which made anything that could remove
+     * a mob - an unloaded chunk, another mod, a stray command - a way to win
+     * the last round. It is given five seconds to turn up and is then sent for
+     * again, as hurt as it was. Three times, and after that something on this
+     * server does not want a boss and the round is let go.
+     */
+    private static void bossGone(ServerLevel level, List<ServerPlayer> present) {
+        if (++bossMissing < 100) {
+            return;
+        }
+        bossMissing = 0;
+        if (++bossRecalls > 3) {
+            game.setBossActive(false);
+            return;
+        }
+        float left = Math.max(0.05F, game.getBossHealthFraction());
+        spawnBoss(level, game.getRound(), present);
+        if (game.getBossId() != null && level.getEntity(game.getBossId()) instanceof LivingEntity back) {
+            back.setHealth(back.getMaxHealth() * left);
+        }
     }
 
     /** The bigger grade of boss: the Warden, on the last round. */
@@ -998,7 +1110,7 @@ public final class RoundManager {
         if (boss == null) {
             return;
         }
-        BlockPos spawnAt = bossSpawn();
+        BlockPos spawnAt = bossSpawn(level);
         boss.moveTo(spawnAt.getX() + 0.5, spawnAt.getY(), spawnAt.getZ() + 0.5, 180.0F, 0.0F);
         boss.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnAt), MobSpawnType.EVENT, null);
 
@@ -1086,10 +1198,22 @@ public final class RoundManager {
             return;
         }
         Entity e = level.getEntity(game.getBossId());
+        if (e == null) {
+            bossGone(level, present);
+            return;
+        }
+        bossMissing = 0;
         if (!(e instanceof LivingEntity boss) || !boss.isAlive()) {
-            // Boss vanished without a death event (e.g. chunk edge) - treat as slain.
             game.setBossActive(false);
             return;
+        }
+        if (level.getGameTime() % 40L == 0L && boss.isInWall()) {
+            // A leap that ended in the masonry. It is let out, not left to choke.
+            BlockPos out = standingRoom(level, boss.blockPosition());
+            if (!bossFits(level, out)) {
+                out = bossSpawn(level);
+            }
+            boss.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
         }
         game.setBossHealthFraction((float) (boss.getHealth() / boss.getMaxHealth()));
 
@@ -1487,8 +1611,10 @@ public final class RoundManager {
             setExtractionGlyph(level, true);
         }
         for (ServerPlayer p : participantPlayers(level)) {
-            title(p, "§a§lROUND " + game.getRound() + " CLEARED", Blessings.choosing(p)
-                    ? "§7The gods have noticed." : "§7Next wave incoming...");
+            if (!Blessings.choosing(p)) {
+                // Otherwise the cards are up, and say so themselves.
+                title(p, "§a§lROUND " + game.getRound() + " CLEARED", "§7Next wave incoming...");
+            }
             p.playNotifySound(ModSounds.ROUND_CLEAR.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
             if (canExtract) {
                 // Measured from where each player actually stands. It used to

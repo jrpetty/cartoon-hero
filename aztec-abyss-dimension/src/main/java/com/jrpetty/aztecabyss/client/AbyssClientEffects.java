@@ -293,7 +293,7 @@ public final class AbyssClientEffects {
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
+        if (mc.player == null || mc.options.hideGui) {
             return;
         }
         // Nothing of this mod's is drawn outside its own dimension. The
