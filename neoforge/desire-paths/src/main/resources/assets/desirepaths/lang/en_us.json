@@ -1,0 +1,41 @@
+{
+  "desirepaths.configuration.title": "Desire Paths",
+  "desirepaths.configuration.section.desirepaths.server.toml": "World Settings",
+  "desirepaths.configuration.section.desirepaths.server.toml.title": "Desire Paths: World Settings",
+
+  "desirepaths.configuration.wear": "Wear",
+  "desirepaths.configuration.wear.tooltip": "How the ground gives way underfoot.",
+  "desirepaths.configuration.stepsPerStage": "Steps per Stage",
+  "desirepaths.configuration.stepsPerStage.tooltip": "Footfalls it takes to wear ground one stage: grass to coarse dirt, coarse dirt to path. Only stepping onto a block counts; standing still never does.",
+  "desirepaths.configuration.wearableBlocks": "Wearable Ground",
+  "desirepaths.configuration.wearableBlocks.tooltip": "Blocks that wear through coarse dirt into a path, and later grow back as themselves.",
+  "desirepaths.configuration.trampleSnow": "Trample Snow",
+  "desirepaths.configuration.trampleSnow.tooltip": "Pack snow down one layer at a time until the ground shows through.",
+  "desirepaths.configuration.snowStepsPerLayer": "Steps per Snow Layer",
+  "desirepaths.configuration.snowStepsPerLayer.tooltip": "Footfalls it takes to pack one layer of snow away.",
+
+  "desirepaths.configuration.walkers": "Walkers",
+  "desirepaths.configuration.walkers.tooltip": "Who wears the ground, and how hard. 0 leaves no trace.",
+  "desirepaths.configuration.sprintMultiplier": "Sprinting",
+  "desirepaths.configuration.sprintMultiplier.tooltip": "How hard a sprinting player's footfall lands. Sneaking always leaves no trace.",
+  "desirepaths.configuration.mountMultiplier": "Ridden Mounts",
+  "desirepaths.configuration.mountMultiplier.tooltip": "How hard a horse, camel or other mount wears the ground under a rider.",
+  "desirepaths.configuration.villagerMultiplier": "Villagers",
+  "desirepaths.configuration.villagerMultiplier.tooltip": "How hard grown villagers tread, so villages grow roads between beds, workstations and the bell.",
+  "desirepaths.configuration.animalMultiplier": "Animals",
+  "desirepaths.configuration.animalMultiplier.tooltip": "How hard grown animals tread on their own. Off by default: herds would grind pastures bare, and sheep need grass for wool.",
+  "desirepaths.configuration.creativeWears": "Creative Players Wear Paths",
+  "desirepaths.configuration.creativeWears.tooltip": "Off, so building and scouting in creative leave the lawns alone.",
+
+  "desirepaths.configuration.reclaim": "Regrowth",
+  "desirepaths.configuration.reclaim.tooltip": "How abandoned paths grow back. Only ground this mod wore is ever touched.",
+  "desirepaths.configuration.reclaimDelayTicks": "Regrowth Delay (ticks)",
+  "desirepaths.configuration.reclaimDelayTicks.tooltip": "How long worn ground must go unused before it recovers one stage. 24000 is one day, counted only while a player is nearby, like crop growth.",
+  "desirepaths.configuration.maxChangesPerSweep": "Regrowth per Sweep",
+  "desirepaths.configuration.maxChangesPerSweep.tooltip": "Most blocks that may grow back in one sweep of a dimension (every 10 seconds), so regrowth trickles in gently.",
+
+  "desirepaths.configuration.feedback": "Feedback",
+  "desirepaths.configuration.feedback.tooltip": "What you see and hear.",
+  "desirepaths.configuration.stageFeedback": "Dust and Sound",
+  "desirepaths.configuration.stageFeedback.tooltip": "When ground wears a stage, kick up a little dust and a soft step sound."
+}

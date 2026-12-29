@@ -16,14 +16,51 @@ repositories {
     mavenCentral()
 }
 
+// In-world tests live in their own source set so they (and their structure
+// template) never ship in the release jar, while still loading as part of
+// the mod in dev runs.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = neo_version
+
+    addModdingDependenciesTo(sourceSets.gametest)
+
+    // Dev run configurations. They don't touch the built jar; they let the
+    // mod be booted locally (client, dedicated server, and the GameTest
+    // server that runs the mod's in-world tests and exits with their verdict).
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        }
+    }
 
     mods {
         create(mod_id) {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
         }
     }
+}
+
+// `build` should at least prove the tests still compile; running them needs a
+// full server boot, so that stays a separate `runGameTestServer`.
+tasks.named('check') {
+    dependsOn tasks.named('gametestClasses')
 }
 
 // Expand mod metadata placeholders in neoforge.mods.toml at build time.

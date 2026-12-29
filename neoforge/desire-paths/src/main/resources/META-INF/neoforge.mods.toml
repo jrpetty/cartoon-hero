@@ -7,6 +7,9 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
+# Pixel art: keep it crisp when the Mods list scales it.
+logoFile="desirepaths.png"
+logoBlur=false
 description='''
 ${mod_description}
 '''
