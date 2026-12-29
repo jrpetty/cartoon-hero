@@ -138,7 +138,7 @@ public final class UiShowcase {
             }
             case SHOOTING -> shoot(mc);
             case DONE -> {
-                if (phaseTicks > 20) mc.stop();
+                if (phaseTicks > 60) mc.stop();
             }
         }
     }
@@ -167,6 +167,13 @@ public final class UiShowcase {
             shotTicks = 0;
             if (shot >= SHOTS.size()) {
                 mc.setScreen(null);
+                // Last: the live fair-play self-test, on the server thread.
+                MinecraftServer server = mc.getSingleplayerServer();
+                UUID me = mc.player.getUUID();
+                if (server != null) server.execute(() -> {
+                    ServerPlayer p = server.getPlayerList().getPlayer(me);
+                    if (p != null) IntegritySelfTest.run(p);
+                });
                 next(Phase.DONE);
             }
         }

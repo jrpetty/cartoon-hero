@@ -70,7 +70,8 @@ spawn protection.
 | **Talents** | Each skill has its own 5-talent tree (max rank 5 each). You earn **1 talent point per 20 levels** in that skill — 25 points by level 500, exactly enough to **max every talent** in that skill's tree. Spend them on the Talent screen (Menu ▸ Talent Tree); refund one skill's talents there with two clicks, or everything with `/voxelia talent reset`. |
 | **Death penalty** | By default (`deathPenaltyMode = PROGRESS`) dying costs **20% of your progress toward each skill's next level** — it stings, but never costs a level or a talent point. `TOTAL` takes 20% of every skill's total XP instead (one death at a high level can cost dozens of levels); `NONE` turns it off. |
 | **Character level & titles** | Your character level is the average of all skills. Chat shows `[Lv 260 • Expert Miner] Name` — the noun is your best skill, and the rank climbs Novice → Apprentice (50) → Adept (125) → Expert (250) → Master (375) → Grandmaster (500). |
-| **Level-up feedback** | Chat line, sound and particles — no full-screen popup — plus an **XP popup** beside the hotbar (skill icon, "+N", an easing progress bar, and a gold "▲ Mining 143" card when a level lands) and a "+N" flash on the corner HUD. Earning a talent point announces itself in chat and on the action bar. |
+| **Level-up feedback** | Chat line, sound and particles — no full-screen popup — plus an **XP popup** beside the hotbar (skill icon, "+N", an easing progress bar, and a gold "▲ Mining 143" card when a level lands) and a "+N" flash on the corner HUD. Hover the chat line to see what the skill gives you now. Every **50th level** is a gold ★ milestone with its own sound, and reaching **500** in a skill is announced to the whole server. Earning a talent point announces itself in chat and on the action bar. One big XP grant that jumps several levels still announces every point, perk and milestone it passed. |
+| **Advancements** | A Voxelia tab in the vanilla advancements screen: a first-steps advancement for each skill, plus five for real progress — **Awakened** (first signature ability), **Seasoned** (100 in any skill), **Veteran** (250), **Grandmaster** (500) and **Renaissance** (100 in every skill). Players who were already past one when it was added get it the next time they log in. |
 | **Ability feedback** | Casting glows the screen edge in the skill's colour; buff abilities (Frenzy, Miner's Focus, Bulwark…) count down an "active" timer on the HUD; your selected ability chimes and pulses the moment it's ready again. |
 | **Live perk readout** | Hover any skill card on the Skills screen to see exactly what it's granting you right now — "+12.5% break speed, +25% Fortune on ores, Haste w/ pickaxe" — with the server's own numbers, talent ranks folded in. No chat needed. |
 | **Perk unlocks** | Every level-gated perk announces itself with a slim toast at the top of the screen and a chat line: each skill's **signature ability** (all at level **75** in that skill — Leap at Acrobatics 75, Volley at Archery 75, and so on) plus the four passives — **Haste** (Mining 25), **Telekinesis** (Mining 100), **Last Stand** (Defense 20) and **Well Fed** (Cooking 20). The toast names the perk and tells you how to use it, and reads the real levels from config. |
@@ -223,7 +224,8 @@ mc-mod/
     ├── main/templates/META-INF/neoforge.mods.toml       (expanded at build)
     ├── main/resources/   pack.mcmeta, lang, advancements
     ├── main/java/com/voxelia/mmo/dev/  UiShowcase — dev-only screenshot harness (not in the jar)
-    └── test/java/        JUnit tests (skill curve, talents, level cap, death penalty)
+    └── test/java/        JUnit tests (skill curve, talents, level cap, death penalty,
+                          anti-farming rules, advancement data)
 ```
 
 **UI screenshots.** `./gradlew runShowcase` boots a throwaway world, seeds a
