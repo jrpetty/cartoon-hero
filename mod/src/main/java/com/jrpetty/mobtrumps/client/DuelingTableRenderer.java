@@ -64,7 +64,7 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
             mob(be.leftMob(), -1, be.winner(), age, partialTick, pose, buffers);
             mob(be.rightMob(), 1, be.winner(), age, partialTick, pose, buffers);
             pose.popPose();
-            score(be, pose, buffers);
+            score(be, facing, pose, buffers);
         } finally {
             pose.popPose();
         }
@@ -117,18 +117,27 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
         }
     }
 
-    private void score(DuelingTableBlockEntity be, PoseStack pose, MultiBufferSource buffers) {
-        String line = be.leftCards() + " : " + be.rightCards();
-        String names = be.leftName() + "  vs  " + be.rightName();
+    private void score(DuelingTableBlockEntity be, float facing, PoseStack pose, MultiBufferSource buffers) {
+        // people stand all round the table, and the words always face them, so read
+        // the players out in the order this viewer sees their mobs standing
+        var eye = entities.camera.getPosition();
+        double dx = be.getBlockPos().getX() + 0.5 - eye.x;
+        double dz = be.getBlockPos().getZ() + 0.5 - eye.z;
+        double turn = Math.toRadians(facing);
+        boolean flipped = dz * Math.cos(turn) - dx * Math.sin(turn) > 0;
+        String line = flipped ? be.rightCards() + " : " + be.leftCards() : be.leftCards() + " : " + be.rightCards();
+        String names = flipped ? be.rightName() + "  vs  " + be.leftName() : be.leftName() + "  vs  " + be.rightName();
         String word = be.winner() == DuelingTableBlockEntity.WAITING ? names
                 : be.winner() == 2 ? (be.over() ? "A draw" : "A tie!")
                 : (be.winner() == 0 ? be.leftName() : be.rightName()) + (be.over() ? " wins the match!" : " takes it");
         int color = be.winner() == 0 ? GREEN : be.winner() == 1 ? RED : GOLD;
         pose.pushPose();
-        // low enough to be in view of somebody looking down at the table
-        pose.translate(0, 0.6, 0);
+        // low enough to be in view of somebody looking down at the table, and smaller
+        // the closer they are, so the player sitting at it can see all of it too
+        pose.translate(0, 0.56, 0);
+        float near = Mth.clamp((float) Math.sqrt(dx * dx + dz * dz) / 3f, 0.6f, 1f);
         pose.mulPose(entities.cameraOrientation());
-        pose.scale(0.01f, -0.01f, 0.01f);
+        pose.scale(0.01f * near, -0.01f * near, 0.01f * near);
         text(word, -12, be.over() ? GOLD : be.winner() == DuelingTableBlockEntity.WAITING ? 0xFFFFFFFF : color, pose, buffers);
         pose.scale(1.7f, 1.7f, 1.7f);
         text(line, 0, GOLD, pose, buffers);

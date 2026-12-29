@@ -275,6 +275,14 @@ final class QaScript implements Runnable {
         // and from where a bystander would watch it
         bot.onServer(p -> p.teleportTo(p.serverLevel(), p.getX() + 1.5, p.getY(), p.getZ() + 1.5, 157f, 12f));
         bot.shot("world-show-bystander", 900);
+        // and from right across the table, where left and right have swapped over
+        for (float[] look : new float[][]{{337f, 12f}, {157f, 12f}}) {
+            bot.onServer(p -> p.teleportTo(p.serverLevel(), 2 * table.getX() + 1 - p.getX(), p.getY(),
+                    2 * table.getZ() + 1 - p.getZ(), look[0], look[1]));
+            if (look[0] > 180f) {
+                bot.shot("world-show-behind", 900);
+            }
+        }
         bot.onServer(p -> p.teleportTo(p.serverLevel(), p.getX() - 1.5, p.getY(), p.getZ() - 1.5, 180f, 35f));
         bot.sleep(300);
         bot.onClient(m -> m.setScreen(new BattleScreen()));

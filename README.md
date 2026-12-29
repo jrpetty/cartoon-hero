@@ -88,7 +88,8 @@ In game:
 - **Battle items** — both sides bring a Spyglass, an Ender Pearl, a Totem and a TNT.
   Each works once, one a round. Switch off with `battleItems`
 - **Deck builder** — Collection Book → **Deck**: pick your six. Any card whose holo
-  you've unlocked is played **boosted** to whatever tier your kill count has earned
+  you've unlocked is played **boosted** to whatever tier your kill count has earned.
+  Point at a card to see its ability and its **best pick**, the stat most likely to win
 - **CPU difficulty** — Easy plays randomly, Normal leads with its strongest stat,
   Hard picks the stat with the best odds against the whole card pool
 - **Deck codes** — `/mobtrumps export` gives a short shareable code for your
@@ -110,7 +111,8 @@ In game:
   score above them, so people standing round have something to watch. Player duels
   open on a coin toss, and the loser of a game leads the next. The same table opens
   the campaign and the side games: Twenty-One, Guess Who, Mob Bluff and Memory. With
-  no fragments to wager, the first three deal a free practice round
+  no fragments to wager, the first three deal a free practice round.
+  Awards earned mid-game wait until you leave the battle, so nothing covers the cards
 - **Card Scanner** (craft: spyglass + emerald + amethyst shard) — hold
   right-click to raise it to your eye like a spyglass and zoom in; any mob you
   look at gets its Mob Trumps card **projected in the air above it**, plus a
