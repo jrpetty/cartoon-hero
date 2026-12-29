@@ -25,6 +25,9 @@ public final class ScreenOpener {
     public static Runnable TABLET = () -> {};
     public static Runnable TABLET_MAIN = () -> {};
 
+    /** The Field Guide, like the tablet, is an item with no block behind it. */
+    public static Runnable GUIDE = () -> {};
+
     private ScreenOpener() {
     }
 }

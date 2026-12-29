@@ -177,6 +177,8 @@ public class CommandHubBlockEntity extends BlockEntity {
     private String code = "";
     /** What the player calls this hub; empty means "use its coordinates". */
     private String customName = "";
+    /** Whether the hub projects its board as a hologram above itself. On by default. */
+    private boolean hologram = true;
     /** Refreshes since the last history sample, and samples taken in total —
      *  the second feeds the fingerprint so a new point reaches the screen. */
     private int sampleClock;
@@ -393,6 +395,16 @@ public class CommandHubBlockEntity extends BlockEntity {
         return code;
     }
 
+    public boolean showsHologram() {
+        return hologram;
+    }
+
+    public void setHologram(boolean on) {
+        hologram = on;
+        setChanged();
+        sync();
+    }
+
     public String getCustomName() {
         return customName;
     }
@@ -435,6 +447,7 @@ public class CommandHubBlockEntity extends BlockEntity {
         h = h * 31 + events.size();
         h = h * 31 + samplesTaken;
         h = h * 31 + customName.hashCode();
+        h = h * 31 + (hologram ? 1 : 0);
         if (!events.isEmpty()) {
             h = h * 31 + events.get(0).dayTime();
         }
@@ -523,6 +536,7 @@ public class CommandHubBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putString("Code", code);
         tag.putString("Name", customName);
+        tag.putBoolean("NoHolo", !hologram);
         tag.put("Nodes", buildList());
         ListTag log = new ListTag();
         for (Event e : events) {
@@ -536,6 +550,7 @@ public class CommandHubBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         code = tag.getString("Code");
         customName = tag.getString("Name");
+        hologram = !tag.getBoolean("NoHolo");
         nodes.clear();
         ListTag list = tag.getList("Nodes", Tag.TAG_COMPOUND);
         for (int i = 0; i < Math.min(list.size(), MAX_NODES); i++) {

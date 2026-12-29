@@ -110,16 +110,16 @@ public class FluidMonitorBlockEntity extends BlockEntity implements HubGauge {
 
     /** "12.5B / 32B" — buckets read better than five-digit millibuckets. */
     @Override
+    /**
+     * "6,000 / 8,000 mB", or whole buckets for big tanks. It used to read
+     * "1.0B / 1.0B", which looks like a billion rather than a bucket.
+     */
     public String amountText() {
-        return buckets(stored) + " / " + buckets(capacity);
-    }
-
-    private static String buckets(long millibuckets) {
-        if (millibuckets <= 0) {
-            return "0B";
+        if (capacity < 100_000) {
+            return ItemCounterBlockEntity.fmt(stored) + " / " + ItemCounterBlockEntity.fmt(capacity) + " mB";
         }
-        double b = millibuckets / 1000.0;
-        return b < 10 ? String.format(java.util.Locale.ROOT, "%.1fB", b) : (millibuckets / 1000L) + "B";
+        return ItemCounterBlockEntity.fmt(stored / 1000) + " / "
+                + ItemCounterBlockEntity.fmt(capacity / 1000) + " buckets";
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, FluidMonitorBlockEntity be) {

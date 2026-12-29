@@ -1,0 +1,45 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:command_hub"
+    },
+    "title": {
+      "translate": "advancement.gadgets.root"
+    },
+    "description": {
+      "translate": "advancement.gadgets.root.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/block/polished_deepslate.png"
+  },
+  "criteria": {
+    "has_gadget": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "gadgets:item_counter",
+              "gadgets:stock_monitor",
+              "gadgets:command_hub",
+              "gadgets:fluid_monitor",
+              "gadgets:monitor_wand",
+              "gadgets:ender_core",
+              "gadgets:item_sender",
+              "gadgets:item_receiver",
+              "gadgets:grappling_hook"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_gadget"
+    ]
+  ]
+}

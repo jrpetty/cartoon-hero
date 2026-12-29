@@ -1,0 +1,20 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+# Dev-only: Gadgets' in-world test suite, loaded by the gameTestServer run and
+# never packaged into the Gadgets jar.
+[[mods]]
+modId = "gadgets_tests"
+version = "1.0.0"
+displayName = "Gadgets Tests (dev)"
+description = '''
+GameTests that exercise Gadgets in a real server.
+'''
+
+[[dependencies.gadgets_tests]]
+modId = "gadgets"
+type = "required"
+versionRange = "[1,)"
+ordering = "AFTER"
+side = "BOTH"

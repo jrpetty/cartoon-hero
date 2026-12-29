@@ -114,6 +114,12 @@ public class MonitorWandItem extends Item {
         if (hub.addNode(type, nodeDim, nodePos)) {
             say(level, player, nodePos, Component.literal("Wand ▸ linked to hub (" + hub.nodeCount() + "/"
                     + CommandHubBlockEntity.MAX_NODES + ")").withStyle(ChatFormatting.GREEN));
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                GadgetAdvancements.award(sp, GadgetAdvancements.PATCHED_IN);
+                if (hub.nodeCount() >= GadgetAdvancements.FULL_BOARD_LINKS) {
+                    GadgetAdvancements.award(sp, GadgetAdvancements.FULL_BOARD);
+                }
+            }
         } else {
             say(level, player, nodePos, Component.literal("Wand ▸ already linked (sneak-click to unlink), or the board is full")
                     .withStyle(ChatFormatting.GOLD));

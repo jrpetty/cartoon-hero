@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:item_sender"
+    },
+    "title": {
+      "translate": "advancement.gadgets.spooky_action"
+    },
+    "description": {
+      "translate": "advancement.gadgets.spooky_action.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/root"
+}

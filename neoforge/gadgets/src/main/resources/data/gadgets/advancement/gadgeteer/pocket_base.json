@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:base_tablet"
+    },
+    "title": {
+      "translate": "advancement.gadgets.pocket_base"
+    },
+    "description": {
+      "translate": "advancement.gadgets.pocket_base.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/mission_control"
+}

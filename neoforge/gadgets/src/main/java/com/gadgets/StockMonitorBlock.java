@@ -67,6 +67,11 @@ public class StockMonitorBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.isEmpty()) {
+            // An empty hand is not an item to track: without this the click
+            // added "Air" to the list and the screen it should open never did.
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof StockMonitorBlockEntity be) {
             // Plain click builds a list of specific items; sneak-click walks the
             // tags the held item belongs to, for "any kind of log" style totals.

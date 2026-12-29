@@ -12,18 +12,20 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The Enhancement Bench screen — a workshop panel drawn in the mod's dark
- * amber, with a live description of whatever the grid is currently set up to do.
+ * The Enhancement Bench screen, in the same machined console as every other
+ * gadget: inset slots with the hook's slot ringed in amber, and a recessed
+ * readout describing whatever the grid is currently set up to do.
+ *
+ * <p>It can't extend {@link GadgetScreen} — a container screen has its own
+ * base class — so it borrows that class's chrome and slot painting instead.
  */
 public class EnhancementScreen extends AbstractContainerScreen<EnhancementMenu> {
-    private static final int PANEL = 0xF01A1410;
-    private static final int FRAME = 0xFF4E4034;
-    private static final int SLOT_BG = 0xFF120E0A;
-    private static final int SLOT_EDGE = 0xFF3A3028;
     private static final int AMBER = 0xFFFFC864;
-    private static final int DIM = 0xFFB08A50;
-    private static final int GRAY = 0xFF8E8478;
+    private static final int DIM = 0xFFC08840;
+    private static final int GRAY = 0xFF8E96A4;
     private static final int GREEN = 0xFF7CE87C;
+    private static final int RED = 0xFFFF5555;
+    private static final int READOUT_TOP = 78;
     private static final int LINE = 10;
     private static final int MAX_LINES = 2;
 
@@ -53,26 +55,24 @@ public class EnhancementScreen extends AbstractContainerScreen<EnhancementMenu> 
 
     @Override
     protected void renderBg(GuiGraphics gfx, float delta, int mouseX, int mouseY) {
-        gfx.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL);
-        gfx.renderOutline(leftPos, topPos, imageWidth, imageHeight, FRAME);
+        GadgetScreen.chrome(gfx, leftPos, topPos, imageWidth, imageHeight);
+        GadgetScreen.panel(gfx, leftPos + 6, topPos + READOUT_TOP, leftPos + imageWidth - 6,
+                topPos + inventoryLabelY - 4, 0xFF161A20);
         for (int i = 0; i < menu.slots.size(); i++) {
             var slot = menu.slots.get(i);
-            int sx = leftPos + slot.x;
-            int sy = topPos + slot.y;
-            gfx.fill(sx - 1, sy - 1, sx + 17, sy + 17, SLOT_BG);
-            gfx.renderOutline(sx - 1, sy - 1, 18, 18, i == EnhancementMenu.HOOK_SLOT ? AMBER : SLOT_EDGE);
+            GadgetScreen.slot(gfx, leftPos + slot.x, topPos + slot.y, i == EnhancementMenu.HOOK_SLOT);
         }
     }
 
     @Override
     protected void renderLabels(GuiGraphics gfx, int mouseX, int mouseY) {
-        gfx.drawString(font, title, 8, 6, AMBER, false);
-        gfx.drawString(font, playerInventoryTitle, 8, inventoryLabelY, DIM, false);
+        gfx.drawString(font, title, (imageWidth - font.width(title)) / 2, 3, AMBER, false);
+        gfx.drawString(font, "INVENTORY", 8, inventoryLabelY, DIM, false);
 
         // One cursor down the panel so nothing can land on top of anything else,
         // however long the wrapped strings turn out to be.
         EnhancementMenu.Preview preview = menu.preview();
-        int y = 80;
+        int y = READOUT_TOP + 5;
         y = drawWrapped(gfx, preview.title(), y, preview.ready() ? GREEN : GRAY);
         if (!preview.detail().isEmpty()) {
             y = drawWrapped(gfx, preview.detail(), y, GRAY);
@@ -83,7 +83,7 @@ public class EnhancementScreen extends AbstractContainerScreen<EnhancementMenu> 
             int left = GrappleUpgrades.usesLeft(hook);
             gfx.drawString(font, "Condition " + left + "/" + GrappleUpgrades.MAX_USES
                             + " · " + GrappleUpgrades.installed(hook).size() + "/5 upgrades", 8, y,
-                    left <= 10 ? 0xFFFF5555 : DIM, false);
+                    left <= 10 ? RED : DIM, false);
         }
     }
 

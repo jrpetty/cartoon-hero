@@ -243,7 +243,7 @@ public class TabletScreen extends GadgetScreen {
         // Identity card: which base this is, and where.
         panel(gfx, left + 8, top + CARD_Y, left + W - 8, top + CARD_Y + CARD_H, CARD_BG);
         gfx.drawString(font, trim(ClientHubReport.name(), 30), x, top + CARD_Y + 6, AMBER, false);
-        gfx.drawString(font, trim(ClientHubReport.dim(), 34), x, top + CARD_Y + 17, GRAY, false);
+        gfx.drawString(font, fit(dimensionName(ClientHubReport.dim()), W - 24), x, top + CARD_Y + 17, GRAY, false);
 
         // Three tiles: the whole base in three numbers.
         tile(gfx, 0, "LINKED", String.valueOf(linked), AMBER);

@@ -1,0 +1,40 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:item_counter"
+    },
+    "title": {
+      "translate": "advancement.gadgets.counting"
+    },
+    "description": {
+      "translate": "advancement.gadgets.counting.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "gadgets:item_counter"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "placed"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/root"
+}

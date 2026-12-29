@@ -1,0 +1,40 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:stock_monitor"
+    },
+    "title": {
+      "translate": "advancement.gadgets.stock_take"
+    },
+    "description": {
+      "translate": "advancement.gadgets.stock_take.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "gadgets:stock_monitor"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "placed"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/root"
+}

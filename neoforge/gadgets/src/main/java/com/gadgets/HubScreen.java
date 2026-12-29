@@ -70,6 +70,7 @@ public class HubScreen extends GadgetScreen {
     private Button prevButton;
     private Button nextButton;
     private Button clearButton;
+    private PanelButton holoButton;
 
     /**
      * Where this board came from when it is a Base Tablet's copy — the hub's
@@ -215,6 +216,11 @@ public class HubScreen extends GadgetScreen {
                 armed = true;
             }
         }, left + panelW - 130, top + panelH - 24, 118, 14));
+
+        // The projection is the hub's own setting, so it lives on the hub's board.
+        holoButton = addRenderableWidget(PanelButton.of(Component.literal("Hologram"),
+                b -> send(be.getBlockPos(), "hub_holo", be.showsHologram() ? 0 : 1),
+                left + 100, top + panelH - 24, 80, 14));
     }
 
     /** The ✕ box for the row drawn at {@code slot} on the current page. */
@@ -396,6 +402,10 @@ public class HubScreen extends GadgetScreen {
         viewButton.setMessage(Component.literal(showLog ? "Board" : "Log"));
         prevButton.active = page > 0;
         nextButton.active = page < maxPage;
+        if (holoButton != null) {
+            holoButton.selected(be.showsHologram());
+            holoButton.setMessage(Component.literal(be.showsHologram() ? "Hologram on" : "Hologram off"));
+        }
         if (clearButton != null) { // absent on a tablet's read-only copy
             clearButton.setMessage(Component.literal(showLog ? "Clear log"
                     : armed ? "Confirm — clear all" : "Disconnect all"));
@@ -488,7 +498,7 @@ public class HubScreen extends GadgetScreen {
                 String eta = n.a > n.b ? Trend.etaTo(n.hist, n.b) : "";
                 String detail = alarmed ? "LOW  < " + n.b
                         : !eta.isEmpty() ? "low in " + eta
-                        : n.d + " types";
+                        : n.d + (n.d == 1 ? " type" : " types");
                 gfx.drawString(font, fit(detail, room), rx, y + 9,
                         alarmed ? RED : !eta.isEmpty() ? DIM : GRAY, false);
             } else {

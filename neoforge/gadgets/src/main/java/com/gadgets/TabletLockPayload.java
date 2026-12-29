@@ -36,7 +36,7 @@ public final class TabletLockPayload {
      * ignored. A player holding no tablet is not locked out: the eight-digit
      * hub code is itself the credential for asking about a base.
      */
-    static boolean lockedOut(ServerPlayer player) {
+    public static boolean lockedOut(ServerPlayer player) {
         ItemStack tablet = heldTablet(player);
         if (tablet.isEmpty()) {
             return false;
@@ -75,6 +75,7 @@ public final class TabletLockPayload {
             String hash = BaseTabletItem.hash(p.passcode());
             BaseTabletItem.setLock(tablet, hash);
             TabletAuth.grant(player.getUUID(), hash);
+            GadgetAdvancements.award(player, GadgetAdvancements.TRUST_ISSUES);
             Gadgets.sendLockResult(player, new Result(true, hash));
         }
     }

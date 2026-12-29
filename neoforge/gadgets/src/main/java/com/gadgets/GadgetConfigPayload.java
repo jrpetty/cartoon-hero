@@ -133,6 +133,11 @@ public record GadgetConfigPayload(BlockPos pos, String key, int value, String te
                     hub.setCustomName(name);
                 }
             }
+            case "hub_holo" -> {
+                if (be instanceof CommandHubBlockEntity hub) {
+                    hub.setHologram(p.value() != 0);
+                }
+            }
             case "hub_clear" -> {
                 if (be instanceof CommandHubBlockEntity hub) {
                     hub.clearNodes();
@@ -171,6 +176,9 @@ public record GadgetConfigPayload(BlockPos pos, String key, int value, String te
                         // on, so the code it vacates can be claimed immediately.
                         from.releaseClaim();
                         from.setChannel(code);
+                        if (!code.isEmpty() && !ItemNetwork.receivers(code, player.serverLevel().getGameTime()).isEmpty()) {
+                            GadgetAdvancements.award(player, GadgetAdvancements.SPOOKY_ACTION);
+                        }
                         say(player, code.isEmpty()
                                         ? "Unlinked — this sender is on no code."
                                         : "Linked to " + TransferNode.pretty(code)
@@ -234,6 +242,9 @@ public record GadgetConfigPayload(BlockPos pos, String key, int value, String te
     }
 
     private static void announce(ServerPlayer player, TransferNode node) {
+        if (node.getTier() >= TransferNode.MAX_TIER) {
+            GadgetAdvancements.award(player, GadgetAdvancements.OVERCLOCKED);
+        }
         say(player, "Level " + node.getTier() + " — " + TransferNode.ratePerMinute(node.getTier())
                 + " items a minute (a link runs at its slower end).", ChatFormatting.GREEN);
         player.level().playSound(null, node.getBlockPos(), SoundEvents.ANVIL_USE,

@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:item_receiver"
+    },
+    "title": {
+      "translate": "advancement.gadgets.overclocked"
+    },
+    "description": {
+      "translate": "advancement.gadgets.overclocked.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/spooky_action"
+}

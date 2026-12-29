@@ -44,6 +44,7 @@ public class GadgetsClient {
         ScreenOpener.HUB_MONITOR = be ->
                 Minecraft.getInstance().setScreen(new HubMonitorScreen((CommandHubMonitorBlockEntity) be));
         // Titled from the gauge itself, so a second kind of gauge needs nothing here.
+        ScreenOpener.GUIDE = () -> Minecraft.getInstance().setScreen(new GuideScreen());
         ScreenOpener.TABLET_MAIN = () -> {
             // Ask as the screen opens, so it is showing something by the time
             // the player has finished looking at it.

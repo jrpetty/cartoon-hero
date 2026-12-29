@@ -1,0 +1,40 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:command_hub"
+    },
+    "title": {
+      "translate": "advancement.gadgets.mission_control"
+    },
+    "description": {
+      "translate": "advancement.gadgets.mission_control.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "placed": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "block": {
+                "blocks": "gadgets:command_hub"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "placed"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/root"
+}

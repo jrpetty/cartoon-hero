@@ -12,6 +12,21 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Two dev-only companion mods, never part of the built jar (which packages
+// `main` only): `gametest` holds the in-world test suite run by
+// `./gradlew runGameTestServer`; `showcase` photographs every gadget and screen
+// in a real client via `./gradlew runShowcase`.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    showcase {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -19,11 +34,56 @@ repositories {
 neoForge {
     version = neo_version
 
+    addModdingDependenciesTo(sourceSets.gametest)
+    addModdingDependenciesTo(sourceSets.showcase)
+
     mods {
         create(mod_id) {
             sourceSet sourceSets.main
         }
+        create('gadgets_tests') {
+            sourceSet sourceSets.gametest
+        }
+        create('gadgets_showcase') {
+            sourceSet sourceSets.showcase
+        }
     }
+
+    // Dev run configurations. They don't touch the built jar; they let the
+    // mod be booted locally (client, dedicated server, and the GameTest
+    // server that runs the mod's in-world tests and exits with their verdict).
+    runs {
+        client {
+            client()
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'gadgets_tests'
+            loadedMods = [mods.getByName(mod_id), mods.getByName('gadgets_tests')]
+        }
+        // `./gradlew runShowcase` builds a staged base in a
+        // fresh world, opens every screen and writes screenshots to
+        // run/showcase/screenshots, then quits.
+        showcase {
+            client()
+            sourceSet = sourceSets.showcase
+            gameDirectory = project.file('run/showcase')
+            loadedMods = [mods.getByName(mod_id), mods.getByName('gadgets_showcase')]
+            programArgument '--width'
+            programArgument '1280'
+            programArgument '--height'
+            programArgument '800'
+            environment 'GADGETS_SHOWCASE', '1'
+        }
+    }
+
 }
 
 // Expand mod metadata placeholders in neoforge.mods.toml at build time.

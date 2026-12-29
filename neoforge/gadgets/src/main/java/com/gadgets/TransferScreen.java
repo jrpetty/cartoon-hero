@@ -187,17 +187,29 @@ public class TransferScreen extends GadgetScreen {
         gfx.fill(x, y, left + panelW - 12, y + FLOW_H, SLOT_BG);
         gfx.renderOutline(x, y, panelW - 24, FLOW_H, FRAME);
 
+        // Each end drawn as the thing itself — the chest, the portal — with its
+        // label, and a lit arrow running between them in the direction items go.
+        ItemStack chest = new ItemStack(Items.CHEST);
+        ItemStack portal = new ItemStack(Items.ENDER_EYE);
         String a = sender ? "CHEST ABOVE" : "PORTAL";
         String b = sender ? "PORTAL" : "CHEST BELOW";
-        gfx.drawString(font, a, x + 8, y + 11, sender ? AMBER : PORTAL, false);
-        int mid = left + panelW / 2;
-        gfx.drawString(font, "▶", mid - 4, y + 11, GRAY, false);
+        int right = left + panelW - 12;
+        gfx.renderItem(sender ? chest : portal, x + 6, y + 7);
+        gfx.drawString(font, a, x + 25, y + 11, sender ? AMBER : PORTAL, false);
         int bw = font.width(b);
-        gfx.drawString(font, b, left + panelW - 20 - bw, y + 11, sender ? PORTAL : AMBER, false);
+        gfx.renderItem(sender ? portal : chest, right - 22, y + 7);
+        gfx.drawString(font, b, right - 26 - bw, y + 11, sender ? PORTAL : AMBER, false);
 
-        gfx.drawString(font, sender
-                        ? "Takes one item at a time from the inventory ABOVE"
-                        : "Drops what arrives into the inventory BELOW",
+        int from = x + 25 + font.width(a) + 6;
+        int to = right - 26 - bw - 8;
+        for (int dx = from; dx < to - 4; dx += 4) {
+            gfx.fill(dx, y + 14, dx + 2, y + 15, AMBER);
+        }
+        gfx.drawString(font, "▶", to - 4, y + 11, AMBER, false);
+
+        gfx.drawString(font, fit(sender
+                        ? "Pulls items one at a time from above"
+                        : "Drops arrivals into the inventory below", panelW - 24),
                 x, y + FLOW_CAPTION, GRAY, false);
     }
 

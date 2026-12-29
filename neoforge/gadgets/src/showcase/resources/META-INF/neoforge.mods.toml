@@ -1,0 +1,20 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+# Dev-only: loaded by the `showcase` run, never packaged into the Gadgets jar.
+[[mods]]
+modId = "gadgets_showcase"
+version = "1.0.0"
+displayName = "Gadgets Showcase (dev)"
+description = '''
+Builds a staged base, drives every Gadgets screen through the real click path
+and saves screenshots. Inert unless GADGETS_SHOWCASE is set.
+'''
+
+[[dependencies.gadgets_showcase]]
+modId = "gadgets"
+type = "required"
+versionRange = "[1,)"
+ordering = "AFTER"
+side = "BOTH"

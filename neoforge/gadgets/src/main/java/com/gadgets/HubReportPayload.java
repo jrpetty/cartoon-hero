@@ -69,6 +69,12 @@ public final class HubReportPayload {
             }
             long age = Math.max(0L, player.serverLevel().getGameTime() - report.heard());
             Gadgets.sendReply(player, new Reply(true, report.name(), report.dim(), age, report.board()));
+            // The whole point of the tablet: reading home from far away.
+            boolean otherDimension = !player.level().dimension().location().toString().equals(report.dim());
+            if (otherDimension || Math.sqrt(player.blockPosition().distSqr(
+                    net.minecraft.core.BlockPos.of(report.pos()))) >= GadgetAdvancements.REMOTE_VIEWING_DISTANCE) {
+                GadgetAdvancements.award(player, GadgetAdvancements.REMOTE_VIEWING);
+            }
         }
     }
 
@@ -106,6 +112,9 @@ public final class HubReportPayload {
                 return; // not holding one any more — nothing to write to
             }
             BaseTabletItem.setCode(tablet, code);
+            if (HubRegistry.get(code) != null) {
+                GadgetAdvancements.award(player, GadgetAdvancements.POCKET_BASE);
+            }
             Request.apply(player, new Request(code));
         }
     }

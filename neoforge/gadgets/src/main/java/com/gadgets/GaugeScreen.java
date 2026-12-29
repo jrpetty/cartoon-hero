@@ -18,8 +18,8 @@ public class GaugeScreen extends GadgetScreen {
     private static final int BAR_Y = 76;
     private static final int BAR_H = 14;
     private static final int STATUS_Y = 98;
-    private static final int THRESHOLD_Y = 122;
-    private static final int FOOTER_Y = 152;
+    private static final int THRESHOLD_Y = 132;
+    private static final int FOOTER_Y = 162;
 
     private static final int TRACK = 0xFF241C14;
     private static final int TICK = 0xFF4E4034;
@@ -28,12 +28,13 @@ public class GaugeScreen extends GadgetScreen {
     private final HubGauge be;
     private final String kind;
     private EditBox nameField;
+    private final PanelButton[] alertButtons = new PanelButton[HubGauge.THRESHOLDS.length];
     /** Last value pushed into the box, so a server update can refresh it
      *  without overwriting what the player is typing. */
     private String shownName = "";
 
     public GaugeScreen(HubGauge be, String title) {
-        super(Component.literal(title), 250, 186);
+        super(Component.literal(title), 250, 196);
         this.be = be;
         this.kind = title.startsWith("Fluid") ? "tank" : "cell";
     }
@@ -52,11 +53,9 @@ public class GaugeScreen extends GadgetScreen {
 
         for (int i = 0; i < HubGauge.THRESHOLDS.length; i++) {
             final int value = HubGauge.THRESHOLDS[i];
-            addRenderableWidget(PanelButton.of(Component.literal(value + "%"), b -> {
-                send(be.getBlockPos(), "gauge_threshold", value);
-                rebuildWidgets();
-            }, left + 12 + i * 46, top + THRESHOLD_Y + 12, 42, 14))
-                    .active = be.getThreshold() != value;
+            alertButtons[i] = addRenderableWidget(PanelButton.of(Component.literal(value + "%"),
+                    b -> send(be.getBlockPos(), "gauge_threshold", value),
+                    left + 12 + i * 46, top + THRESHOLD_Y + 12, 42, 14));
         }
     }
 
@@ -68,12 +67,15 @@ public class GaugeScreen extends GadgetScreen {
             nameField.setValue(current);
         }
 
+        for (int i = 0; i < alertButtons.length; i++) {
+            alertButtons[i].selected(be.getThreshold() == HubGauge.THRESHOLDS[i]);
+        }
         super.render(gfx, mouseX, mouseY, delta);
         int x = left + 12;
-        gfx.drawString(font, "Name", x, top + NAME_Y + 4, DIM, false);
+        gfx.drawString(font, "NAME", x, top + NAME_Y + 4, DIM, false);
 
         // The instrument's face: readout, bar and status share one recessed well.
-        panel(gfx, left + 8, top + READOUT_Y - 6, left + panelW - 8, top + STATUS_Y + 24, 0xFF161A20);
+        panel(gfx, left + 8, top + READOUT_Y - 6, left + panelW - 8, top + STATUS_Y + 25, 0xFF161A20);
 
         if (!be.hasSource()) {
             gfx.drawString(font, "Nothing readable in front", x, top + READOUT_Y, RED, false);
@@ -91,7 +93,8 @@ public class GaugeScreen extends GadgetScreen {
             gfx.drawString(font, percent + "%", 0, 0, colour, false);
             gfx.pose().popPose();
 
-            gfx.drawString(font, be.amountText(), x + 78, top + READOUT_Y + 8, AMBER, false);
+            String amount = be.amountText();
+            gfx.drawString(font, amount, left + panelW - 12 - font.width(amount), top + READOUT_Y + 8, AMBER, false);
 
             // Track, fill, ticks every 25%, and the alert marker.
             int barW = panelW - 24;
@@ -119,7 +122,7 @@ public class GaugeScreen extends GadgetScreen {
             gfx.drawString(font, "The white mark is the alert level.", x, top + STATUS_Y + 12, GRAY, false);
         }
 
-        gfx.drawString(font, "Alert below:", x, top + THRESHOLD_Y, DIM, false);
+        gfx.drawString(font, "ALERT BELOW", x, top + THRESHOLD_Y, DIM, false);
         gfx.drawString(font, "Emits redstone while below the line", x, top + FOOTER_Y, GRAY, false);
         gfx.drawString(font, "Monitor Wand links it to a Command Hub", x, top + FOOTER_Y + 12, GRAY, false);
     }

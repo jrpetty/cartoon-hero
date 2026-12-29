@@ -143,6 +143,10 @@ public class Gadgets {
             () -> new TooltipBlockItem(FLUID_MONITOR.get(), new Item.Properties(),
                     "tip.gadgets.fluid_monitor.1", "tip.gadgets.fluid_monitor.2", "tip.gadgets.fluid_monitor.3"));
 
+    /** The in-game manual: a page per gadget with its recipe. */
+    public static final DeferredItem<Item> FIELD_GUIDE =
+            ITEMS.register("field_guide", () -> new FieldGuideItem(new Item.Properties().stacksTo(1)));
+
     /** A Command Hub's board in your pocket, linked to one hub by its code. */
     public static final DeferredItem<Item> BASE_TABLET =
             ITEMS.register("base_tablet", () -> new BaseTabletItem(new Item.Properties().stacksTo(1)));
@@ -230,6 +234,7 @@ public class Gadgets {
                         output.accept(ITEM_RECEIVER_ITEM.get());
                         output.accept(ENDER_CORE.get());
                         output.accept(BASE_TABLET.get());
+                        output.accept(FIELD_GUIDE.get());
                         output.accept(DRAIN_ITEM.get());
                         output.accept(ITEM_COUNTER_ITEM.get());
                         output.accept(ITEM_MAGNET_ITEM.get());

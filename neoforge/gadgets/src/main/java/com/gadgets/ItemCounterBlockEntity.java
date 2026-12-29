@@ -310,8 +310,13 @@ public class ItemCounterBlockEntity extends BlockEntity {
     }
 
     /** The unit label shown under the face value. */
+    /**
+     * The unit under the big number. The name already heads the face, so this
+     * says what the number is ("/min", "total") rather than repeating the name
+     * a second time beneath it.
+     */
     public String faceLabel() {
-        return customName.isEmpty() ? MODE_LABELS[displayMode] : customName;
+        return MODE_LABELS[displayMode];
     }
 
     /** True when the face lists every statistic instead of one headline. */
@@ -617,8 +622,10 @@ public class ItemCounterBlockEntity extends BlockEntity {
         tag.putLong("Uptime", uptimeTicks);
         tag.putLong("TicksSinceItem", ticksSinceItem);
         tag.putInt("CountMode", countMode);
-        // Synced so the screen can explain why nothing is being counted.
+        // Synced so the screen can say what the counter is actually reading;
+        // without "Watching" the client always believed nothing was ahead.
         tag.putBoolean("Blocked", blocked);
+        tag.putBoolean("Watching", watchingContainer);
         ListTag filterTag = new ListTag();
         for (Item item : filter) {
             filterTag.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
@@ -649,6 +656,7 @@ public class ItemCounterBlockEntity extends BlockEntity {
         ticksSinceItem = tag.contains("TicksSinceItem") ? tag.getLong("TicksSinceItem") : Long.MAX_VALUE / 2;
         countMode = Math.floorMod(tag.getInt("CountMode"), COUNT_LABELS.length);
         blocked = tag.getBoolean("Blocked");
+        watchingContainer = tag.getBoolean("Watching");
         filter.clear();
         ListTag filterTag = tag.getList("Filter", Tag.TAG_STRING);
         for (int i = 0; i < Math.min(filterTag.size(), MAX_FILTER); i++) {

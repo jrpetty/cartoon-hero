@@ -7,7 +7,9 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
@@ -69,6 +71,17 @@ public class CommandHubRenderer implements BlockEntityRenderer<CommandHubBlockEn
         line(matrix, buffers, l2, -1.0F, alarmed ? ALARM_HEAD : OK_COLOR, bright);
         line(matrix, buffers, l3, 14.0F, alarms == 0 ? OK_COLOR : LOW_COLOR, bright);
         pose.popPose();
+
+        if (be.showsHologram() && be.getLevel() != null) {
+            HubHologram.render(be, front, be.getLevel().getGameTime() + partialTick, pose, buffers, font);
+        }
+    }
+
+    /** Taller than the block, so the hologram above it isn't culled when the console itself is off screen. */
+    @Override
+    public AABB getRenderBoundingBox(CommandHubBlockEntity be) {
+        BlockPos p = be.getBlockPos();
+        return new AABB(p.getX() - 0.5, p.getY(), p.getZ() - 0.5, p.getX() + 1.5, p.getY() + 3, p.getZ() + 1.5);
     }
 
     /** Draws one centred row, shortened if it would run past the glass. */

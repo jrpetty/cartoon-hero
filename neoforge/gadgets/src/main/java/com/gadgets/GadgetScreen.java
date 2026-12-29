@@ -58,6 +58,16 @@ public abstract class GadgetScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         super.renderBackground(gfx, mouseX, mouseY, delta);
+        chrome(gfx, left, top, panelW, panelH);
+        gfx.drawCenteredString(font, headerTitle(), left + panelW / 2, top + 3, AMBER);
+    }
+
+    /**
+     * Paints the console body — shadow, header plate, bevel, rivets — without
+     * a title. Static so screens that cannot extend this class (a container
+     * screen such as the Enhancement Bench) still wear the same face.
+     */
+    public static void chrome(GuiGraphics gfx, int left, int top, int panelW, int panelH) {
         gfx.fill(left + 4, top + 5, left + panelW + 4, top + panelH + 5, SHADOW);
         gfx.fill(left, top, left + panelW, top + panelH, BG);
         // Header plate, its amber signature line, light spilling below it and
@@ -78,13 +88,38 @@ public abstract class GadgetScreen extends Screen {
         rivet(gfx, left + panelW - 6, top + 4);
         rivet(gfx, left + 4, top + panelH - 6);
         rivet(gfx, left + panelW - 6, top + panelH - 6);
-        gfx.drawCenteredString(font, headerTitle(), left + panelW / 2, top + 3, AMBER);
+    }
+
+    /** An inset item slot: a dark well whose lower-right lip catches the light. */
+    public static void slot(GuiGraphics gfx, int x, int y, boolean highlight) {
+        gfx.fill(x - 1, y - 1, x + 17, y + 17, WELL);
+        gfx.fill(x, y, x + 16, y + 16, 0xFF12161C);
+        gfx.fill(x - 1, y + 16, x + 17, y + 17, 0xFF2A303A);
+        gfx.fill(x + 16, y - 1, x + 17, y + 17, 0xFF2A303A);
+        if (highlight) {
+            gfx.renderOutline(x - 2, y - 2, 20, 20, AMBER);
+        }
     }
 
     /** What the header plate says. A screen whose title can change while it is
      *  open — a hub being renamed — overrides this rather than the title. */
     protected Component headerTitle() {
         return title;
+    }
+
+    /** "minecraft:the_nether" → "The Nether"; modded dimensions get their path, title-cased. */
+    protected static String dimensionName(String id) {
+        String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+        if (id.equals("minecraft:overworld")) {
+            return "Overworld";
+        }
+        StringBuilder out = new StringBuilder();
+        for (String word : path.split("[_/]")) {
+            if (!word.isEmpty()) {
+                out.append(out.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            }
+        }
+        return out.toString();
     }
 
     /** Shortens text to a pixel width with an ellipsis, rather than a character count. */
@@ -106,7 +141,7 @@ public abstract class GadgetScreen extends Screen {
     }
 
     /** A recessed well with a hairline frame — the ground grouped readouts sit in. */
-    protected void panel(GuiGraphics gfx, int x0, int y0, int x1, int y1, int fill) {
+    public static void panel(GuiGraphics gfx, int x0, int y0, int x1, int y1, int fill) {
         gfx.fill(x0, y0, x1, y1, WELL);
         gfx.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill);
         gfx.renderOutline(x0, y0, x1 - x0, y1 - y0, FRAME);

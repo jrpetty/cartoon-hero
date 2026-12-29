@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:command_hub_monitor"
+    },
+    "title": {
+      "translate": "advancement.gadgets.full_board"
+    },
+    "description": {
+      "translate": "advancement.gadgets.full_board.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/patched_in"
+}

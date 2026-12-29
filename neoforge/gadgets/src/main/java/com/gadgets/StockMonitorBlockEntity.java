@@ -84,9 +84,6 @@ public class StockMonitorBlockEntity extends BlockEntity {
     }
 
     /** True when nothing has been chosen to watch yet. */
-    public boolean isUnset() {
-        return tagId.isEmpty() && tracked.isEmpty();
-    }
 
     public int getThreshold() {
         return threshold;
@@ -186,12 +183,18 @@ public class StockMonitorBlockEntity extends BlockEntity {
         }
     }
 
-    /** Does this stack count toward the total? */
+    /**
+     * Does this stack count toward the total?
+     *
+     * <p>A monitor nobody has configured counts everything in the container.
+     * It used to count nothing and show a dash until an item was clicked into
+     * it, so the first thing a new player saw was a gadget that didn't work.
+     */
     private boolean matches(ItemStack stack) {
         if (tagKey != null) {
             return stack.is(tagKey);
         }
-        return tracked.contains(stack.getItem());
+        return tracked.isEmpty() || tracked.contains(stack.getItem());
     }
 
     /** Set the alert level directly — only preset values are accepted. */
@@ -221,11 +224,8 @@ public class StockMonitorBlockEntity extends BlockEntity {
 
     // --- display ---
 
-    /** Big line on the screen: the current stock, or a dash when nothing is tracked. */
+    /** Big line on the screen: the current stock, or "?" with no container to read. */
     public String faceValue() {
-        if (isUnset()) {
-            return "—";
-        }
         return containerPresent ? ItemCounterBlockEntity.compact(count) : "?";
     }
 
@@ -246,7 +246,7 @@ public class StockMonitorBlockEntity extends BlockEntity {
             return "#" + shortTag(tagId);
         }
         if (tracked.isEmpty()) {
-            return "set item";
+            return "all items";
         }
         String first = tracked.get(0).getDescription().getString();
         return tracked.size() == 1 ? first : first + " +" + (tracked.size() - 1);
@@ -281,7 +281,7 @@ public class StockMonitorBlockEntity extends BlockEntity {
             types = seen.size();
         }
         // Never alarm on a missing container — a broken chest is not "out of stock".
-        boolean lowNow = present && !be.isUnset() && found < be.threshold;
+        boolean lowNow = present && found < be.threshold;
 
         boolean changed = found != be.count || lowNow != be.low || present != be.containerPresent
                 || types != be.distinctTypes;

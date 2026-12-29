@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:monitor_wand"
+    },
+    "title": {
+      "translate": "advancement.gadgets.patched_in"
+    },
+    "description": {
+      "translate": "advancement.gadgets.patched_in.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/mission_control"
+}

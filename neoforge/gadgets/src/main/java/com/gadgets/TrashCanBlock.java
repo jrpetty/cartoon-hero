@@ -38,6 +38,9 @@ public class TrashCanBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.isEmpty()) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION; // the reset in useWithoutItem
+        }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TrashCanBlockEntity be) {
             be.setFilter(stack.getItem());
             level.playSound(null, pos, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.6F, 1.3F);

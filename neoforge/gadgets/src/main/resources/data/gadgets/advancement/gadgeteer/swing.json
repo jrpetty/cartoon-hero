@@ -1,0 +1,37 @@
+{
+  "display": {
+    "icon": {
+      "id": "gadgets:grappling_hook"
+    },
+    "title": {
+      "translate": "advancement.gadgets.swing"
+    },
+    "description": {
+      "translate": "advancement.gadgets.swing.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "gadgets:grappling_hook"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has"
+    ]
+  ],
+  "parent": "gadgets:gadgeteer/root"
+}

@@ -53,6 +53,8 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
     // The hub this screen belongs to.
     private String hubDim = "";
     private long hubPos = 0L;
+    /** The linked hub's name as the player knows it, copied across for the chooser. */
+    private String hubName = "";
     private boolean hubLinked = false;
 
     // The gadget being displayed.
@@ -134,6 +136,11 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
 
     public List<Choice> choices() {
         return choices;
+    }
+
+    /** The linked hub's name, or empty until it has been read once. */
+    public String hubName() {
+        return hubName;
     }
 
     public BlockPos hubBlockPos() {
@@ -248,6 +255,7 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
         }
         be.choices.clear();
         if (hub != null) {
+            be.hubName = hub.hubName();
             for (CommandHubBlockEntity.Node n : hub.getNodes()) {
                 be.choices.add(new Choice(n.dim, n.pos, n.type, n.label, n.alarmed()));
             }
@@ -317,6 +325,7 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
     private long fingerprint() {
         long h = 1125899906842597L;
         h = h * 31 + (hubLinked ? 1 : 0);
+        h = h * 31 + hubName.hashCode();
         h = h * 31 + (srcChosen ? 1 : 0);
         h = h * 31 + srcDim.hashCode();
         h = h * 31 + srcPos;
@@ -365,6 +374,7 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putBoolean("HubLinked", hubLinked);
         tag.putString("HubDim", hubDim);
+        tag.putString("HubName", hubName);
         tag.putLong("HubPos", hubPos);
         tag.putBoolean("SrcChosen", srcChosen);
         tag.putString("SrcDim", srcDim);
@@ -391,6 +401,7 @@ public class CommandHubMonitorBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         hubLinked = tag.getBoolean("HubLinked");
         hubDim = tag.getString("HubDim");
+        hubName = tag.getString("HubName");
         hubPos = tag.getLong("HubPos");
         srcChosen = tag.getBoolean("SrcChosen");
         srcDim = tag.getString("SrcDim");
