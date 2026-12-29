@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+out/
+classes/
+
+# Dev runs (client, server, GameTest server)
+run/
+
+# IntelliJ / Eclipse
+*.iml
+*.ipr
+*.iws
+.idea/
+*.launch
+
+# macOS
+*.DS_Store
+
+# Keep the Gradle wrapper jar tracked:
+!gradle/wrapper/gradle-wrapper.jar

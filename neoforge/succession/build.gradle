@@ -24,6 +24,24 @@ neoForge {
             sourceSet sourceSets.main
         }
     }
+
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+        // ./gradlew runGameTestServer: boots a headless server, runs every @GameTest in
+        // the mod's namespace and exits non-zero if any fail.
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        }
+    }
+}
+
+// The game tests and their template live beside the code they drive (NeoForge only
+// registers them in development runs), but they have no business in the release jar.
+tasks.named('jar', Jar).configure {
+    exclude 'com/succession/gametest/**'
+    exclude 'data/succession/structure/**'
 }
 
 // Expand mod metadata placeholders in neoforge.mods.toml at build time.

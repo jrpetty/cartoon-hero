@@ -1,0 +1,20 @@
+{
+  "succession.configuration.title": "Succession",
+  "succession.configuration.section.succession.server.toml": "Succession",
+  "succession.configuration.section.succession.server.toml.title": "Succession — how the wild comes back",
+  "succession.configuration.sampling": "Sampling",
+  "succession.configuration.intervalTicks": "Ticks between rounds",
+  "succession.configuration.samplesPerPlayer": "Spots per player",
+  "succession.configuration.radius": "Radius around players",
+  "succession.configuration.dimensions": "Dimensions",
+  "succession.configuration.growth": "Growth",
+  "succession.configuration.sproutChance": "Sprout chance",
+  "succession.configuration.saplingChance": "Sapling chance",
+  "succession.configuration.meadowThreshold": "Plants needed for a meadow",
+  "succession.configuration.respect": "Respecting players",
+  "succession.configuration.claimLightLevel": "Light that claims ground",
+  "succession.configuration.particles": "Sprouting sparkles",
+  "succession.configuration.replanting": "Replanting felled trees",
+  "succession.configuration.enabled": "Replant felled trees",
+  "succession.configuration.delayTicks": "Delay before regrowth (ticks)"
+}
