@@ -114,6 +114,40 @@ public final class Creatures {
         private Draw() {
         }
 
+        /** How far each Griever's legs had swung when last looked at. */
+        private static final java.util.Map<Integer, Float> SWUNG = new java.util.HashMap<>();
+
+        /**
+         * Footfalls, heard as the legs that make them come down.
+         *
+         * <p>Worked out here rather than sent: the server does not know where a
+         * leg is, and a step a tenth of a second off the leg you are looking at
+         * is worse than no step. Half a dozen feet land in every full swing.
+         */
+        @SubscribeEvent
+        public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null || mc.isPaused()) {
+                SWUNG.clear();
+                return;
+            }
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (Spider s : mc.level.getEntitiesOfClass(Spider.class, mc.player.getBoundingBox().inflate(30.0),
+                    Creatures::isGriever)) {
+                seen.add(s.getId());
+                float now = s.walkAnimation.position();
+                Float before = SWUNG.put(s.getId(), now);
+                if (before != null && s.walkAnimation.speed() > 0.08F && Math.floor(now / 1.15F) != Math.floor(before / 1.15F)) {
+                    float big = s.getScale();
+                    mc.level.playLocalSound(s.getX(), s.getY(), s.getZ(),
+                            com.jrpetty.aztecabyss.registry.ModSounds.GRIEVER_STEP.get(),
+                            net.minecraft.sounds.SoundSource.HOSTILE, Math.min(1.0F, 0.25F + big * 0.15F),
+                            1.35F - big * 0.15F + mc.level.random.nextFloat() * 0.12F, false);
+                }
+            }
+            SWUNG.keySet().retainAll(seen);
+        }
+
         @SubscribeEvent
         public static void onRender(RenderLivingEvent.Pre<?, ?> event) {
             LivingEntity e = event.getEntity();

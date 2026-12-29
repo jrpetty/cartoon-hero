@@ -110,6 +110,8 @@ public final class Blessings {
 
     /** Set while a blessing is doing damage of its own. See the class note. */
     private static boolean echoing = false;
+    /** Set while the damage is a share of the target's health, which no toughness should bend. */
+    private static boolean exact = false;
     /**
      * Carries "that one was a critical" from the hit being worked out to the
      * hit having landed: the mob it was on, or -1. A hit can be worked out and
@@ -448,7 +450,12 @@ public final class Blessings {
                         strongest.getZ(), 0.45F, 8);
                 level.playSound(null, strongest.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT,
                         SoundSource.PLAYERS, 0.8F, 0.9F);
-                echo(p, strongest, strongest.getMaxHealth() * (boss ? 0.04F : 0.25F), false);
+                exact = true;
+                try {
+                    echo(p, strongest, strongest.getMaxHealth() * (boss ? 0.04F : 0.25F), false);
+                } finally {
+                    exact = false;
+                }
             }
         }
     }
@@ -476,6 +483,11 @@ public final class Blessings {
         var d = m.getPersistentData();
         return d.getBoolean("aztecabyss_wave_mob") || d.getBoolean("aztecabyss_boss")
                 || d.getBoolean("aztecabyss_engine_mob");
+    }
+
+    /** Whether the blow being worked out has to land as written. */
+    public static boolean exact() {
+        return exact;
     }
 
     private static boolean isBoss(LivingEntity e) {
@@ -585,10 +597,13 @@ public final class Blessings {
             playerWasHurt(level, p, event.getSource());
             return;
         }
-        if (!(event.getSource().getEntity() instanceof ServerPlayer p) || !isHorde(hurt)) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer p) || !(hurt instanceof Mob mob)) {
             return;
         }
-        Mob mob = (Mob) hurt;
+        boolean horde = isHorde(mob);
+        if (!horde && !com.jrpetty.aztecabyss.maze.Griever.isGriever(mob)) {
+            return;
+        }
         float dealt = event.getNewDamage();
         boolean killed = mob.isDeadOrDying();
         boolean fresh = markedAt == level.getGameTime() && !echoing;
@@ -601,7 +616,7 @@ public final class Blessings {
         CombatFeed.hit(p, mob, dealt, (wasCrit ? CombatFeedPayload.CRIT : 0)
                 | (killed ? CombatFeedPayload.KILL : 0) | (echoing ? CombatFeedPayload.ECHO : 0)
                 | (wasHead ? CombatFeedPayload.HEAD : 0));
-        if (echoing) {
+        if (echoing || !horde) {
             return;
         }
         Held h = HELD.get(p.getUUID());

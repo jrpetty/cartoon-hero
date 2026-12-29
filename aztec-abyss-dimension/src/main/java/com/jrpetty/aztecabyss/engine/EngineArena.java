@@ -640,6 +640,9 @@ public final class EngineArena {
     public static void onLeftDimension(ServerPlayer player) {
         if (current != null) {
             current.bar.removePlayer(player);
+            if (current.participants.contains(player.getUUID())) {
+                com.jrpetty.aztecabyss.blessing.Blessings.clear(player);
+            }
         }
     }
 
@@ -741,9 +744,23 @@ public final class EngineArena {
             current.bar.setName(Component.literal("§6" + rules.id));
             Script.fire(current, level, rules.id, "run_start", player);
         } else {
-            current.beginRound(1);
+            current.openRounds();
         }
         return null;
+    }
+
+    /**
+     * Round one - at once, unless this map deals in blessings. Then there is a
+     * breather in front of it, because the first choice of the run should not
+     * have to be made with something chewing on you.
+     */
+    private void openRounds() {
+        if (rules.blessings) {
+            round = 0;
+            breather = Math.max(100, breatherFor(1));
+        } else {
+            beginRound(1);
+        }
     }
 
     /**
@@ -810,6 +827,9 @@ public final class EngineArena {
             c.set(player, c.start());
         }
         giveKit(player);
+        if (rules.blessings) {
+            com.jrpetty.aztecabyss.blessing.Blessings.begin(player);
+        }
         // Somebody arriving is a thing a map may want to react to - a lobby
         // greeting, a team assignment, a headcount that opens the gate. The
         // engine knew it had happened and told nobody.
@@ -844,6 +864,9 @@ public final class EngineArena {
         }
         EnginePowerUps.clearDrops(current.level, current.bounds);
         current.restoreWorld();
+        for (ServerPlayer p : current.players()) {
+            com.jrpetty.aztecabyss.blessing.Blessings.clear(p);
+        }
         // Anybody watching goes back to being able to play. Spectator is a state
         // this class puts people into, so it is this class's job to take them
         // out of it - a run that ends leaving somebody unable to touch anything
@@ -1053,6 +1076,7 @@ public final class EngineArena {
                 continue;
             }
             fallen.add(p.getUUID());
+            com.jrpetty.aztecabyss.blessing.Blessings.clear(p);
             spectate(p);
             bar.removePlayer(p);
         }
@@ -1084,6 +1108,11 @@ public final class EngineArena {
         }
         elapsed++;
         phaseTicks++;
+        if (rules.blessings) {
+            for (ServerPlayer p : present) {
+                com.jrpetty.aztecabyss.blessing.Blessings.tick(level, p, round);
+            }
+        }
 
         refreshBars(present);
         tickDowned(present);
@@ -1142,6 +1171,11 @@ public final class EngineArena {
 
         if (breather > 0) {
             tickExtraction(present);
+            if (breather <= 60 && rules.blessings
+                    && present.stream().anyMatch(com.jrpetty.aztecabyss.blessing.Blessings::choosing)) {
+                bar.setName(Component.literal("§6The gods are waiting for an answer"));
+                return;
+            }
             breather--;
             // The bar is the only place a player reliably looks, so it is where
             // the way out gets advertised - an extraction nobody knows about is
@@ -1284,7 +1318,7 @@ public final class EngineArena {
             bar.setName(Component.literal("§6" + rules.id));
             Script.fire(this, level, rules.id, "run_start", present.isEmpty() ? null : present.get(0));
         } else {
-            beginRound(1);
+            openRounds();
         }
     }
 
@@ -1415,8 +1449,18 @@ public final class EngineArena {
             stop(false);
             return;
         }
+        boolean hard = special != null;
+        boolean boss = false;
+        for (Marker b : bossPoints) {
+            int every = Math.max(0, b.intArg("every", 10));
+            boss |= every != 0 && round % every == 0;
+        }
         for (ServerPlayer p : players()) {
             awardXp(p, rules.xpPerRound);
+            if (rules.blessings) {
+                com.jrpetty.aztecabyss.blessing.Blessings.onRoundCleared(p);
+                com.jrpetty.aztecabyss.blessing.Blessings.offer(p, hard, boss);
+            }
         }
         Script.fire(this, level, rules.id, "round_end", null);
         breather = Math.max(1, breatherFor(round));

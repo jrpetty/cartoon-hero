@@ -2,6 +2,7 @@
   "_comment": "A finite twenty-round survival with a points economy. The closest thing to a stock game, and the one to copy first.",
   "title": "Classic Hold",
   "blurb": "Twenty rounds of the stock game \u2014 the horde, the points, the door prices. The one to learn on.",
+  "blessings": true,
   "rounds": {
     "mode": "finite",
     "final_round": 20,

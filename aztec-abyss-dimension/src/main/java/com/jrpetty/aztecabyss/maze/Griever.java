@@ -1,6 +1,7 @@
 package com.jrpetty.aztecabyss.maze;
 
 import com.jrpetty.aztecabyss.config.AbyssConfig;
+import com.jrpetty.aztecabyss.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -171,7 +172,7 @@ public final class Griever {
         perceived(level, mob);
         level.addFreshEntity(mob);
 
-        level.playSound(null, spot, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 1.4F, 0.55F);
+        level.playSound(null, spot, ModSounds.GRIEVER_ROAR.get(), SoundSource.HOSTILE, 1.6F, 1.0F);
     }
 
     /**
@@ -411,7 +412,7 @@ public final class Griever {
         }
 
         BlockPos at = mob.blockPosition();
-        level.playSound(null, at, SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 2.0F, 0.45F);
+        level.playSound(null, at, ModSounds.GRIEVER_ROAR.get(), SoundSource.HOSTILE, 2.2F, 0.72F);
         level.playSound(null, at, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 1.2F, 1.4F);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.SCULK_CHARGE_POP,
                 mob.getX(), mob.getY() + 1.0, mob.getZ(), 90, 0.9, 0.9, 0.9, 0.3);
@@ -524,6 +525,9 @@ public final class Griever {
         mob.getPersistentData().putBoolean(TAG, true);
         mob.setPersistenceRequired();
         mob.setCustomName(Component.literal("§4§lGRIEVER"));
+        // None of a spider's noises: it has its own, and its feet are heard by
+        // the client in time with the legs that are making them.
+        mob.setSilent(true);
         mob.setCustomNameVisible(false);
 
         // One pack, three silhouettes. Half are the standard; a quarter are
@@ -600,6 +604,8 @@ public final class Griever {
 
     /** Cleans a dead Griever off the colour team so the scoreboard stays tidy. */
     public static void onDeath(ServerLevel level, Mob mob) {
+        level.playSound(null, mob.blockPosition(), ModSounds.GRIEVER_DEATH.get(), SoundSource.HOSTILE,
+                1.6F, 1.15F - mob.getScale() * 0.07F);
         level.getScoreboard().removePlayerFromTeam(mob.getStringUUID());
     }
 
@@ -647,8 +653,8 @@ public final class Griever {
             }
             g.teleportTo(x + 0.5, MazeData.FLOOR_Y + 1, z + 0.5);
             g.setTarget(null);
-            level.playSound(null, g.blockPosition(), SoundEvents.WARDEN_ANGRY,
-                    SoundSource.HOSTILE, 1.2F, 0.4F);
+            level.playSound(null, g.blockPosition(), ModSounds.GRIEVER_ROAR.get(),
+                    SoundSource.HOSTILE, 1.0F, 0.85F);
         }
     }
 
@@ -675,7 +681,7 @@ public final class Griever {
             g.teleportTo(den.getX() + 0.5, den.getY() - 6, den.getZ() + 0.5);
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
                     den.getX() + 0.5, den.getY() + 0.5, den.getZ() + 0.5, 30, 0.7, 0.9, 0.7, 0.03);
-            level.playSound(null, den, SoundEvents.WARDEN_DEATH, SoundSource.HOSTILE, 1.6F, 0.5F);
+            level.playSound(null, den, ModSounds.GRIEVER_DEATH.get(), SoundSource.HOSTILE, 1.2F, 0.7F);
         }
         for (ServerPlayer p : level.players()) {
             p.displayClientMessage(Component.literal(
@@ -759,8 +765,8 @@ public final class Griever {
                 // one line of action bar.
                 p.displayClientMessage(Component.literal(
                         "§8Something heard you."), true);
-                level.playSound(null, g.blockPosition(), SoundEvents.WARDEN_ANGRY,
-                        SoundSource.HOSTILE, 1.0F, 0.7F);
+                level.playSound(null, g.blockPosition(), ModSounds.GRIEVER_ROAR.get(),
+                        SoundSource.HOSTILE, 1.1F, 1.15F);
                 break;
             }
         }
@@ -853,8 +859,8 @@ public final class Griever {
                 if (target.isAlive()) {
                     // The tell that you shook it: one dry rasp back down the
                     // corridor, and then the scraping gets quieter, not louder.
-                    level.playSound(null, g.blockPosition(), SoundEvents.SPIDER_AMBIENT,
-                            SoundSource.HOSTILE, 1.1F, 0.4F);
+                    level.playSound(null, g.blockPosition(), ModSounds.GRIEVER_IDLE.get(),
+                            SoundSource.HOSTILE, 0.8F, 0.7F);
                 }
             }
             // Nobody to hunt: back to the nearest hole. Aimed at solid ground
@@ -1002,8 +1008,8 @@ public final class Griever {
         // Its tell: a low dry rasp, unlike anything the night uses. You learn
         // to stop and listen before a junction, which is the entire feature.
         if (level.random.nextInt(8) == 0) {
-            level.playSound(null, stalker.blockPosition(), SoundEvents.SPIDER_AMBIENT,
-                    SoundSource.HOSTILE, 1.3F, 0.5F);
+            level.playSound(null, stalker.blockPosition(), ModSounds.GRIEVER_IDLE.get(),
+                    SoundSource.HOSTILE, 1.0F, 0.62F);
         }
     }
 
@@ -1037,14 +1043,11 @@ public final class Griever {
 
     public static void ambience(ServerLevel level, List<Mob> grievers, RandomSource rng) {
         for (Mob g : grievers) {
-            // Always the smoke, sometimes the sound. Without a custom model this
-            // is what a Griever looks like: something the size of a horse boiling
-            // with soot, seen for half a second at the end of a corridor. It reads
-            // at distance, which is where the fear has to happen.
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
-                    g.getX(), g.getY() + 0.9, g.getZ(), 6, 0.5, 0.5, 0.5, 0.01);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL,
-                    g.getX(), g.getY() + 0.4, g.getZ(), 2, 0.4, 0.2, 0.4, 0.01);
+            // A breath of exhaust off its back, and no more than that. It used to
+            // boil with soot because soot was all there was to look at; now it
+            // has a body, and the smoke is only there to say that it is running.
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                    g.getX(), g.getY() + g.getBbHeight() * 0.9, g.getZ(), 3, 0.3, 0.1, 0.3, 0.01);
             // Rain takes the one warning this place gives you. Silencing the
             // approach here rather than deafening the player is the same
             // mechanic without a client mod - and it is honest, because on a wet
@@ -1052,9 +1055,8 @@ public final class Griever {
             if (MazeNight.weather() == MazeNight.Weather.RAIN || rng.nextInt(6) != 0) {
                 continue;
             }
-            level.playSound(null, g.blockPosition(),
-                    rng.nextBoolean() ? SoundEvents.WARDEN_ANGRY : SoundEvents.WARDEN_EMERGE,
-                    SoundSource.HOSTILE, 1.6F, 0.6F + rng.nextFloat() * 0.2F);
+            level.playSound(null, g.blockPosition(), ModSounds.GRIEVER_IDLE.get(),
+                    SoundSource.HOSTILE, 1.6F, 0.9F + rng.nextFloat() * 0.2F);
             // On top of the standard call, each kind adds its own tell - so a
             // listener in the dark knows not just that one is near, but which.
             String kind = g.getPersistentData().getString(KIND);

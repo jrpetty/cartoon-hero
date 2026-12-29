@@ -214,7 +214,7 @@ public final class AbyssEventHandler {
         if (event.getSource().getEntity() instanceof ServerPlayer attacker
                 && RoundManager.game().isParticipant(attacker.getUUID())) {
             RoundManager.provokeMob(mob, attacker, level.getGameTime());
-            float factor = RoundManager.hunterDamageFactor();
+            float factor = RoundManager.hunterDamageFactor(mob);
             if (factor != 1.0F) {
                 event.setAmount(event.getAmount() * factor);
             }

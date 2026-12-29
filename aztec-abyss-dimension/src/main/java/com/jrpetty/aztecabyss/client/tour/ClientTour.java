@@ -82,8 +82,8 @@ public final class ClientTour {
 
     private static final Logger LOG = LogUtils.getLogger();
 
-    /** Thirty-five minutes, then stop whatever is happening and report. */
-    private static final long HARD_LIMIT_MS = 35L * 60L * 1000L;
+    /** Fifty minutes, then stop whatever is happening and report. */
+    private static final long HARD_LIMIT_MS = 50L * 60L * 1000L;
 
     private ClientTour() {
     }
@@ -196,13 +196,56 @@ public final class ClientTour {
                         com.jrpetty.aztecabyss.event.PortalEvents::enterFromPortal))
                 .until(() -> inDimension(AztecAbyssConstants.ABYSS_LEVEL_KEY)
                         && Minecraft.getInstance().screen == null, 2400)
-                .hold(160).shot("10_temple_arrival");
+                .every(3, mc -> closeBlessing(mc)).hold(160).shot("10_temple_arrival");
+        blessing("temple-patron", "14_blessing_patron", 0, sp -> {
+        });
         step("temple-round").until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.getRound() >= 1
                         && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 3600)
                 .hold(220).shot("11_temple_round");
+        step("temple-hits [tour swings]").act(mc -> server("hits", sp -> strike(sp, 3)))
+                .every(5, mc -> server("hits", sp -> strike(sp, 2)))
+                .hold(48).shot("17_temple_combat");
         step("temple-clear [tour kills the wave]").act(mc -> roundCleared = false)
                 .every(20, mc -> killWave())
-                .until(() -> roundCleared, 4800).hold(40);
+                .until(() -> roundCleared, 4800).hold(20);
+        blessing("temple-reward", "15_blessing_reward", 1, sp -> {
+        });
+        // A run's worth of gifts, so the cards, the icons and the recap are
+        // seen the way they look on round ten and not on round two.
+        blessing("temple-legendary [tour is given ten blessings]", "16_blessing_legendary", 0, sp -> {
+            var all = com.jrpetty.aztecabyss.blessing.Blessing.values();
+            for (int i = 0; i < all.length; i += 2) {
+                com.jrpetty.aztecabyss.blessing.Blessings.grant(sp, all[i]);
+            }
+            com.jrpetty.aztecabyss.blessing.Blessings.offer(sp, true, true);
+        });
+
+        // ---- Omens: the same view, under each of them ---------------------------
+        omen("omen-blood-moon", com.jrpetty.aztecabyss.round.Omen.BLOOD_MOON, "18_omen_blood_moon");
+        omen("omen-titans", com.jrpetty.aztecabyss.round.Omen.TITANS, "18_omen_titans");
+        omen("omen-swarm", com.jrpetty.aztecabyss.round.Omen.SWARM, "18_omen_swarm");
+        omen("omen-volatile", com.jrpetty.aztecabyss.round.Omen.VOLATILE, "18_omen_volatile");
+        omen("omen-totality", com.jrpetty.aztecabyss.round.Omen.TOTALITY, "18_omen_totality");
+        omen("omen-fog", com.jrpetty.aztecabyss.round.Omen.FOG, "18_omen_fog");
+
+        // ---- The Warlord ---------------------------------------------------------
+        boss("warlord", 10, "19_warlord");
+        step("warlord-falls [tour kills it]").act(mc -> roundCleared = false)
+                .every(20, mc -> killWave())
+                .until(() -> roundCleared, 2400).hold(12).shot("19_warlord_falls");
+        step("temple-art [tour flies]").every(3, mc -> closeBlessing(mc)).act(mc -> {
+                    mc.options.hideGui = true;
+                    mc.options.renderDistance().set(12);
+                    server("art", sp -> {
+                        sp.setGameMode(GameType.SPECTATOR);
+                        look(sp, 0.5, 78.0, 58.0, 180.0F, 2.0F);
+                    });
+                }).hold(260).shot("a0_art_temple");
+        step("temple-art-done").act(mc -> {
+                    mc.options.hideGui = false;
+                    mc.options.renderDistance().set(6);
+                    server("art-done", sp -> sp.setGameMode(GameType.SURVIVAL));
+                }).hold(10);
         step("temple-glyph").act(mc -> server("glyph", sp -> {
                     // Standing on the floor six blocks south of the glyph, not
                     // in it: the glyph is the floor block itself, and the first
@@ -210,11 +253,12 @@ public final class ClientTour {
                     var g = com.jrpetty.aztecabyss.round.RoundManager.game().getMap().extraction();
                     look(sp, g.getX() + 0.5, g.getY() + 1, g.getZ() + 6.5, 180.0F, 28.0F);
                 }))
-                .hold(80).shot("12_temple_between_rounds");
+                .every(3, mc -> closeBlessing(mc)).hold(80).shot("12_temple_between_rounds");
         step("temple-extract").act(mc -> server("extract", sp -> {
                     var g = com.jrpetty.aztecabyss.round.RoundManager.game().getMap().extraction();
                     look(sp, g.getX() + 0.5, g.getY() + 0.1, g.getZ() + 0.5, sp.getYRot(), 20.0F);
                 }))
+                .every(3, mc -> closeBlessing(mc))
                 .until(() -> screenIs("RunRecapScreen"), 1600).hold(40).shot("13_temple_recap");
         step("recap-close").act(mc -> mc.setScreen(null)).hold(40);
 
@@ -227,10 +271,30 @@ public final class ClientTour {
                         com.jrpetty.aztecabyss.event.PortalEvents::enterFromPortal))
                 .until(() -> inDimension(AztecAbyssConstants.ABYSS_LEVEL_KEY)
                         && Minecraft.getInstance().screen == null, 2400)
-                .hold(160).shot("20_bridge_arrival");
+                .every(3, mc -> closeBlessing(mc)).hold(160).shot("20_bridge_arrival");
+        blessing("bridge-patron", "26_blessing_bridge", 2, sp -> {
+        });
         step("bridge-round").until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.getRound() >= 1
                         && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 3600)
                 .hold(300).shot("21_bridge_round");
+        boss("devourer", com.jrpetty.aztecabyss.config.AbyssConfig.MAX_ROUND.get(), "27_devourer");
+        step("bridge-art [tour flies]").act(mc -> {
+                    mc.options.hideGui = true;
+                    mc.options.renderDistance().set(12);
+                    server("art", sp -> {
+                        sp.setGameMode(GameType.SPECTATOR);
+                        look(sp, com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5, 84.0, 62.0, 180.0F, 9.0F);
+                    });
+                }).hold(260).shot("a1_art_bridge");
+        step("bridge-art-done").act(mc -> {
+                    mc.options.hideGui = false;
+                    mc.options.renderDistance().set(6);
+                    server("art-done", sp -> {
+                        sp.setGameMode(GameType.SURVIVAL);
+                        var a = com.jrpetty.aztecabyss.worldgen.ArenaMap.BRIDGE.arrival();
+                        look(sp, a.getX() + 0.5, a.getY(), a.getZ() - 0.5, 180.0F, 0.0F);
+                    });
+                }).hold(20);
         step("bridge-death [tour dies on purpose]").act(mc -> {
                     guard = false;
                     server("die", sp -> {
@@ -514,6 +578,110 @@ public final class ClientTour {
             mc.resizeDisplay();
         }).hold(20);
         step("end").act(mc -> mc.setScreen(null)).hold(20);
+    }
+
+    /** Closes a card screen that opened over something else the tour is photographing. */
+    private static void closeBlessing(Minecraft mc) {
+        if (mc.screen instanceof com.jrpetty.aztecabyss.client.BlessingScreen s) {
+            s.onClose();
+        }
+    }
+
+    /**
+     * One choice, made the way a player makes it: the key opens the cards, the
+     * cards are photographed once dealt, a number takes one, and the step only
+     * passes when the server has said that it is held.
+     *
+     * @param first anything the server should do to set the hand up
+     */
+    private static void blessing(String name, String shot, int card, Consumer<ServerPlayer> first) {
+        step(name).act(mc -> server(name, sp -> {
+                    first.accept(sp);
+                    if (!com.jrpetty.aztecabyss.blessing.Blessings.choosing(sp)) {
+                        com.jrpetty.aztecabyss.blessing.Blessings.offer(sp, false, false);
+                    }
+                }))
+                .every(15, mc -> {
+                    if (mc.screen == null) {
+                        net.minecraft.client.KeyMapping.click(com.jrpetty.aztecabyss.client.ClientSetup.BLESSINGS.getKey());
+                    }
+                })
+                .until(() -> screenIs("BlessingScreen"), 400).hold(90).shot(shot);
+        step(name + "-take").act(mc -> {
+                    if (mc.screen != null) {
+                        mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_1 + card, 0, 0);
+                    }
+                })
+                .until(() -> Minecraft.getInstance().screen == null
+                        && com.jrpetty.aztecabyss.client.ClientBlessings.carrying() > 0, 400).hold(10);
+    }
+
+    /** Starts a round under an omen and stands where the temple, the sky and the horde are all in view. */
+    private static void omen(String name, com.jrpetty.aztecabyss.round.Omen omen, String shot) {
+        step(name + " [tour skips ahead]").act(mc -> server(name, sp -> {
+                    com.jrpetty.aztecabyss.round.RoundManager.jumpTo(sp.serverLevel(), 6, omen);
+                    look(sp, 0.5, 65.0, 44.5, 180.0F, -14.0F);
+                }))
+                .every(3, mc -> closeBlessing(mc))
+                .until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.getOmen() == omen, 200)
+                .hold(190).shot(shot);
+    }
+
+    /** A boss: held still for its portrait, then let go and photographed doing what it does. */
+    private static void boss(String name, int round, String shot) {
+        step(name + " [tour skips ahead]").act(mc -> server(name, sp ->
+                        com.jrpetty.aztecabyss.round.RoundManager.jumpTo(sp.serverLevel(), round,
+                                com.jrpetty.aztecabyss.round.Omen.NONE)))
+                .every(3, mc -> closeBlessing(mc))
+                .until(() -> com.jrpetty.aztecabyss.client.ClientAbyssState.isBossRound(), 300).hold(30);
+        step(name + "-portrait").act(mc -> server(name, sp -> face(sp, 7.5, true))).hold(90).shot(shot);
+        step(name + "-fights").act(mc -> server(name, sp -> face(sp, 11.0, false)))
+                .every(6, mc -> server(name, sp -> turnTo(sp)))
+                .hold(150).shot(shot + "_fighting");
+        step(name + "-fights-on").every(6, mc -> server(name, sp -> turnTo(sp)))
+                .hold(70).shot(shot + "_fighting_2");
+    }
+
+    private static net.minecraft.world.entity.Mob findBoss(ServerPlayer sp) {
+        var id = com.jrpetty.aztecabyss.round.RoundManager.game().getBossId();
+        if (id != null && sp.serverLevel().getEntity(id) instanceof net.minecraft.world.entity.Mob m) {
+            return m;
+        }
+        throw new IllegalStateException("no boss on a boss round");
+    }
+
+    private static void face(ServerPlayer sp, double away, boolean still) {
+        var b = findBoss(sp);
+        b.setNoAi(still);
+        b.setYRot(0.0F);
+        b.setYHeadRot(0.0F);
+        b.setYBodyRot(0.0F);
+        look(sp, b.getX(), b.getY(), b.getZ() + away, 180.0F, still ? -10.0F : 0.0F);
+    }
+
+    private static void turnTo(ServerPlayer sp) {
+        var b = findBoss(sp);
+        double dx = b.getX() - sp.getX();
+        double dz = b.getZ() - sp.getZ();
+        double dy = b.getY() + b.getBbHeight() * 0.6 - sp.getEyeY();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        sp.teleportTo(sp.serverLevel(), sp.getX(), sp.getY(), sp.getZ(), java.util.Set.of(), yaw, pitch);
+    }
+
+    /** Brings a few of the horde in front of the camera and hits them the ordinary way. */
+    private static void strike(ServerPlayer sp, int n) {
+        ServerLevel level = sp.serverLevel();
+        var mobs = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                com.jrpetty.aztecabyss.round.RoundManager.game().getMap().bounds(),
+                m -> m.isAlive() && m.getPersistentData().getBoolean("aztecabyss_wave_mob"));
+        var ahead = sp.getLookAngle();
+        for (int i = 0; i < Math.min(n, mobs.size()); i++) {
+            var m = mobs.get(i);
+            m.teleportTo(sp.getX() + ahead.x * 4.5 + (i - (n - 1) / 2.0) * 1.8, sp.getY(), sp.getZ() + ahead.z * 4.5);
+            m.invulnerableTime = 0;
+            m.hurt(sp.damageSources().playerAttack(sp), 7.0F + i * 6.0F);
+        }
     }
 
     /**

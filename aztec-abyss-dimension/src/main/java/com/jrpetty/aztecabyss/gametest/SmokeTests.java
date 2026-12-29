@@ -1,6 +1,8 @@
 package com.jrpetty.aztecabyss.gametest;
 
 import com.jrpetty.aztecabyss.AztecAbyssConstants;
+import com.jrpetty.aztecabyss.blessing.Blessing;
+import com.jrpetty.aztecabyss.blessing.God;
 import com.jrpetty.aztecabyss.engine.MapScan;
 import com.jrpetty.aztecabyss.engine.Ruleset;
 import com.jrpetty.aztecabyss.engine.RulesetLoader;
@@ -8,11 +10,17 @@ import com.jrpetty.aztecabyss.engine.Script;
 import com.jrpetty.aztecabyss.maze.GrieverHoles;
 import com.jrpetty.aztecabyss.maze.MazeBuilder;
 import com.jrpetty.aztecabyss.maze.MazeData;
+import com.jrpetty.aztecabyss.network.AbyssStatePayload;
+import com.jrpetty.aztecabyss.network.BlessingOfferPayload;
+import com.jrpetty.aztecabyss.network.BlessingStatePayload;
+import com.jrpetty.aztecabyss.network.CombatFeedPayload;
+import com.jrpetty.aztecabyss.network.CuePayload;
 import com.jrpetty.aztecabyss.network.LeaderboardPayload;
 import com.jrpetty.aztecabyss.network.MazeHubPayload;
 import com.jrpetty.aztecabyss.network.MazeInductionPayload;
 import com.jrpetty.aztecabyss.network.OpenMapPickerPayload;
 import com.jrpetty.aztecabyss.network.TradeBoardPayload;
+import com.jrpetty.aztecabyss.round.Omen;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -233,6 +241,105 @@ public final class SmokeTests {
             return;
         }
         helper.succeed();
+    }
+
+    /** The round's messages: the packed ones above all, where a wrong shift is silent. */
+    @GameTest(template = EMPTY)
+    public static void runPayloadsRoundTrip(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        var access = helper.getLevel().registryAccess();
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
+
+        BlessingOfferPayload offer = new BlessingOfferPayload(List.of(1, 90, 191), 2, 700, true);
+        BlessingOfferPayload.STREAM_CODEC.encode(buf, offer);
+        if (!BlessingOfferPayload.STREAM_CODEC.decode(buf).equals(offer)) {
+            problems.add("BlessingOfferPayload did not round-trip");
+        }
+        BlessingStatePayload state = new BlessingStatePayload(List.of(9, 18), true);
+        BlessingStatePayload.STREAM_CODEC.encode(buf, state);
+        if (!BlessingStatePayload.STREAM_CODEC.decode(buf).equals(state)) {
+            problems.add("BlessingStatePayload did not round-trip");
+        }
+
+        for (float strength : new float[]{0.0F, 0.35F, 1.0F}) {
+            CuePayload cue = new CuePayload(CuePayload.BOSS_WINDUP, -1, 2000.5, 71.0, -49.5, strength, 34);
+            CuePayload.STREAM_CODEC.encode(buf, cue);
+            CuePayload back = CuePayload.STREAM_CODEC.decode(buf);
+            if (!back.equals(cue) || back.ticks() != 34 || Math.abs(back.strength() - strength) > 0.01F) {
+                problems.add("CuePayload lost something at strength " + strength + ": " + back.strength() + ", " + back.ticks());
+            }
+        }
+
+        for (float damage : new float[]{0.25F, 7.5F, 1024.0F, 50_000.0F}) {
+            int packed = CombatFeedPayload.pack(damage, CombatFeedPayload.CRIT | CombatFeedPayload.BOSS);
+            if (CombatFeedPayload.damage(packed) != damage
+                    || CombatFeedPayload.flags(packed) != (CombatFeedPayload.CRIT | CombatFeedPayload.BOSS)) {
+                problems.add("a hit of " + damage + " reads back as " + CombatFeedPayload.damage(packed));
+            }
+        }
+        // A one-shot from the tour, or a mod with silly numbers, must clamp and not wrap.
+        if (CombatFeedPayload.damage(CombatFeedPayload.pack(Float.MAX_VALUE, 0)) < 900.0F) {
+            problems.add("an enormous hit wrapped round to a small one");
+        }
+
+        for (Omen omen : Omen.values()) {
+            for (boolean boss : new boolean[]{false, true}) {
+                AbyssStatePayload p = new AbyssStatePayload(true, 7, false, 12, 3,
+                        AbyssStatePayload.pack(3, 4, 1, boss, omen.ordinal()));
+                if (p.boss() != boss || Omen.byId(p.omen()) != omen || p.playersUp() != 3
+                        || p.playersTotal() != 4 || p.mapOrdinal() != 1) {
+                    problems.add("the HUD's packed word confuses " + omen + " / boss " + boss);
+                }
+            }
+        }
+        finish(helper, problems);
+    }
+
+    /** Every card can be printed at every rank, and every omen can be rolled and drawn. */
+    @GameTest(template = EMPTY)
+    public static void blessingsAndOmensAreWhole(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        for (Blessing b : Blessing.values()) {
+            if (b.maxRank() < 1 || b.maxRank() > 7) {
+                problems.add(b + " has " + b.maxRank() + " ranks; a card travels with three bits for it");
+            }
+            for (int r = 1; r <= b.maxRank(); r++) {
+                String text = b.text(r);
+                if (text == null || text.isBlank()) {
+                    problems.add(b + " says nothing at rank " + r);
+                } else if (text.length() > 150) {
+                    problems.add(b + " runs off its card at rank " + r + ": " + text.length() + " letters");
+                }
+            }
+            if (Blessing.byId(b.ordinal()) != b) {
+                problems.add(b + " does not come back from its own number");
+            }
+        }
+        for (God g : God.values()) {
+            int ranks = 0;
+            for (Blessing b : Blessing.values()) {
+                ranks += b.god() == g ? b.maxRank() : 0;
+            }
+            if (ranks < God.DEVOTION) {
+                problems.add(g + " has " + ranks + " ranks to give and asks " + God.DEVOTION + " for devotion");
+            }
+        }
+        var rng = net.minecraft.util.RandomSource.create(5L);
+        java.util.Set<Omen> seen = java.util.EnumSet.noneOf(Omen.class);
+        Omen last = Omen.NONE;
+        for (int i = 0; i < 400; i++) {
+            Omen o = Omen.roll(rng, 12, last);
+            if (o == last) {
+                problems.add(o + " fell twice running");
+                break;
+            }
+            seen.add(o);
+            last = o;
+        }
+        if (seen.size() != Omen.values().length - 1 || seen.contains(Omen.NONE)) {
+            problems.add("four hundred omens only ever came up " + seen);
+        }
+        finish(helper, problems);
     }
 
     private static void finish(GameTestHelper helper, List<String> problems) {

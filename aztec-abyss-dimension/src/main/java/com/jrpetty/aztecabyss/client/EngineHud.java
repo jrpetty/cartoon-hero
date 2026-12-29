@@ -60,10 +60,12 @@ public final class EngineHud {
         if (mc.player == null || mc.options.hideGui || !showing() || !ClientAbyssState.isHudVisible()) {
             return;
         }
-        draw(event.getGuiGraphics(), mc.font, shown);
+        int under = draw(event.getGuiGraphics(), mc.font, shown);
+        ClientBlessings.drawHeld(event.getGuiGraphics(), mc.font, 8, under + 5, mc.player.tickCount);
     }
 
-    private static void draw(GuiGraphics g, Font font, EngineHudPayload hud) {
+    /** @return the y of its bottom edge */
+    private static int draw(GuiGraphics g, Font font, EngineHudPayload hud) {
         int x = 8;
         int y = 8;
         int w = 156;
@@ -96,5 +98,6 @@ public final class EngineHud {
             g.drawString(font, font.plainSubstrByWidth(line, w - 14), tx, ty, UiKit.TEXT, true);
             ty += 11;
         }
+        return y + h;
     }
 }

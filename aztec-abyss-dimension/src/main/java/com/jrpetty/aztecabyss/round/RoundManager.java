@@ -524,9 +524,22 @@ public final class RoundManager {
         mob.setHealth(mob.getMaxHealth());
     }
 
-    /** What a hunter's blow is multiplied by under the round's omen. */
-    public static float hunterDamageFactor() {
-        return game.getOmen() == Omen.TOTALITY ? 1.25F : 1.0F;
+    /**
+     * What a hunter's blow is multiplied by, against this mob, right now.
+     *
+     * <p>Two things. Under Totality both sides hit harder. And a boss is as
+     * tough as the squad in front of it: a mob's health stops at 1024 whatever
+     * it is asked for, so past that the only honest way to make four hunters
+     * work for a kill is for each of their blows to count for less. The health
+     * bar and the numbers both show what was really done.
+     */
+    public static float hunterDamageFactor(Mob mob) {
+        float f = game.getOmen() == Omen.TOTALITY ? 1.25F : 1.0F;
+        if (mob.getPersistentData().getBoolean("aztecabyss_boss") && !Blessings.exact()) {
+            int squad = Math.max(1, game.getParticipants().size());
+            f /= (isFinaleBoss() ? 1.30F : 1.0F) * (1.0F + 0.55F * (squad - 1));
+        }
+        return f;
     }
 
     /** A body about to go off: where, when, and on whose account. */
@@ -990,8 +1003,9 @@ public final class RoundManager {
 
         // Explicit, hand-tuned stat line rather than the generic wave scaling: a
         // huge but not interminable health pool, brutal hits, unshakable footing.
-        double hp = finale ? 400.0 + round * 30.0   // Warden ~1000 at round 20
-                           : 350.0 + round * 20.0;  // Warlord ~550 at round 10
+        // Set against hunters who have been given a blessing a round to get here.
+        double hp = Math.min(1024.0, finale ? 424.0 + round * 30.0   // 1024, the most a mob can have, at round 20
+                                            : 440.0 + round * 26.0); // ~700 at round 10
         setAttribute(boss, Attributes.MAX_HEALTH, hp);
         scaleAttribute(boss, Attributes.ATTACK_DAMAGE, 1.0 + round * AbyssConfig.DAMAGE_SCALE_PER_ROUND.get());
         setAttribute(boss, Attributes.KNOCKBACK_RESISTANCE, 1.0);

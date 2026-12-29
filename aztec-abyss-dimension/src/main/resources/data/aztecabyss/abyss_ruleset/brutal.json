@@ -2,6 +2,7 @@
   "_comment": "Endless, with the Director on. Difficulty tracks how the squad is actually doing rather than what round it is, so this stays a fight for good players and a survivable one for the rest.",
   "title": "No Last Round",
   "blurb": "Endless, and the Director is watching how you are actually doing \u2014 a fight for the good, survivable for the rest.",
+  "blessings": true,
   "rounds": {
     "mode": "endless",
     "base_count": 10,

@@ -132,6 +132,12 @@ public final class Ruleset {
     public final double damagePerRound;
     public final double damageCap;
 
+    /**
+     * Whether each player is offered a blessing on arrival and after every
+     * round, exactly as in the Temple. Off unless a ruleset asks: a map about
+     * keys or flags has no use for a god of thunder.
+     */
+    public final boolean blessings;
     public final int breatherStart;
     public final int breatherMin;
     public final int breatherTightenBy;
@@ -331,6 +337,7 @@ public final class Ruleset {
         this.healthExponent = b.healthExponent;
         this.damagePerRound = b.damagePerRound;
         this.damageCap = b.damageCap;
+        this.blessings = b.blessings;
         this.breatherStart = b.breatherStart;
         this.breatherMin = b.breatherMin;
         this.breatherTightenBy = b.breatherTightenBy;
@@ -415,6 +422,7 @@ public final class Ruleset {
         boolean stripInventory = false;
         int powerupChance = 0;
         boolean downedEnabled = false;
+        boolean blessings = false;
         int bleedoutSeconds = 30;
         int reviveSeconds = 5;
         double reviveRange = 3.0;
@@ -461,7 +469,8 @@ public final class Ruleset {
                 "rounds", "economy", "mobs", "currencies", "director", "script", "powerups",
                 "downed", "special_rounds", "pools", "respawn", "kit", "border", "spawns",
                 "lobby", "progression", "skills", "items", "classes", "waves", "functions",
-                "title", "blurb");
+                "title", "blurb", "blessings");
+        b.blessings = bool(root, "blessings", false);
         b.title = str(root, "title", "");
         b.blurb = str(root, "blurb", "");
         checkKeys(obj(root, "border"), "border", b.warnings,

@@ -94,6 +94,11 @@ public final class ClientBlessings {
         return out;
     }
 
+    /** How many different blessings are held, for the client tour. */
+    public static int carrying() {
+        return held.size();
+    }
+
     static List<Rank> held() {
         return held;
     }

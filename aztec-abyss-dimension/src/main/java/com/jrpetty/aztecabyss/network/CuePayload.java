@@ -17,8 +17,7 @@ import net.minecraft.resources.ResourceLocation;
  *
  * @param cue      one of the constants below
  * @param entityId whose moment it is, or -1 for nobody's
- * @param strength how hard, 0 to 1 and a little over
- * @param ticks    how long the thing it announces takes
+ * @param packed   how hard it hits, in hundredths, under how many ticks it lasts; see {@link #strength} and {@link #ticks}
  */
 public record CuePayload(int cue, int entityId, float x, float y, float z, int packed)
         implements CustomPacketPayload {

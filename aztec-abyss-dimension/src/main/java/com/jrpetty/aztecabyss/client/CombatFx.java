@@ -253,7 +253,7 @@ public final class CombatFx {
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || !ClientAbyssState.isHudVisible()) {
+        if (mc.player == null || mc.options.hideGui) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
