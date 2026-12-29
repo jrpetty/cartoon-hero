@@ -125,6 +125,8 @@ public final class MazeRuntime {
         BARS.clear();
         MazeRuns.clearAll();
         MazeSting.clearAll();
+        MazeJobs.clearCarried();
+        MazeJobs.clearCures();
     }
 
     /** Which day of this game it is, from zero. */

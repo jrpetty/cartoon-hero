@@ -150,7 +150,7 @@ public final class MazeHud {
         boolean stung = s.stings() > 0 || s.changingSeconds() >= 0;
         boolean load = s.carrying() > 0 || s.runSeconds() >= 0;
         int rows = 5 + (stung ? 1 : 0) + (load ? 1 : 0) + 1;
-        int h = 8 + rows * 11 + 4;
+        int h = 7 + rows * 11 + 1;
 
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 1, EDGE);

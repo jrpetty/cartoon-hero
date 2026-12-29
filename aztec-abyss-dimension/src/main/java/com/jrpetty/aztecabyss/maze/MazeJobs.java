@@ -356,6 +356,11 @@ public final class MazeJobs extends SavedData {
         CARRIED.clear();
     }
 
+    /** Days start again from nought in a new game, so a cure spent in the last one would count against this one. */
+    public static void clearCures() {
+        LAST_CURE.clear();
+    }
+
     /** What the level you just reached actually gives you. */
     public static String perkLine(String job, int level) {
         return switch (job) {
