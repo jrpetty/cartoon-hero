@@ -3,6 +3,8 @@ package com.jrpetty.mobtrumps.client;
 import com.jrpetty.mobtrumps.game.CardLore;
 import com.jrpetty.mobtrumps.game.Ability;
 import com.jrpetty.mobtrumps.game.MobCard;
+import com.jrpetty.mobtrumps.game.MobCards;
+import com.jrpetty.mobtrumps.game.Stat;
 import com.jrpetty.mobtrumps.game.Tier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -157,7 +159,12 @@ public class MobCardScreen extends Screen {
             CardRenderer.emblem(g, ability, x + 2, y + 2, 0xFFFFFFFF);
             g.drawString(font, ability.label, x + 18, y + 3, 0xFFFFD54A, false);
         }
-        y = text(g, ability.text, x, y + 16, room, 0xFFE4ECE6, false) + 5;
+        y = text(g, ability.text, x, y + 16, room, 0xFFE4ECE6, false) + 2;
+        MobCard played = card.upgraded(ClientCollection.displayLevel(card.id(), foil));
+        Stat best = MobCards.bestPick(played);
+        y = text(g, "Best pick: " + best.label + " " + played.stat(best) + ", wins about "
+                + Math.round(MobCards.winOdds(best, played.stat(best)) * 100) + "% of the time",
+                x, y, room, 0xFF9BE7B0, false) + 5;
 
         // how many of this mob you've collected + milestone / upgrade progress
         int have = ClientCollection.killCount(card.id());

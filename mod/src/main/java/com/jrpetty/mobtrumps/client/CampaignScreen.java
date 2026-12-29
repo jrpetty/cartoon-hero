@@ -49,6 +49,7 @@ public class CampaignScreen extends Screen {
     private int scroll;
     private int briefScroll;
     private int briefContentH;
+    private int lift;
     private int listX, listY, listH, panelX, panelW;
     private int[] beginRect = {0, 0, 0, 0};
 
@@ -73,7 +74,8 @@ public class CampaignScreen extends Screen {
     protected void init() {
         super.init();
         listX = Math.max(PAD, (width - (LIST_W + 300 + PAD)) / 2);
-        listY = 64;
+        lift = height < 270 ? 12 : 0; // a short window needs those lines for the briefing
+        listY = 64 - lift;
         listH = height - listY - 20;
         panelX = listX + LIST_W + PAD;
         panelW = Math.min(340, width - panelX - PAD);
@@ -121,7 +123,7 @@ public class CampaignScreen extends Screen {
         // masthead
         var pose = g.pose();
         pose.pushPose();
-        pose.translate(width / 2f, 20f, 0);
+        pose.translate(width / 2f, 20f - lift, 0);
         pose.scale(2f, 2f, 1f);
         String title = "CAMPAIGN";
         g.drawString(font, title, -font.width(title) / 2, 0, GOLD, true);
@@ -132,17 +134,18 @@ public class CampaignScreen extends Screen {
                 ? done + " of " + CampaignDecks.count() + " missions cleared"
                 : "File " + CampaignDecks.DECK_SIZE + " cards in your Collection Book to begin — "
                         + filed + " / " + CampaignDecks.DECK_SIZE;
-        g.drawCenteredString(font, sub, width / 2, 42, canPlay() ? INK_DIM : 0xFFE0A05A);
+        g.drawCenteredString(font, sub, width / 2, 42 - lift, canPlay() ? INK_DIM : 0xFFE0A05A);
         int barW = Math.min(340, width - 40);
         int barX = width / 2 - barW / 2;
-        g.fill(barX, 54, barX + barW, 57, 0x40000000);
+        int barY = 54 - lift;
+        g.fill(barX, barY, barX + barW, barY + 3, 0x40000000);
         if (canPlay()) {
             if (done > 0) {
-                g.fill(barX, 54, barX + barW * done / CampaignDecks.count(), 57, GOLD);
+                g.fill(barX, barY, barX + barW * done / CampaignDecks.count(), barY + 3, GOLD);
             }
         } else {
             int got = Math.min(filed, CampaignDecks.DECK_SIZE);
-            g.fill(barX, 54, barX + barW * got / CampaignDecks.DECK_SIZE, 57, 0xFFE0A05A);
+            g.fill(barX, barY, barX + barW * got / CampaignDecks.DECK_SIZE, barY + 3, 0xFFE0A05A);
         }
 
         drawRoute(g, mouseX, mouseY, now);
@@ -237,7 +240,7 @@ public class CampaignScreen extends Screen {
         g.fill(x0, listY, x1, panelBottom, 0xCC120E1E);
 
         // --- the mission's own scene, with its name laid over the foot of it --
-        int bannerH = Mth.clamp(listH * 3 / 10, 40, MissionArt.BANNER_H);
+        int bannerH = Mth.clamp(listH * 3 / 10, 38, MissionArt.BANNER_H);
         MissionArt.draw(g, m, x0, listY, panelW, bannerH, !unlocked);
         var pose = g.pose();
         pose.pushPose();

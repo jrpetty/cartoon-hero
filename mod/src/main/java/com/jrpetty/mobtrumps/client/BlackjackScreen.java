@@ -201,7 +201,7 @@ public class BlackjackScreen extends Screen {
 
         int phase = ClientBlackjack.phase();
         boolean live = phase == BlackjackSyncPayload.PHASE_PLAYER;
-        boolean free = ClientBlackjack.fragments() < Blackjack.STAKES[0];
+        boolean free = practice();
         long since = System.currentTimeMillis() - ClientBlackjack.changedAt();
 
         int half = Math.min(310, (width - 34) / 2);
@@ -267,7 +267,7 @@ public class BlackjackScreen extends Screen {
         if (!live && mine.isEmpty()) {
             // an empty table says how the game goes
             int y = cardsTop + 4;
-            for (String line : new String[]{"Call a stat, then a card turns: its number is added to your total.",
+            for (String line : new String[]{"Call a stat, and the next card adds its number to yours.",
                     "Get closer to " + Blackjack.TARGET + " than the dealer — without going over.",
                     "Stand when you like what you have."}) {
                 for (var part : font.split(Component.literal(line), Math.min(300, width - 40))) {
@@ -286,7 +286,7 @@ public class BlackjackScreen extends Screen {
         int listX1 = listX0 + listW;
         int colW = (listW - (statCols - 1) * 4) / statCols;
         int listY = Math.max(cardsBottom + 14, height - 20 - statRows * rowH - 21);
-        g.drawString(font, live ? "CALL A STAT" : free ? "PRESS DEAL — THIS ONE IS FREE" : "NAME YOUR WAGER, THEN DEAL",
+        g.drawString(font, live ? "CALL A STAT" : free ? "THE SIX STATS YOU CAN CALL" : "NAME YOUR WAGER, THEN DEAL",
                 listX0, listY - 11, GOLD, false);
         hovered = -1;
         for (Stat stat : Stat.values()) {
@@ -323,9 +323,10 @@ public class BlackjackScreen extends Screen {
             // the wager, then DEAL. Chips rather than a typed number: the odds do
             // not change with the size of the bet, only the swing, so the choice
             // is how big a swing you want and six rungs say that clearly.
-            int chips = Blackjack.STAKES.length;
-            int dealW = 62;
-            int chipW = Math.max(16, (listW - dealW - 6 - (chips - 1) * 2) / chips);
+            int chips = free ? 0 : Blackjack.STAKES.length; // nothing to bet, nothing to choose
+            java.util.Arrays.fill(stakeRects, null);
+            int dealW = free ? listW : 62;
+            int chipW = Math.max(16, (listW - dealW - 6 - (chips - 1) * 2) / Math.max(1, chips));
             for (int i = 0; i < chips; i++) {
                 int cx = listX0 + i * (chipW + 2);
                 stakeRects[i] = new int[]{cx, by, chipW, 15};
@@ -344,8 +345,8 @@ public class BlackjackScreen extends Screen {
                         picked ? GOLD : afford ? INK : 0xFF4E6A5C, false);
             }
             dealRect = new int[]{listX1 - dealW, by, dealW, 15};
-            button(g, dealRect, "DEAL", mouseX, mouseY,
-                    free || ClientBlackjack.fragments() >= ClientBlackjack.stake());
+            button(g, dealRect, free ? "DEAL A FREE HAND" : "DEAL", mouseX, mouseY,
+                    canDeal());
         }
 
         // --- result, once the dealer has finished turning its hand -------------
@@ -495,6 +496,16 @@ public class BlackjackScreen extends Screen {
                 enabled ? INK : 0xFF4E6A5C, false);
     }
 
+    /** Too poor for even the smallest chip, so the table deals a free hand instead. */
+    private static boolean practice() {
+        return ClientBlackjack.fragments() < Blackjack.STAKES[0];
+    }
+
+    /** One rule for the button, the click and the key, so they can never disagree. */
+    private static boolean canDeal() {
+        return practice() || ClientBlackjack.fragments() >= ClientBlackjack.stake();
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
@@ -519,7 +530,7 @@ public class BlackjackScreen extends Screen {
                     }
                 }
                 if (hit(dealRect, mouseX, mouseY)
-                        && ClientBlackjack.fragments() >= ClientBlackjack.stake()) {
+                        && canDeal()) {
                     send(BlackjackActionPayload.deal());
                     click();
                     return true;
@@ -558,7 +569,7 @@ public class BlackjackScreen extends Screen {
                 return true;
             }
         } else if ((key == 257 || key == 335)
-                && ClientBlackjack.fragments() >= ClientBlackjack.stake()) {
+                && canDeal()) {
             send(BlackjackActionPayload.deal());
             click();
             return true;

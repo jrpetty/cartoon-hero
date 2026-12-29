@@ -379,7 +379,7 @@ public final class CampaignManager {
                     + (trophy == null ? "" : " · Trophy: " + trophy.displayName());
             CampaignMission next = CampaignDecks.byIndex(mission.index() + 1);
             String paid = reward.label();
-            run.note2 = (paid.isEmpty() ? "" : "Reward: " + paid + "  ·  ")
+            run.note2 = (paid.isEmpty() ? "" : "Reward: " + paid + "\n")
                     + (next != null ? "Unlocked: " + next.name() : "Every mission is yours");
         } else {
             run.note = flawless && before < FLAWLESS

@@ -47,6 +47,7 @@ final class Robot {
     void section(String name, Body body) {
         log("== " + name);
         try {
+            onClient(m -> m.getToasts().clear()); // the last section's news does not belong in this one's pictures
             body.run();
             log("ok    " + name);
         } catch (Throwable t) {

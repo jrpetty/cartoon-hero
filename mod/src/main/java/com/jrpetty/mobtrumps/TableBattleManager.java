@@ -240,7 +240,7 @@ public final class TableBattleManager {
                 .counts(game.ranked);
         if (game.phase == BattleSyncPayload.FINISHED) {
             view.summary().xp(game.xp).notes(game.ranked
-                    ? "Counts toward your wins and Arena awards"
+                    ? "Counts toward your wins and Arena awards."
                     : "A random deal: practice only — build a deck to play for keeps", "");
         }
         PacketDistributor.sendToPlayer(player, view.build());

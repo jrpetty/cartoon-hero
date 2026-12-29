@@ -205,7 +205,11 @@ public class DeckBuilderScreen extends Screen {
 
         if (hoveredCard != null) {
             Ability ability = Ability.of(hoveredCard);
-            tip(g, "§e" + ability.label + "§r — " + ability.text + ".", mouseX, mouseY);
+            MobCard played = hoveredCard.upgraded(ClientCollection.displayLevel(hoveredCard.id(),
+                    ClientCollection.hasFoil(hoveredCard.id())));
+            Stat best = MobCards.bestPick(played);
+            tip(g, "§e" + ability.label + "§r — " + ability.text + ".\n§aBest pick: " + best.label + " "
+                    + played.stat(best), mouseX, mouseY);
         }
     }
 

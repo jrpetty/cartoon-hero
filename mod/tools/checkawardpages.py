@@ -71,8 +71,22 @@ def group_sizes(path):
     return out
 
 
+def java_list_size(path, start, item):
+    """How many `item`s the initialiser beginning at `start` holds."""
+    src = open(path, encoding="utf-8").read()
+    body = src[src.index(start):]
+    return body[:body.index(";\n")].count(item)
+
+
+def leaf_overflow(n, room, lo, hi):
+    """leafRows() from the Java: how far n rows run past the room they have."""
+    per = (n + 1) // 2 if n * lo > room else n
+    return per * max(lo, min(hi, room // per)) - room
+
+
 def solve_panel(width, height):
     """The book's own scale/plan solve, transcribed from the Java."""
+    global UI
     avail = height - TAB_RESERVE - HINT_RESERVE
     cols, rows, header = PLANS[-1]
     scale = 0.12
@@ -84,6 +98,7 @@ def solve_panel(width, height):
             cols, rows, header = c, r, h
             scale = max(0.12, s)
             break
+    UI = 1.0 if header < 78 else 1.25   # the compact book drops its larger type
     scale = min(scale, ((width - 12 - SPINE - 28) / (2 * cols) - 8) / CARD_W)
     scale = min(scale, (((avail - header - FOOTER_H) / rows) - 8) / CARD_H)
     scale = max(0.08, scale)
@@ -139,8 +154,21 @@ def main():
 
     worst = {}
     checks = 0
+    cats = os.path.join(ROOT, "com/jrpetty/mobtrumps/game/Category.java")
+    lists = {"Sets": (len(re.findall(r"^    [A-Z_]+\(", open(cats, encoding="utf-8").read(), re.M)), 16, 30),
+             "Settings": (java_list_size(BOOK, "SETTINGS = ", "new Setting("), 18, 34)}
+    if min(n for n, _, _ in lists.values()) < 3:
+        print(f"FAIL  could not count the rows of the back pages: {lists}")
+        sys.exit(1)
     for width in list(range(320, 900, 11)) + [1024, 1280, 1920, 2560]:
         for height in list(range(240, 700, 7)) + [720, 1080, 1440]:
+            _, panel_y, _, page_bottom = solve_panel(width, height)
+            room = lg(page_bottom) - (lg(panel_y + 48) + 28)
+            for name, (n, lo, hi) in lists.items():
+                checks += 1
+                over = leaf_overflow(n, room, lo, hi)
+                if over > 0 and over > worst.get(name, (0,))[0]:
+                    worst[name] = (over, width, height, n)
             for name, n in groups.items():
                 # each spread only draws its own slice, so check every slice
                 for start in range(0, max(1, n), per_spread):
@@ -151,12 +179,12 @@ def main():
                         worst[name] = (lost, width, height, on_page)
 
     if worst:
-        print("FAIL  awards are being dropped off the page (invisible and unclaimable):")
+        print("FAIL  rows are falling off the page (Sets and Settings are in pixels, the rest in awards):")
         for name, (lost, w, h, n) in sorted(worst.items()):
             print(f"   {name}: up to {lost} of {n} on a spread lost, worst at {w}x{h}")
         sys.exit(1)
     biggest = max(groups.items(), key=lambda kv: kv[1])
-    print(f"PASS  {checks} window/group combinations: every award is drawn and "
+    print(f"PASS  {checks} window/group combinations: every award, set and setting is drawn and "
           f"clickable (largest group {biggest[0]} at {biggest[1]}).")
 
 

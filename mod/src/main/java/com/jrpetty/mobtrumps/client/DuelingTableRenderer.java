@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -125,7 +126,7 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
         int color = be.winner() == 0 ? GREEN : be.winner() == 1 ? RED : GOLD;
         pose.pushPose();
         // low enough to be in view of somebody looking down at the table
-        pose.translate(0, 0.62, 0);
+        pose.translate(0, 0.6, 0);
         pose.mulPose(entities.cameraOrientation());
         pose.scale(0.01f, -0.01f, 0.01f);
         text(word, -12, be.over() ? GOLD : be.winner() == DuelingTableBlockEntity.WAITING ? 0xFFFFFFFF : color, pose, buffers);
@@ -135,7 +136,8 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
     }
 
     private void text(String s, int y, int color, PoseStack pose, MultiBufferSource buffers) {
-        font.drawInBatch(s, -font.width(s) / 2f, y, color, false, pose.last().pose(), buffers,
-                Font.DisplayMode.NORMAL, 0x60000000, LightTexture.FULL_BRIGHT);
+        // outlined like a glowing sign: a backing panel is drawn over the letters, and dimmed them
+        font.drawInBatch8xOutline(Component.literal(s).getVisualOrderText(), -font.width(s) / 2f, y, color,
+                0xFF10180F, pose.last().pose(), buffers, LightTexture.FULL_BRIGHT);
     }
 }

@@ -106,7 +106,9 @@ public class CollectionBookScreen extends Screen {
     private static final int PROFILE_SPREADS = 2;
     private static final int BACK_SPREADS = AWARD_SPREADS + 2 + PROFILE_SPREADS;
     /** Back pages are drawn through this scale so the text is properly legible. */
-    private static final float UI = 1.25f;
+    private static final float ROOMY_UI = 1.25f;
+    /** A short window needs the room more than it needs bigger letters. */
+    private float ui = ROOMY_UI;
     /** Panel chrome that must be budgeted for: page arrows and numbers inside
      *  the panel, the tab row above it, the hint line below it. */
     private static final int FOOTER_H = 26, TAB_RESERVE = 20, HINT_RESERVE = 22;
@@ -263,6 +265,7 @@ public class CollectionBookScreen extends Screen {
         panelW = 2 * pageW + SPINE + 28;
         panelH = headerH + rows * cellH + FOOTER_H;
         compact = headerH < 78;
+        ui = compact ? 1f : ROOMY_UI;
         int spare = 0;
         if (compact && panelH < avail) {
             // the back pages want every line of a short window; the cards sit in the middle of it
@@ -361,8 +364,8 @@ public class CollectionBookScreen extends Screen {
         return new int[]{panelX, panelY, panelW, panelH};
     }
 
-    private static int lg(int screen) {
-        return Math.round(screen / UI);
+    private int lg(int screen) {
+        return Math.round(screen / ui);
     }
 
     /**
@@ -520,7 +523,7 @@ public class CollectionBookScreen extends Screen {
             int lmy = lg(mouseY);
             var pose = g.pose();
             pose.pushPose();
-            pose.scale(UI, UI, 1f);
+            pose.scale(ui, ui, 1f);
             switch (section) {
                 case AWARDS -> {
                     int[] page = AWARD_PAGES.get(
@@ -631,7 +634,7 @@ public class CollectionBookScreen extends Screen {
                     CardRenderer.KRAFT_DARK);
             g.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h() + 4, bg);
             g.drawString(font, tabLabel(s), tab.x() + tabPad, tab.y() + 3,
-                    on ? CardRenderer.INK : CardRenderer.KRAFT_DARK, false);
+                    on ? CardRenderer.INK : 0xFFFBEFD8, false);
             // a red pip on the Awards tab while anything is waiting to be collected
             if (s == Section.AWARDS && waiting > 0) {
                 g.fill(tab.x() + tab.w() - 5, tab.y() + 1, tab.x() + tab.w() - 1, tab.y() + 5, 0xFFD8452F);
@@ -1135,11 +1138,29 @@ public class CollectionBookScreen extends Screen {
                 "Finish a set and keep one of its mobs as a spawn egg — one choice, forever", null);
 
         Category[] cats = Category.values();
-        int rowH = Math.max(16, Math.min(30, (b[3] - y) / cats.length));
-        for (Category cat : cats) {
-            drawSetRow(g, cat, x0, x1, y, rowH, mouseX, mouseY);
-            y += rowH;
+        int[] rows = leafRows(cats.length, b[3] - y, 16, 30);
+        int w = leafColumn(cats.length, rows, x0, x1);
+        for (int i = 0; i < cats.length; i++) {
+            int x = x0 + i / rows[0] * (w + LEAF_GAP);
+            drawSetRow(g, cats[i], x, x + w, y + i % rows[0] * rows[1], rows[1], mouseX, mouseY);
         }
+    }
+
+    private static final int LEAF_GAP = 10;
+
+    /**
+     * How a back page lays {@code n} rows out: {rows in a column, row height}.
+     * One column while the rows fit at {@code min}, otherwise two. A page that
+     * kept to one ran its last rows off the bottom of the book, where they could
+     * be neither read nor pressed. checkawardpages.py sweeps this.
+     */
+    private static int[] leafRows(int n, int room, int min, int max) {
+        int perColumn = n * min > room ? (n + 1) / 2 : n;
+        return new int[]{perColumn, Math.max(min, Math.min(max, room / perColumn))};
+    }
+
+    private static int leafColumn(int n, int[] rows, int x0, int x1) {
+        return rows[0] < n ? (x1 - x0 - LEAF_GAP) / 2 : x1 - x0;
     }
 
     private void drawSetRow(GuiGraphics g, Category cat, int x0, int x1, int y, int rowH,
@@ -1161,6 +1182,7 @@ public class CollectionBookScreen extends Screen {
 
         // draw the right-hand slot first, so the set name knows what room it has
         int slotLeft = x1 - 2;
+        int ty = rowH < 22 || complete ? y + (rowH - 10) / 2 : y + 2;
         if (pending) {
             String label = "Choose egg";
             int bw = font.width(label) + 10;
@@ -1185,10 +1207,10 @@ public class CollectionBookScreen extends Screen {
             } else {
                 state = have + " / " + members.size() + " collected";
             }
-            g.drawString(font, state, x1 - font.width(state) - 2, y + 2, stateColor, false);
+            g.drawString(font, state, x1 - font.width(state) - 4, ty, stateColor, false);
             slotLeft = x1 - font.width(state) - 8;
         }
-        g.drawString(font, trim(cat.label(), slotLeft - x0 - 11), x0 + 11, y + 2,
+        g.drawString(font, trim(cat.label(), slotLeft - x0 - 11), x0 + 11, ty,
                 complete ? CardRenderer.INK : 0xFF6E6154, false);
 
         if (rowH >= 22 && !complete) {
@@ -1394,13 +1416,13 @@ public class CollectionBookScreen extends Screen {
             ProfileRow row = rows.get(i);
             int ry = y + i * rowH;
             if (row.heading()) {
-                g.drawString(font, row.label(), x, ry, row.color(), false);
+                g.drawString(font, row.label(), x, ry, CardRenderer.onPaper(row.color()), false);
                 g.fill(x, ry + 9, x + w, ry + 10, (row.color() & 0x00FFFFFF) | 0x55000000);
             } else {
                 int valueW = font.width(row.value());
                 g.drawString(font, trim(row.label(), w - valueW - 6), x, ry,
                         CardRenderer.KRAFT_DARK, false);
-                g.drawString(font, row.value(), x + w - valueW, ry, row.color(), false);
+                g.drawString(font, row.value(), x + w - valueW, ry, CardRenderer.onPaper(row.color()), false);
             }
         }
     }
@@ -1413,10 +1435,11 @@ public class CollectionBookScreen extends Screen {
         int y = drawPageHeading(g, x0, x1, b[1], 0xFF3FA7D6, "SETTINGS",
                 "Saved on this computer, for every world — hover a row for the full story", null);
 
-        int rowH = Math.max(18, Math.min(34, (b[3] - y) / SETTINGS.size()));
-        for (Setting s : SETTINGS) {
-            drawSettingRow(g, s, x0, x1, y, rowH, mouseX, mouseY);
-            y += rowH;
+        int[] rows = leafRows(SETTINGS.size(), b[3] - y, 18, 34);
+        int w = leafColumn(SETTINGS.size(), rows, x0, x1);
+        for (int i = 0; i < SETTINGS.size(); i++) {
+            int x = x0 + i / rows[0] * (w + LEAF_GAP);
+            drawSettingRow(g, SETTINGS.get(i), x, x + w, y + i % rows[0] * rows[1], rows[1], mouseX, mouseY);
         }
     }
 
@@ -1453,7 +1476,8 @@ public class CollectionBookScreen extends Screen {
             hoverRect = panelRect();
         }
         g.fill(x0, y, x1, y + rowH - 2, rowHover ? 0x18000000 : 0x0A000000);
-        g.drawString(font, trim(s.label(), bx - x0 - 10), x0 + 4, y + 2, CardRenderer.INK, false);
+        g.drawString(font, trim(s.label(), bx - x0 - 10), x0 + 4, rowH < 24 ? y + (rowH - 10) / 2 : y + 2,
+                CardRenderer.INK, false);
         if (rowH >= 24) {
             g.drawString(font, trim(s.blurb(), bx - x0 - 10), x0 + 4, y + 12, 0xFF9A9083, false);
         }
@@ -1685,8 +1709,8 @@ public class CollectionBookScreen extends Screen {
      */
     private boolean clickHotspots(double mouseX, double mouseY) {
         boolean scaled = section() != Section.CARDS && eggPicker == null;
-        double mx = scaled ? mouseX / UI : mouseX;
-        double my = scaled ? mouseY / UI : mouseY;
+        double mx = scaled ? mouseX / ui : mouseX;
+        double my = scaled ? mouseY / ui : mouseY;
         for (Chip spot : hotspots) {
             if (!spot.hit(mx, my)) continue;
             String key = spot.key();

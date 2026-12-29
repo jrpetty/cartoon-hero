@@ -256,6 +256,10 @@ public class BattleScreen extends Screen {
         drawHeader(g, pvp, opp);
         drawDock(g, L, phase, pvp, mouseX, mouseY, now, elapsed, opp);
 
+        if (phase != BattleSyncPayload.FINISHED && phase != BattleSyncPayload.GAME_OVER
+                && ClientBattle.roundsPlayed() == 0 && ClientBattle.myGames() + ClientBattle.oppGames() == 0) {
+            NoticeToast.newGame();
+        }
         if (phase == BattleSyncPayload.FINISHED || phase == BattleSyncPayload.GAME_OVER) {
             drawResultPanel(g, L, phase, elapsed, pvp, opp);
         } else {
@@ -1698,7 +1702,14 @@ public class BattleScreen extends Screen {
             if (font.width(full) <= PANEL_W - 12 - cx - 10) {
                 r = full; // the rank only when all of it fits
             }
-            rewardChip(g, cx, chipY, fitWidth(r, PANEL_W - 12 - cx - 10), dlt >= 0 ? GOLD : OPP_ACCENT, false);
+            cx = rewardChip(g, cx, chipY, fitWidth(r, PANEL_W - 12 - cx - 10), dlt >= 0 ? GOLD : OPP_ACCENT, false);
+        }
+
+        // anything this game earned waits until the player leaves; say here that it is coming
+        for (var notice : NoticeToast.held()) {
+            if (cx + font.width(notice.title()) + 10 <= PANEL_W - 12) {
+                cx = rewardChip(g, cx, chipY, notice.title(), 0xFF000000 | notice.color(), false);
+            }
         }
 
         // --- the notes: what the result meant ---

@@ -154,6 +154,17 @@ public final class MobCards {
         return ORDINALS.getOrDefault(id.toLowerCase(Locale.ROOT), -1);
     }
 
+    /** The stat this card should be played on: the one most likely to beat a card it cannot see. */
+    public static Stat bestPick(MobCard card) {
+        Stat best = Stat.values()[0];
+        for (Stat stat : Stat.values()) {
+            if (winOdds(stat, card.stat(stat)) > winOdds(best, card.stat(best))) {
+                best = stat;
+            }
+        }
+        return best;
+    }
+
     /**
      * Odds that {@code value} on {@code stat} beats a random card from the whole
      * set (ties count as half a win). A smart CPU leads with the stat that gives

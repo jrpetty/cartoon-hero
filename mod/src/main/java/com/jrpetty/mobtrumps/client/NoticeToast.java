@@ -1,5 +1,6 @@
 package com.jrpetty.mobtrumps.client;
 
+import com.jrpetty.mobtrumps.MobTrumps;
 import com.jrpetty.mobtrumps.NoticePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -12,10 +13,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The mod's own toast: felt, a coloured frame, and as many lines as the words need. */
+@EventBusSubscriber(modid = MobTrumps.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class NoticeToast implements Toast {
 
     static final int WIDTH = 176;
@@ -38,7 +45,57 @@ public final class NoticeToast implements Toast {
         set(payload);
     }
 
+    /** A notice kept back while a battle or a draft is on screen. */
+    private static final class Held {
+        final NoticePayload payload;
+        /** Belongs to an earlier game than the one being played. */
+        boolean old;
+
+        Held(NoticePayload payload) {
+            this.payload = payload;
+        }
+    }
+
+    private static final List<Held> HELD = new ArrayList<>();
+
+    /** A card sliding over the numbers somebody is choosing by is not a kindness. */
+    private static boolean busy() {
+        var screen = Minecraft.getInstance().screen;
+        return screen instanceof BattleScreen || screen instanceof DraftScreen;
+    }
+
+    /** What came in during this game, for its result panel to mention. */
+    static List<NoticePayload> held() {
+        List<NoticePayload> now = new ArrayList<>();
+        for (Held h : HELD) {
+            if (!h.old) {
+                now.add(h.payload);
+            }
+        }
+        return now;
+    }
+
+    /** Another game has begun: what is still waiting is no longer this one's news. */
+    static void newGame() {
+        HELD.forEach(h -> h.old = true);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (!HELD.isEmpty() && !busy()) {
+            List<Held> due = List.copyOf(HELD);
+            HELD.clear();
+            if (Minecraft.getInstance().player != null) {
+                due.forEach(h -> show(h.payload));
+            }
+        }
+    }
+
     static void show(NoticePayload payload) {
+        if (busy()) {
+            HELD.add(new Held(payload));
+            return;
+        }
         ToastComponent toasts = Minecraft.getInstance().getToasts();
         NoticeToast live = payload.key().isEmpty() ? null : toasts.getToast(NoticeToast.class, payload.key());
         // a taller card would run into the slot below, so it only replaces in place when it fits

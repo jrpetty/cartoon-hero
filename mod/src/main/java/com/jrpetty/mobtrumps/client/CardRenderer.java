@@ -119,12 +119,22 @@ public final class CardRenderer {
 
         drawFrame(g, Math.max(level, foil ? 1 : 0), edition, card.tier());
 
-        // name, 1.5x, centred
-        pose.pushPose();
-        pose.translate(CARD_W / 2f, 11f, 0);
-        pose.scale(1.5f, 1.5f, 1f);
+        // name, 1.5x, centred — moved over only when the HOLO tag would sit on it
         String name = card.displayName();
-        g.drawString(font, name, -font.width(name) / 2, 0, INK, false);
+        int nameW = Math.max(1, font.width(name));
+        float ns = 1.5f;
+        float left = (CARD_W - nameW * ns) / 2f;
+        if (level > 0) {
+            float from = badgeRight(font, level) + 4f;
+            if (left < from) {
+                ns = Math.min(ns, (CARD_W - 9f - from) / nameW);
+                left = Math.max(from, (CARD_W - nameW * ns) / 2f);
+            }
+        }
+        pose.pushPose();
+        pose.translate(left, 11f + (1.5f - ns) * 4f, 0);
+        pose.scale(ns, ns, 1f);
+        g.drawString(font, name, 0, 0, INK, false);
         pose.popPose();
 
         // tier line in print-friendly ink
@@ -465,6 +475,17 @@ public final class CardRenderer {
         g.fill(gx, gy, gx + 4, gy + 4, 0xC0FFFFFF);
     }
 
+    /** A colour made dark enough to read as lettering on cream; silver and gold are not. */
+    public static int onPaper(int color) {
+        int r = color >> 16 & 0xFF, gr = color >> 8 & 0xFF, b = color & 0xFF;
+        float light = 0.30f * r + 0.59f * gr + 0.11f * b;
+        if (light <= 125f) {
+            return color;
+        }
+        float k = 125f / light;
+        return color & 0xFF000000 | Math.round(r * k) << 16 | Math.round(gr * k) << 8 | Math.round(b * k);
+    }
+
     /** Centred text for paper: no shadow, because on cream a shadow only smears the letters. */
     public static void ink(GuiGraphics g, Font font, String text, int centreX, int y, int color) {
         g.drawString(font, text, centreX - font.width(text) / 2, y, color, false);
@@ -758,6 +779,11 @@ public final class CardRenderer {
         for (int i = 0; i < 3; i++) {
             g.fill(x + i, y + i, x + 5 - i, y + i + 1, color);
         }
+    }
+
+    /** Where the HOLO pill ends, for the name to keep clear of. */
+    private static int badgeRight(Font font, int level) {
+        return 9 + 6 + font.width("HOLO") + 3 + level * 4 + 1;
     }
 
     /** A compact "HOLO" pill with a gold pip per upgrade level, drawn top-left. */
