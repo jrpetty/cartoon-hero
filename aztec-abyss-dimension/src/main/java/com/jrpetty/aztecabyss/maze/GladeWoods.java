@@ -287,7 +287,7 @@ final class GladeWoods {
             double t = (h - HEADROOM) / (double) (tall + 2 - HEADROOM);
             // In skirts, each one drawn in under the last.
             double r = (1.0 - t) * (2.6 + tall * 0.055) + 0.5 - ((h - HEADROOM) % 3) * 0.75 * (1.0 - t * 0.6);
-            disc(w, x, up + h, z, h > tall ? 0.6 : Math.max(0.9, r), Blocks.SPRUCE_LEAVES);
+            disc(w, x, up + h, z, h > tall ? 0.6 : Math.max(1.4, r), Blocks.SPRUCE_LEAVES);
         }
     }
 
@@ -298,8 +298,8 @@ final class GladeWoods {
         int from = tall - 7;
         for (int h = from; h <= tall + 2; h++) {
             double t = (h - from) / 9.0;
-            disc(w, x, up + h, z, h > tall ? 0.6 : 0.9 + Math.sin(Math.PI * Math.min(1.0, t * 1.15)) * 2.0
-                    - (h % 2) * 0.6, Blocks.SPRUCE_LEAVES);
+            double r = 0.9 + Math.sin(Math.PI * Math.min(1.0, t * 1.15)) * 2.0 - (h % 2) * 0.6;
+            disc(w, x, up + h, z, h > tall ? 0.6 : Math.max(1.4, r), Blocks.SPRUCE_LEAVES);
         }
     }
 

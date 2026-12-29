@@ -410,7 +410,9 @@ public final class MazeRuntime {
         if (clock.isNight() && !MazeRaid.active() && clock.escapeUntil() <= 0L) {
             var everyone = level.players();
             if (!everyone.isEmpty()) {
-                boolean allAsleep = true;
+                // Somebody has to be in a bed. With only the dead looking on,
+                // nobody awake is not the same as everybody asleep.
+                boolean allAsleep = everyone.stream().anyMatch(ServerPlayer::isSleeping);
                 for (ServerPlayer sleeper : everyone) {
                     if (!sleeper.isSleeping() && !sleeper.isSpectator()) {
                         allAsleep = false;

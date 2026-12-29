@@ -50,6 +50,8 @@ checked.
   trail to each door. The lift still stands in the middle, inside a ring of
   standing stones: four for the trades, four for the skills, the orders and the
   charts, one each for food and bandages, and an arch with the bell in it.
+- **fix** **A night nobody slept through.** With nobody left in the Maze but
+  spectators, the night was over as soon as it began. It takes somebody in a bed.
 - **feat** **Sand.** The beach and the bed of the lake can be dug, and fill in again
   overnight. The rest of the ground still does not give.
 - **change** **Every game starts on a different page.** The walls still move in the
