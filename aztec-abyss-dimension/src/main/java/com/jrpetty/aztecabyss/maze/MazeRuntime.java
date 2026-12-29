@@ -371,11 +371,11 @@ public final class MazeRuntime {
                         // not personally clicked anything.
                         p.displayClientMessage(Component.literal(
                                 "§e✦ The Glade has filed nothing. §7Nothing comes up at dawn. "
-                                        + "§fThe Slate is in the Longhouse."), false);
+                                        + "§fThe Slate is one of the stones round the Box."), false);
                     } else if (orders.slate(p.getUUID()).isEmpty()) {
                         p.displayClientMessage(Component.literal(
                                 "§7Others have ordered; you have not. §f"
-                                        + MazeOrders.remaining(level) + "§7 left in the pot. The Slate is in the Longhouse."),
+                                        + MazeOrders.remaining(level) + "§7 left in the pot. The Slate is one of the stones round the Box."),
                                 false);
                     }
                 }
@@ -556,6 +556,7 @@ public final class MazeRuntime {
         // The field comes on overnight. Seeded off the day number so a world that
         // is reloaded mid-run does not get a second harvest out of the same night.
         GladeBuilder.growField(level, RandomSource.create(0xF1E1D ^ day), greenThumb(level));
+        GladeBuilder.tide(level);
         for (ServerPlayer p : level.players()) {
             p.removeEffect(net.minecraft.world.effect.MobEffects.WITHER);
             p.removeEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
@@ -904,7 +905,7 @@ public final class MazeRuntime {
      * What a Runner at the top of the trade can tell at the gate.
      *
      * <p>Not the route and not the cell - the compass section, which is the same
-     * unit the corridor walls are banded in and the same unit the Map Room
+     * unit the corridor walls are banded in and the same unit the chart
      * reports. It removes a quarter of the day's guesswork for somebody who has
      * earned it, and it is still four hundred cells of maze to walk.
      */

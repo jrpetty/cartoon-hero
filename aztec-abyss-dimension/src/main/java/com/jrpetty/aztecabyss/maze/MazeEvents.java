@@ -277,7 +277,9 @@ public final class MazeEvents {
      *
      * <p>Three rules, in the order they matter. The floor never breaks, anywhere,
      * including inside the Glade - a hole in the floor is a way under a wall, and
-     * one shovel would undo the entire map. Outside the Glade nothing breaks at
+     * one shovel would undo the entire map. The one exception is the beach and the
+     * bed of the lake, which are nowhere near a wall, go down two blocks to
+     * something that does not give, and fill in again overnight. Outside the Glade nothing breaks at
      * all, which covers the corridor walls, the Glade's own wall, and the exit
      * frames. Inside the Glade you may do as you like above the floor, because
      * the clearing is the one place that is yours.
@@ -297,9 +299,13 @@ public final class MazeEvents {
         }
         net.minecraft.core.BlockPos at = event.getPos();
         if (at.getY() <= MazeData.FLOOR_Y) {
+            if (GladeLand.gives(at.getX(), at.getY(), at.getZ())) {
+                return;
+            }
             if (p != null) {
-                p.displayClientMessage(Component.literal(
-                        "§7The ground does not give."), true);
+                p.displayClientMessage(Component.literal(insideGlade(at)
+                        ? "§7The ground does not give. §8There is sand down by the lake."
+                        : "§7The ground does not give."), true);
             }
             event.setCanceled(true);
             return;
@@ -343,8 +349,8 @@ public final class MazeEvents {
 
     /** The things in the Glade that belong to all of it. The rest is yours to pull down. */
     private static boolean fixture(net.minecraft.core.BlockPos at) {
-        return MazeStations.isStation(at) || GladeBuilder.tradeAt(at) != null || at.equals(GladeBuilder.mapTable())
-                || MazeBell.isTower(at) || MazeBuilder.isButtress(at);
+        return MazeStations.isStation(at) || GladeBuilder.tradeAt(at) != null || GladeStones.isBell(at)
+                || MazeBuilder.isButtress(at);
     }
 
     /** The signs over a gate, and beside a door: part of the wall they are on. */
@@ -595,7 +601,7 @@ public final class MazeEvents {
             event.setCanceled(true);
             return;
         }
-        // The trade board: right-click a post to read the trade and sign on.
+        // The four trade stones: right-click one to read the trade and sign on.
         // No command, no chat - you click RUNNER and the screen asks if you
         // are sure, the way choosing who you are for a week deserves.
         String post = GladeBuilder.tradeAt(event.getPos());
@@ -750,7 +756,7 @@ public final class MazeEvents {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         // For whoever runs the server, and nobody else. Everything a player does in
         // here is a door, a desk, a sign or a key: the portal lets you in, the hub
-        // lets you out, and the rest is in the Longhouse.
+        // lets you out, and the rest is on the stones round the Box.
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("maze")
                 .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("enter").executes(ctx -> enter(ctx.getSource())))
@@ -1084,7 +1090,7 @@ public final class MazeEvents {
         MazeJobs jobs = MazeJobs.get(player.getServer());
         if (!jobs.is(player.getUUID(), MazeJobs.MEDJACK)) {
             player.displayClientMessage(Component.literal(
-                    "§cYou are not a Med-jack. §8Sign on at the trade board."), false);
+                    "§cYou are not a Med-jack. §8Sign on at the white stone by the Box."), false);
             return false;
         }
         int steady = MazeSkills.rankOf(level, player.getUUID(), "steady");

@@ -18,9 +18,8 @@ import java.util.UUID;
 /**
  * Jobs, and the Glade's reason to exist.
  *
- * <p>The Glade was a waiting room. It has a homestead, three huts, a worked
- * field, a firepit, a wood and a burial grove, and until now a player could do
- * precisely nothing with any of it - you stood in it until the doors opened and
+ * <p>The Glade was a waiting room. It has a worked field, a fire, a lake and a
+ * wood, and once upon a time a player could do precisely nothing with any of it - you stood in it until the doors opened and
  * then you left. Every hour of the day cycle that was not "inside the maze" was
  * dead time, which is a strange thing for a game whose whole structure is
  * <em>half the clock is spent in here</em>.
@@ -31,7 +30,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li><b>Runner</b> - the maze is your ground. You move faster in it and you
- *       are the only job paid for charting it. Hooks the charting the Map Room
+ *       are the only job paid for charting it. Hooks the charting the Glade
  *       already keeps.</li>
  *   <li><b>Builder</b> - everything you craft comes out tougher and sharper, and
  *       you may mark the corridors with more than a torch. Hooks the crafting
@@ -128,7 +127,7 @@ public final class MazeJobs extends SavedData {
             case BUILDER -> "§7Anything you craft lasts 40% longer and hits 20% harder.";
             case MEDJACK -> "§7Buys a stung Runner time. At level 3, pulls them back.";
             case TRACKHOE -> "§7Double drops from every farmable block. The field feeds the Glade.";
-            default -> "§7No job yet. §8The board by the bell.";
+            default -> "§7No job yet. §8Pick one at the four coloured stones.";
         };
     }
 

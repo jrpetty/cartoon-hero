@@ -37,6 +37,9 @@ blocks across, seven ways out, one of them open each day, and eight days to find
 it. The doors shut at dusk, the walls move at midnight, and the Grievers are out
 in between.
 
+- **A Glade of woods and water**: a lake with a beach you can dig sand from, an old
+  oak with the beds under it, and a ring of standing stones round the lift for
+  choosing a trade, spending credits and reading the charts.
 - **Eight sections**, each with its own stone, light, haze, sounds and landmark.
 - **Walls forty blocks high**, and a paved road from each door to the two
   sections it serves.

@@ -2,7 +2,6 @@ package com.jrpetty.aztecabyss.maze;
 
 import com.jrpetty.aztecabyss.worldgen.Deco;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -15,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
@@ -27,7 +25,7 @@ import java.util.List;
  * <p>A new version of the maze is stamped over the old one, clearing and all, and
  * every chest in it used to go under with whatever was inside. Everything in the
  * Glade that holds anything is emptied into here first, and comes back in the
- * barrels along the back of the barn. Written to disk in between, because a build
+ * barrels behind the old oak. Written to disk in between, because a build
  * can be interrupted.
  */
 final class MazeSalvage extends SavedData {
@@ -83,7 +81,7 @@ final class MazeSalvage extends SavedData {
         }
     }
 
-    /** Into the barn with it, as many barrels as it takes. */
+    /** Behind the old oak with it, in as many barrels as it takes. */
     static void putBack(ServerLevel level) {
         MazeSalvage store = get(level);
         if (store.kept.isEmpty()) {
@@ -95,8 +93,7 @@ final class MazeSalvage extends SavedData {
                 break;
             }
             if (!level.getBlockState(at).is(Blocks.BARREL)) {
-                level.setBlock(at, Blocks.BARREL.defaultBlockState()
-                        .setValue(BlockStateProperties.FACING, Direction.SOUTH), 2);
+                level.setBlock(at, GladeBuilder.storeBarrel(), 2);
             }
             if (!(level.getBlockEntity(at) instanceof Container barrel)) {
                 continue;
@@ -108,10 +105,10 @@ final class MazeSalvage extends SavedData {
             }
             barrel.setChanged();
         }
-        // Eight hundred stacks fit. Anything past that goes on the floor of it.
+        // Eight hundred stacks fit. Anything past that goes on the grass in front.
         List<BlockPos> stores = GladeBuilder.stores();
         while (next < store.kept.size()) {
-            BlockPos at = stores.get(Math.floorMod(Deco.hash(next, 1, 2, 3), 10)).south(3);
+            BlockPos at = stores.get(Math.floorMod(Deco.hash(next, 1, 2, 3), 10)).north(2);
             Block.popResource(level, at, store.kept.get(next++));
         }
         store.kept.clear();
@@ -119,7 +116,7 @@ final class MazeSalvage extends SavedData {
         if (level.getServer() != null) {
             for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
                 p.displayClientMessage(Component.literal(
-                        "§6✦ The maze has been raised again. §7Everything the Glade had put by is in the barn."), false);
+                        "§6✦ The maze has been raised again. §7Everything the Glade had put by is in the barrels behind the old oak."), false);
             }
         }
     }

@@ -285,7 +285,7 @@ public final class MazeInductionScreen extends AbyssScreen {
         }
 
         g.drawCenteredString(this.font,
-                "Change your mind later at the board by the bell. The kit is once per game.",
+                "Change your mind later at the four coloured stones. The kit is once per game.",
                 cx, this.height - 41, TEXT_FAINT);
     }
 

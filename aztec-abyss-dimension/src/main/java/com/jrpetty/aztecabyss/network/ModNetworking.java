@@ -328,7 +328,7 @@ public final class ModNetworking {
         String job = jobs.jobOf(player.getUUID());
         if (job == null) {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§7Take a trade first — §fsign on at the Trade Board§7 by the bell."), false);
+                    "§7Take a trade first — §fpick one at the four coloured stones§7 by the Box."), false);
             return;
         }
         java.util.List<String> rows = new java.util.ArrayList<>();

@@ -103,9 +103,10 @@ public final class MazeBuilder {
      * Bumped whenever the stamped shape of the map changes.
      *
      * <p>17: forty-block walls, eight sections, roads and courts, a joined-up
-     * maze, a rebuilt Glade, and every exit and shelter redone.
+     * maze, a rebuilt Glade, and every exit and shelter redone. 20: the Glade gone
+     * back to woods and water, with the standing stones in the middle of it.
      */
-    private static final int GEOMETRY_VERSION = 19;
+    private static final int GEOMETRY_VERSION = 20;
 
     /**
      * One distinctive block per version. The list has to grow with the number,

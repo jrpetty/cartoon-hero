@@ -249,7 +249,7 @@ public final class TheBox {
                             + orders.heads() + " of you"
                             + (rolled > 0 ? ", §6" + rolled + "§8 carried from bounties" : "")), false);
             p.displayClientMessage(Component.literal(
-                    "§7Earn more by working your trade today. §fThe Slate is in the Longhouse."), false);
+                    "§7Earn more by working your trade today. §fThe Slate is one of the stones round the Box."), false);
         }
         clang(level);
     }

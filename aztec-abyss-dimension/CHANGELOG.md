@@ -44,9 +44,14 @@ checked.
   wall it is at, and whether that wall is still standing.
 - **feat** **The Glade's table has a proper front page**: the day so far, what you
   are carrying, what the Glade has left, and everybody in it and their trades.
-- **feat** **A bigger Glade**, with a Longhouse, a bell tower, a medical bench, a
-  larder, huts for sleeping in and a lift in the middle with a place for each
-  trade's supplies.
+- **feat** **A Glade that is a place, not a village.** The houses, the barn and the
+  tower are gone. It is woods now, thicker towards the walls, with a lake, a
+  beach, one very old oak with the beds under it, a patch of crops and a dirt
+  trail to each door. The lift still stands in the middle, inside a ring of
+  standing stones: four for the trades, four for the skills, the orders and the
+  charts, one each for food and bandages, and an arch with the bell in it.
+- **feat** **Sand.** The beach and the bed of the lake can be dug, and fill in again
+  overnight. The rest of the ground still does not give.
 - **change** **Every game starts on a different page.** The walls still move in the
   same order for ever, but a new game comes in somewhere else in it, so the way
   out on your second first morning is not the way out on your first.

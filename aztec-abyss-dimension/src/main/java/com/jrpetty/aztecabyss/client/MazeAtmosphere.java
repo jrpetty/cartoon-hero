@@ -1,6 +1,7 @@
 package com.jrpetty.aztecabyss.client;
 
 import com.jrpetty.aztecabyss.AztecAbyssConstants;
+import com.jrpetty.aztecabyss.maze.GladeLand;
 import com.jrpetty.aztecabyss.maze.MazeData;
 import com.jrpetty.aztecabyss.maze.MazeLight;
 import com.jrpetty.aztecabyss.maze.MazePlan;
@@ -234,11 +235,18 @@ public final class MazeAtmosphere {
             }
             case MazePlan.BLOOM -> what = SoundEvents.CHERRY_LEAVES_FALL;
             case MazeMood.GLADE -> {
-                if (!night) {
+                double water = GladeLand.shore(p.getBlockX(), p.getBlockZ());
+                if (water < 14.0) {
+                    // Down by the lake: it laps in the day, and there are frogs in it at night.
+                    what = night ? SoundEvents.FROG_AMBIENT : SoundEvents.WATER_AMBIENT;
+                    volume = night ? 0.22f : 0.12f;
+                    soundIn = night ? 50 + rng.nextInt(120) : 40 + rng.nextInt(60);
+                } else if (night) {
+                    what = SoundEvents.CAMPFIRE_CRACKLE;
+                    volume = 0.15f;
+                } else {
                     return;
                 }
-                what = SoundEvents.CAMPFIRE_CRACKLE;
-                volume = 0.15f;
             }
             default -> what = SoundEvents.AMBIENT_CAVE.value();
         }

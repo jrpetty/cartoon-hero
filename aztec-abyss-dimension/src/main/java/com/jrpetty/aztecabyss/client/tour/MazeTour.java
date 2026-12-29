@@ -2,6 +2,7 @@ package com.jrpetty.aztecabyss.client.tour;
 
 import com.jrpetty.aztecabyss.client.ClientMazeState;
 import com.jrpetty.aztecabyss.maze.DeadGlade;
+import com.jrpetty.aztecabyss.maze.GladeLand;
 import com.jrpetty.aztecabyss.maze.GrieverHoles;
 import com.jrpetty.aztecabyss.maze.MazeBuilder;
 import com.jrpetty.aztecabyss.maze.MazeCharts;
@@ -21,10 +22,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -419,18 +424,25 @@ final class MazeTour {
     /** The Glade from its four corners, and from the ground. */
     static void glade() {
         ClientTour.step("glade-far").act(mc -> see(mc, 12)).hold(5);
-        double lo = MazeData.GLADE_MIN_CELL * MazeData.CELL + 9.0;
-        double hi = (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL - 9.0;
-        double y = MazeData.FLOOR_Y + 17.0;
-        double[][] from = {{lo, lo, -45}, {hi, lo, 45}, {hi, hi, 135}, {lo, hi, -135}};
+        int lo = MazeData.GLADE_MIN_CELL * MazeData.CELL + 9;
+        int hi = (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL - 10;
+        int x = MazeData.SPAWN_X;
+        int z = MazeData.SPAWN_Z;
+        int[][] from = {{lo, lo}, {hi, lo}, {hi, hi}, {lo, hi}};
         String[] corner = {"nw", "ne", "se", "sw"};
         for (int i = 0; i < 4; i++) {
-            double[] f = from[i];
+            int[] f = from[i];
             picture("glade-" + corner[i], "g" + i + "_glade_from_" + corner[i],
-                    sp -> ClientTour.look(sp, f[0], y, f[1], (float) f[2], 22.0F)).hold(220);
+                    sp -> overlook(sp, f[0], f[1], 22.0, x, 2, z)).hold(220);
         }
-        picture("glade-box", "g4_the_box", sp -> aim(sp, MazeData.SPAWN_X + 9.5, MazeData.FLOOR_Y + 7.5,
-                MazeData.SPAWN_Z - 9.0, MazeData.SPAWN_X + 0.5, MazeData.FLOOR_Y + 3.0, MazeData.SPAWN_Z + 0.5));
+        picture("glade-box", "g4_the_box", sp -> overlook(sp, x + 9, z - 8, 6.0, x, 3, z));
+        picture("glade-beach", "g5_beach", sp -> overlook(sp, 297, 303, 2.0, 316, 0, 317));
+        picture("glade-lake", "g6_lake", sp -> overlook(sp, 324, 322, 2.5, 303, 2, 304));
+        picture("glade-oak", "g7_old_oak", sp -> overlook(sp, 302, 280, 2.0, GladeLand.OAK_X, 10, GladeLand.OAK_Z));
+        picture("glade-trades", "g8_trade_stones", sp -> overlook(sp, x, z + 5, 1.7, x, 3, z + 13));
+        picture("glade-desks", "g9_desk_stones", sp -> overlook(sp, x, z - 5, 1.7, x, 3, z - 13));
+        picture("glade-woods", "ga_woods", sp -> overlook(sp, 262, 262, 1.7, 250, 4, 254));
+        picture("glade-crops", "gb_crops", sp -> overlook(sp, 280, 312, 3.5, 262, 1, 308));
         ClientTour.step("glade-ground").act(mc -> {
             mc.options.hideGui = false;
             mc.options.fov().set(70);
@@ -440,6 +452,167 @@ final class MazeTour {
                 home(sp, 180.0F, 0.0F);
             });
         }).hold(40);
+        ClientTour.step("glade-raid-ways-in").act(mc -> ClientTour.server("ways-in", MazeTour::waysIn)).hold(5);
+        ClientTour.step("glade-dig-sand").act(mc -> ClientTour.server("dig", MazeTour::dig)).hold(40);
+    }
+
+    /** Looks at something in the Glade from as near to a spot as there is a clear view of it. */
+    private static void overlook(ServerPlayer sp, int x, int z, double up, int tx, int high, int tz) {
+        ServerLevel level = sp.serverLevel();
+        Vec3 to = new Vec3(tx + 0.5, MazeData.FLOOR_Y + 1.0 + high, tz + 0.5);
+        Vec3 best = null;
+        double most = Double.NEGATIVE_INFINITY;
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = 0; dy <= (up > 10.0 ? 8 : 0); dy += 2) {
+                    Vec3 eye = new Vec3(x + dx + 0.5, GladeLand.top(x + dx, z + dz) + 1.0 + up + dy, z + dz + 0.5);
+                    BlockPos at = BlockPos.containing(eye);
+                    if (!BlockPos.betweenClosedStream(at.offset(-1, 0, -1), at.offset(1, 1, 1))
+                            .allMatch(p -> level.getBlockState(p).isAir())) {
+                        continue;
+                    }
+                    Vec3 ahead = to.subtract(eye).normalize();
+                    Vec3 side = ahead.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
+                    double far = Math.min(40.0, to.distanceTo(eye));
+                    double score = -0.12 * Math.hypot(dx, dz) - 0.05 * dy;
+                    for (int across = -2; across <= 2; across++) {
+                        for (int rise = -1; rise <= 1; rise++) {
+                            Vec3 way = ahead.add(side.scale(across * 0.28)).add(0.0, rise * 0.18, 0.0).normalize();
+                            double seen = level.clip(new ClipContext(eye, eye.add(way.scale(far)),
+                                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, sp)).getLocation().distanceTo(eye);
+                            score += (across == 0 ? 2.0 : 1.0) * seen / far;
+                        }
+                    }
+                    if (score > most) {
+                        most = score;
+                        best = eye;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            throw new IllegalStateException("nowhere to see " + tx + " " + tz + " from");
+        }
+        aim(sp, best.x, best.y, best.z, to.x, to.y, to.z);
+    }
+
+    private static final List<BlockPos> DUG = new ArrayList<>();
+
+    /** Digs the beach the way a player does: two blocks of it come up, and nothing under it or beside it. */
+    private static void dig(ServerPlayer sp) {
+        ServerLevel level = sp.serverLevel();
+        DUG.clear();
+        int half = 34;
+        for (int x = MazeData.SPAWN_X; x <= MazeData.SPAWN_X + half && DUG.isEmpty(); x++) {
+            for (int z = MazeData.SPAWN_Z; z <= MazeData.SPAWN_Z + half && DUG.isEmpty(); z++) {
+                BlockPos at = new BlockPos(x, MazeData.FLOOR_Y, z);
+                if (GladeLand.top(x, z) == MazeData.FLOOR_Y && level.getBlockState(at).is(Blocks.SAND)
+                        && level.getBlockState(at.below()).is(Blocks.SAND) && level.getBlockState(at.above()).isAir()) {
+                    DUG.add(at);
+                    DUG.add(at.below());
+                }
+            }
+        }
+        if (DUG.isEmpty()) {
+            throw new IllegalStateException("there is no beach");
+        }
+        BlockPos top = DUG.get(0);
+        ClientTour.look(sp, top.getX() + 0.5, top.getY() + 1.0, top.getZ() - 1.5, 0.0F, 45.0F);
+        for (BlockPos at : DUG) {
+            if (!sp.gameMode.destroyBlock(at) || level.getBlockState(at).is(Blocks.SAND)) {
+                throw new IllegalStateException("the sand at " + at.toShortString() + " would not come up");
+            }
+        }
+        if (level.getEntitiesOfClass(ItemEntity.class, new AABB(top).inflate(2.0),
+                e -> e.getItem().is(Items.SAND)).isEmpty()) {
+            throw new IllegalStateException("digging the beach did not give any sand");
+        }
+        BlockPos under = top.below(2);
+        BlockPos lawn = new BlockPos(MazeData.SPAWN_X, MazeData.FLOOR_Y, MazeData.SPAWN_Z + 9);
+        for (BlockPos at : List.of(under, lawn)) {
+            sp.gameMode.destroyBlock(at);
+            if (level.getBlockState(at).isAir()) {
+                throw new IllegalStateException("there is a hole in the Glade at " + at.toShortString());
+            }
+        }
+    }
+
+    /**
+     * Something four blocks wide has to be able to get to the Box from every
+     * stretch of wall a raid can come through, whatever is growing in between.
+     */
+    private static void waysIn(ServerPlayer sp) {
+        ServerLevel level = sp.serverLevel();
+        int lo = MazeData.GLADE_MIN_CELL * MazeData.CELL;
+        int wide = (MazeData.GLADE_MAX_CELL - MazeData.GLADE_MIN_CELL + 1) * MazeData.CELL;
+        int[][] ground = new int[wide][wide];
+        for (int x = 0; x < wide; x++) {
+            for (int z = 0; z < wide; z++) {
+                int y = GladeLand.top(lo + x, lo + z);
+                while (y < MazeData.FLOOR_Y + 12 && solid(level, lo + x, y + 1, lo + z)) {
+                    y++;
+                }
+                ground[x][z] = y;
+            }
+        }
+        int body = 4;
+        int span = wide - body + 1;
+        int[][] stands = new int[span][span];
+        for (int x = 0; x < span; x++) {
+            for (int z = 0; z < span; z++) {
+                int y = 0;
+                for (int i = 0; i < body * body; i++) {
+                    y = Math.max(y, ground[x + i % body][z + i / body]);
+                }
+                boolean fits = y < MazeData.FLOOR_Y + 10;
+                for (int i = 0; i < body * body * 3 && fits; i++) {
+                    fits = !solid(level, lo + x + i % body, y + 1 + i / (body * body), lo + z + i / body % body);
+                }
+                stands[x][z] = fits ? y : -1;
+            }
+        }
+        boolean[][] been = new boolean[span][span];
+        Deque<int[]> queue = new ArrayDeque<>();
+        int[] middle = {MazeData.SPAWN_X + 8 - lo, MazeData.SPAWN_Z + 7 - lo};
+        been[middle[0]][middle[1]] = true;
+        queue.add(middle);
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int x = c[0] + d.getStepX();
+                int z = c[1] + d.getStepZ();
+                if (x >= 0 && z >= 0 && x < span && z < span && !been[x][z] && stands[x][z] >= 0
+                        && Math.abs(stands[x][z] - stands[c[0]][c[1]]) <= 1) {
+                    been[x][z] = true;
+                    queue.add(new int[]{x, z});
+                }
+            }
+        }
+        StringBuilder shut = new StringBuilder();
+        for (int c = 1; c < MazeData.GLADE_MAX_CELL - MazeData.GLADE_MIN_CELL; c++) {
+            int along = c * MazeData.CELL + 1;
+            boolean[] in = new boolean[4];
+            for (int o = 1; o <= 5; o++) {
+                in[0] |= been[along][o];
+                in[1] |= been[span - 1 - o][along];
+                in[2] |= been[along][span - 1 - o];
+                in[3] |= been[o][along];
+            }
+            for (int f = 0; f < 4; f++) {
+                if (!in[f]) {
+                    shut.append(" wall ").append(f).append(" cell ").append(MazeData.GLADE_MIN_CELL + c);
+                }
+            }
+        }
+        if (!shut.isEmpty()) {
+            throw new IllegalStateException("nothing big can get to the Box from" + shut);
+        }
+    }
+
+    private static boolean solid(ServerLevel level, int x, int y, int z) {
+        BlockPos at = new BlockPos(x, y, z);
+        var shape = level.getBlockState(at).getCollisionShape(level, at);
+        return !shape.isEmpty() && shape.max(Direction.Axis.Y) > 0.5;
     }
 
     /** Whether somebody could be standing here. */
@@ -541,6 +714,12 @@ final class MazeTour {
     static void night() {
         ClientTour.step("maze-night-sky").act(mc -> ClientTour.server("night-sky", sp -> vista(sp, 200.0F, -20.0F)))
                 .hold(150).shot("46_glade_night");
+        ClientTour.step("maze-night-stones").act(mc -> ClientTour.server("night-stones", sp -> {
+            sp.setGameMode(GameType.SPECTATOR);
+            overlook(sp, 297, 309, 2.6, 295, 3, 280);
+        })).hold(110).shot("gc_night_from_the_beach");
+        ClientTour.step("maze-night-stones-down").act(mc -> ClientTour.server("night-stones-down", sp ->
+                sp.setGameMode(GameType.SURVIVAL))).hold(5);
         ClientTour.step("maze-midnight [tour fast-forwards to midnight]").act(mc -> ClientTour.server("midnight", sp -> {
             toPhase(sp, MazeClock.dayTicks() + MazeClock.nightTicks() / 2 - 50);
             vista(sp, 200.0F, -20.0F);
@@ -569,6 +748,8 @@ final class MazeTour {
             }
         })).until(() -> dayIs(nextDay), 900).hold(60);
         check("box-came-up", 300, sp -> supplies(sp.serverLevel()) > 0);
+        check("beach-filled-in", 200, sp -> !DUG.isEmpty()
+                && DUG.stream().allMatch(at -> sp.serverLevel().getBlockState(at).is(Blocks.SAND)));
         ClientTour.step("maze-morning").act(mc -> ClientTour.server("morning", sp -> home(sp, 180.0F, 4.0F)))
                 .hold(130).shot("48_second_morning");
     }
