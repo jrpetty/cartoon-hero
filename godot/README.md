@@ -21,9 +21,11 @@ it through a scenario. Rendering needs a display; under Xvfb:
 
 - `shots` — the comparison set (opening, selection, battle in the fog,
   production + scoreboard, Oath picker, night, rain, caster, post-match) as
-  `tests/shots/godot_NN_*.png`. `node scripts/godot-shots.mjs ../godot/tests/shots`
-  (from `game/`) plays the identical scenario in the TS build (Chromium) as
-  `ts_NN_*.png`; `scripts/godot-visual-compare.mjs` makes the `cmp_*.png`.
+  `tests/shots/godot_NN_*.png`.
+- `art [base battle town night arid alpine wetland]`, `menus [name ...]`,
+  `maps` — the world close up, every menu, every battlefield from above.
+- `input` — clicks and keys through the real input path: select, gather, build,
+  train.
 - `perf [--seconds N]` — a busy 8-realm battle: frame interval, main-thread
   CPU (snapshot / world / HUD / events), sim ticks, slow frames. `--sync`
   steps the simulation on the main thread instead of the worker. Runs

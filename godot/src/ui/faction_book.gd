@@ -14,6 +14,9 @@ const CURVE := {"early": "Strongest early", "mid": "Strongest mid-game", "late":
 
 
 ## Word-wrap `text` into `maxW`, drawing it; returns the height used.
+static var _pageH := 0.0
+
+
 static func wrap_(text: String, x: float, y: float, maxW: float, size: float, color, bold: bool = false) -> float:
 	var ui := UI.ui
 	var ctx := ui.ctx
@@ -226,6 +229,11 @@ func page(f: Dictionary, x: float, y: float, w: float, profile: Profile, time: f
 		ui.text(labs[i], bx, my + 36, {"size": 10.5, "color": "#bdb49a"})
 	y += heroH + 14
 
+	# The writing sits on a dark page, as tall as it turned out last time.
+	ctx.fillStyle = "rgba(12,9,6,0.62)"
+	ctx.fillRect(x, y - 6, w, _pageH)
+	var pageTop := y
+
 	# How it plays.
 	var yb := [y]  # boxed: `section` moves it
 	var section := func(title: String) -> void:
@@ -281,7 +289,7 @@ func page(f: Dictionary, x: float, y: float, w: float, profile: Profile, time: f
 		var costParts: Array = []
 		for k in def.cost:
 			if def.cost[k]:
-				costParts.append("%s%s" % [JS.num(def.cost[k]), String(k).substr(0, 1)])
+				costParts.append("%s%s" % [{"food": "🍖", "wood": "🪵", "gold": "🪙"}[String(k)], JS.num(def.cost[k])])
 		var cost := " ".join(PackedStringArray(costParts))
 		var stat := func(label: String, v: String, sy: float) -> void:
 			ui.text(label, ux + 88, sy, {"size": 12, "color": "#bdb49a"})
@@ -299,6 +307,7 @@ func page(f: Dictionary, x: float, y: float, w: float, profile: Profile, time: f
 	yb[0] += 6
 	section.call("What gives it trouble")
 	yb[0] += wrap_(g.struggles, x + 4, yb[0], w - 8, 13.5, "#e0b8a8") + 6
+	_pageH = yb[0] - pageTop + 12
 	return yb[0]
 
 

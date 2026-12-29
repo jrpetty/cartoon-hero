@@ -20,6 +20,9 @@ static var atlas: ImageTexture = null
 static var cloth: ImageTexture = null
 static var ui: ImageTexture = null
 static var painting: ImageTexture = null  ## the menu's backdrop
+const MASK := 4
+static var mask: Image  ## the figures' outlines (see `covers`)
+static var maps: ImageTexture  ## the battlefields from above, for the skirmish cards
 static var table: ImageTexture = null  ## the sprite table, for shaders
 static var grounds: Texture2DArray = null
 static var _groundTex := {}  ## one kind of ground as a picture of its own
@@ -53,10 +56,14 @@ static func begin_load() -> void:
 
 
 static func _read() -> void:
-	for n in ["atlas", "cloth", "ui", "menu"]:
+	for n in ["atlas", "cloth", "ui", "menu", "maps"]:
 		var im := Image.new()
 		im.load_webp_from_buffer(FileAccess.get_file_as_bytes(DIR + n + ".webp"))
-		im.convert(Image.FORMAT_LA8 if n == "cloth" else (Image.FORMAT_RGB8 if n == "menu" else Image.FORMAT_RGBA8))
+		im.convert(Image.FORMAT_LA8 if n == "cloth" else (Image.FORMAT_RGB8 if n == "menu" or n == "maps" else Image.FORMAT_RGBA8))
+		if n == "atlas":  # who is where, for the pointer: a quarter the size, alpha only
+			mask = im.duplicate()
+			mask.resize(im.get_width() / MASK, im.get_height() / MASK, Image.INTERPOLATE_NEAREST)
+			mask.convert(Image.FORMAT_LA8)
 		im.generate_mipmaps()
 		_img[n] = im
 	var g: Array[Image] = []
@@ -81,6 +88,7 @@ static func ensure() -> void:
 	cloth = ImageTexture.create_from_image(_img.cloth)
 	ui = ImageTexture.create_from_image(_img.ui)
 	painting = ImageTexture.create_from_image(_img.menu)
+	maps = ImageTexture.create_from_image(_img.maps)
 	grounds = Texture2DArray.new()
 	grounds.create_from_images(_img.grounds)
 	var j: Dictionary = _img.json
@@ -109,7 +117,10 @@ static func ensure() -> void:
 static func groundTex(kind: String) -> ImageTexture:
 	ensure()
 	if not _groundTex.has(kind):
-		_groundTex[kind] = ImageTexture.create_from_image(grounds.get_layer_data(GROUNDS.find(kind)))
+		var im := grounds.get_layer_data(GROUNDS.find(kind))
+		if im == null:  # no graphics card to read it back from (headless)
+			im = Image.create(8, 8, false, Image.FORMAT_RGB8)
+		_groundTex[kind] = ImageTexture.create_from_image(im)
 	return _groundTex[kind]
 
 
@@ -123,6 +134,8 @@ static func free_all() -> void:
 	cloth = null
 	ui = null
 	painting = null
+	maps = null
+	mask = null
 	table = null
 	grounds = null
 	_groundTex.clear()
@@ -138,6 +151,8 @@ static func free_all() -> void:
 ## The first of a unit's eight sprites: front idle, walk A, walk B, attack,
 ## then the same four from behind.
 static func unit(type: String, faction) -> int:
+	if not loaded:
+		ensure()
 	if OWN.has(type):
 		return sets[OWN[type]]
 	var f: String = faction if faction is String and sets.has("%s.%s" % [faction, type]) else "kingdom"
@@ -146,6 +161,8 @@ static func unit(type: String, faction) -> int:
 
 ## A finished building's sprite. `age` is its realm's age, `seed` varies houses.
 static func building(type: String, faction, seed: int = 0, age: int = 0, open: bool = false) -> int:
+	if not loaded:
+		ensure()
 	var f: String = faction if faction is String and names.has("b.%s.house" % faction) else "kingdom"
 	match type:
 		"house": return names["b.%s.%s" % [f, ["house", "house2", "house3"][seed % 3]]]
@@ -185,6 +202,26 @@ static func picture(ctx: Ctx, i: int, box: Rect2, team: Color, alpha: float = 1.
 	var at := Rect2(box.position + Vector2((box.size.x - r.size.x * k) / 2.0, box.size.y - r.size.y * k), r.size * k)
 	ctx.blit(atlas.get_rid(), r, at, Color(1, 1, 1, alpha))
 	ctx.blit(cloth.get_rid(), r, at, Color(team.r * CLOTH_GAIN, team.g * CLOTH_GAIN, team.b * CLOTH_GAIN, alpha))
+
+
+## Is the point (dx, dy) world units from sprite `i`'s foot, drawn at `scale`,
+## on the figure itself rather than the empty paper around it?
+static func covers(i: int, dx: float, dy: float, scale: float, mirror: bool) -> bool:
+	var k := ppu[i] / scale
+	var r := rect[i]
+	var x := foot[i].x + (-dx if mirror else dx) * k
+	var y := foot[i].y + dy * k
+	if x < 0.0 or y < 0.0 or x >= r.size.x or y >= r.size.y:
+		return false
+	return mask.get_pixel(int((r.position.x + x) / MASK), int((r.position.y + y) / MASK)).a > 0.35
+
+
+## A battlefield from above (tools/bake_maps.py): `i` counts along
+## MapGen.PRESETS, and the one past the last stands for "Random".
+static func mapPicture(ctx: Ctx, i: int, x: float, y: float, size: float) -> void:
+	ensure()
+	var n := maps.get_height()
+	ctx.blit(maps.get_rid(), Rect2(i * n, 0, n, n), Rect2(x, y, size, size))
 
 
 ## Draw an interface picture (an icon, "emblem.<faction>", "commander.<id>").

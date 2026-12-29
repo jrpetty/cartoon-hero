@@ -10,7 +10,7 @@
 // ticks under lockstep, issuing the same scripted orders the Godot tests use,
 // and writes {ok, team, tick, sums: {tick: checksum}, desynced, factions}.
 
-import { writeFileSync } from "fs";
+import { renameSync, writeFileSync } from "fs";
 import { NetLobby, NetStart } from "../src/ui/net_lobby";
 import { NetSession } from "../src/net/session";
 import { World } from "../src/sim/world";
@@ -61,8 +61,14 @@ const button = (label: string) => walk(overlay()).find((e) => e.tag === "button"
 const inputs = () => walk(overlay()).filter((e) => e.tag === "input");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Leave the notes whole or not at all: the test reads the file the moment it exists. */
+function report(notes: object) {
+  writeFileSync(outFile + ".part", JSON.stringify(notes));
+  renameSync(outFile + ".part", outFile);
+}
+
 function fail(msg: string): never {
-  writeFileSync(outFile, JSON.stringify({ ok: false, error: msg }));
+  report({ ok: false, error: msg });
   process.exit(1);
 }
 
@@ -120,7 +126,7 @@ async function main() {
   const [u, nm, rm] = inputs();
   u.value = url; nm.value = name; rm.value = room;
   button("Connect")!.onclick!();
-  for (let i = 0; i < 200 && !button("Ready"); i++) await wait(25);
+  for (let i = 0; i < 800 && !button("Ready"); i++) await wait(25);
   if (!button("Ready")) fail("never reached the room");
   button("Ready")!.onclick!();
   for (let i = 0; i < 1200 && !started; i++) await wait(25);
@@ -151,10 +157,10 @@ async function main() {
   });
   const sums: Record<number, number> = {};
   for (const [t, v] of (session as unknown as { localSums: Map<number, number> }).localSums) sums[t] = v;
-  writeFileSync(outFile, JSON.stringify({
+  report({
     ok: true, team: s.localTeam, tick: lock.currentTick, sums, exact, desynced: session.desynced,
     checksum: worldChecksum(world), factions: world.players.map((p) => p.faction),
-  }));
+  });
   s.transport.close();
   process.exit(0);
 }

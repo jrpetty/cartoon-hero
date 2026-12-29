@@ -125,9 +125,33 @@ HUD, menus). The port keeps that structure: a `Ctx` class (canvas
 compatibility layer: `fillStyle`, `beginPath`, `arc`, `fill`, `fillText`,
 gradients, `save/restore`, transforms…) draws through a `CanvasItem` in
 `_draw()`, and the `ui` immediate-mode helpers (button/panel/text/bar/…) sit on
-top, so screens port line by line. Fonts: SystemFont (Trebuchet MS / Georgia
-as in the browser, with fallbacks). Performance work (caching unit art to
-textures, batching) happens under that layer, not by changing the screens.
+top, so screens port line by line.
+
+## What the Godot build does its own way
+
+The rules, the AI and the maps are the TS game's, tick for tick. How it looks
+and sounds is not: nothing below touches the simulation.
+
+- **Painted art** (`assets/art/`). `atlas.webp` holds every unit, building and
+  prop; `cloth.webp` is where the realm's colour goes, added over it.
+  `SpriteArt` finds a figure; `tools/bake_art.mjs` packs the painted sheets.
+- **World** (`WorldSprites`): one MultiMesh instance per figure, written once
+  a tick, moved and animated in the vertex shader. Figures standing on one
+  spot are drawn apart (`_spreadOut`); their real positions don't change.
+- **Ground** (`Ground`): painted tiles blended once per match on the GPU, with
+  moving water. `render_checks.gd` holds the picture to the pathfinder's
+  idea of what is water and rock.
+- **Interface**: `Frames` draws the gilt panels from `skin.png`
+  (`tools/bake_skin.mjs`); fonts are bundled in `assets/fonts` and stand in for
+  the TS's Georgia and Trebuchet MS. A new symbol in a text needs to be in
+  one of the `symbols-*.woff2` cuts, or it depends on the player's computer.
+- **Retained parts** (`UI.part`, `UI.still`): a panel keeps what it drew and is
+  redrawn when the pointer is on it, after a click or key, or every so often.
+  Only on a `LayerCtx`; with a plain `Ctx` (the tests) they just draw.
+- **Sound** (`assets/audio`): made by `tools/bake_audio.py` and played by
+  `Audio`; `playAt` places an effect on the screen, music has a calm and a
+  battle layer. Headless runs load none of it.
+- **Map cards**: scenario `maps`, then `tools/bake_maps.py`.
 
 ## The match shell (main.gd) and the frame
 

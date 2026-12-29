@@ -1710,7 +1710,7 @@ func worldClick(sx: float, sy: float) -> void:
 		return
 
 	# Plain selection click.
-	var e = world.entityAt(wx, wy)
+	var e = under(wx, wy)
 	if e != null and e.kind != T.Kind.Projectile and world.visibleTo(me, e):
 		if input.shift and e.team == me:
 			var cur := selection.duplicate()
@@ -1725,12 +1725,21 @@ func worldClick(sx: float, sy: float) -> void:
 		select([])
 
 
+## Whoever the player sees at this spot; failing that, whoever stands near it.
+func under(wx: float, wy: float, team = null, order := false):
+	if renderer.figures != null:
+		var e := renderer.figures.at(world, me, wx, wy, team, order)
+		if e != null:
+			return e
+	return world.entityAt(wx, wy, team)
+
+
 func worldDoubleClick(sx: float, sy: float) -> void:
 	if world == null:
 		return
 	var wx := camera.screenToWorldX(sx)
 	var wy := camera.screenToWorldY(sy)
-	var e = world.entityAt(wx, wy, me)
+	var e = under(wx, wy, me)
 	if e == null or (e.kind != T.Kind.Unit and e.kind != T.Kind.Building):
 		return
 	# Select every entity of this kind+type currently on screen — units (an
@@ -1782,7 +1791,7 @@ func issueContextCommand(wx: float, wy: float, screen) -> void:
 		return
 	var units := sel.filter(func(e): return e.kind == T.Kind.Unit)
 	var buildingsSel := sel.filter(func(e): return e.kind == T.Kind.Building)
-	var target = world.entityAt(wx, wy)
+	var target = under(wx, wy, null, true)
 	var shift := input.shift
 
 	var mv := func(mids: Array, formation: bool) -> void:
@@ -1793,8 +1802,12 @@ func issueContextCommand(wx: float, wy: float, screen) -> void:
 		for b in buildingsSel:
 			var bd = C.BUILDINGS.get(b.type)
 			if bd != null and (bd.trains as Array).size() > 0:
-				dispatch({"t": "rally", "team": me, "buildingId": b.id, "x": wx, "y": wy})
-				markers.append({"x": wx, "y": wy, "age": 0.0, "kind": "rally"})
+				# On a tree's crown is on the tree: rally to where it stands.
+				var res: bool = target != null and target.kind == T.Kind.Resource
+				var rx: float = target.x if res else wx
+				var ry: float = target.y if res else wy
+				dispatch({"t": "rally", "team": me, "buildingId": b.id, "x": rx, "y": ry})
+				markers.append({"x": rx, "y": ry, "age": 0.0, "kind": "rally"})
 		audio.play("command")
 		return
 	if units.is_empty():
@@ -1806,7 +1819,10 @@ func issueContextCommand(wx: float, wy: float, screen) -> void:
 	# right next to berries) sits closer to the click point.
 	var gatherers0 := units.filter(func(e): return _canGather(e))
 	if not gatherers0.is_empty():
-		var node = world.resourceAt(wx, wy, me)
+		var node = target if target != null and target.kind == T.Kind.Resource else world.resourceAt(wx, wy, me)
+		var needsWork: bool = target != null and target.team == me and target.kind == T.Kind.Building and target.type != "farm" and (target.buildState != T.BuildState.Done or target.hp < target.maxHp)
+		if needsWork:
+			node = null
 		if node != null and world.visibleTo(me, node) and not (target != null and target.team != me and target.kind != T.Kind.Resource):
 			dispatch({"t": "gather", "team": me, "ids": _ids(gatherers0), "node": node.id, "queue": shift})
 			var rest := units.filter(func(e): return not _canGather(e))
@@ -2074,7 +2090,8 @@ func frameBody(dt: float) -> void:
 	else:
 		# Out-of-match screens are pure interface, so the whole block draws
 		# through the interface scale.
-		audio.updateMusic(dt, true, 0.0, state != "warband")
+		var fighting: bool = state == "warband" and warband != null and warband.phase == "battle"
+		audio.updateMusic(dt, true, 0.8 if fighting else 0.0, state != "warband")
 		audio.updateAir(dt, 0.0, 0.0, 0.0)
 		var uis := uiScale()
 		var UW := W / uis
@@ -2614,7 +2631,7 @@ func matchFrame(dt: float, W: float, H: float) -> void:
 	if placing == null and input.mx >= 0 and input.my >= 0:
 		var hw := camera.screenToWorldX(input.mx)
 		var hh := camera.screenToWorldY(input.my)
-		var he = w.entityAt(hw, hh)
+		var he = under(hw, hh)
 		if he != null and he.kind != T.Kind.Projectile and w.visibleTo(me, he):
 			hoveredId = he.id
 	_lastGhost = ghost

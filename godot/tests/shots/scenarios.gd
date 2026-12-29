@@ -23,6 +23,7 @@ func run(name: String, args: Array) -> void:
 		"render": await load("res://tests/shots/render_checks.gd").new(h).run()
 		"art": await art(args)
 		"menus": await menus(args)
+		"maps": await maps()
 		"flow": await flow()
 		"realflow": await realflow()
 		_: push_error("unknown scenario " + name)
@@ -159,6 +160,24 @@ func settle(n: int) -> void:
 
 
 ## The painted look, up close: `art [base|battle|town|night|<biome>] …`.
+## Every battlefield seen whole from above, for the skirmish cards
+## (tools/bake_maps.py cuts them down to assets/art/maps.webp).
+func maps() -> void:
+	for pp in MapGen.PRESETS:
+		var cfg := baseConfig()
+		cfg.presetId = pp.id
+		startPaused(cfg)
+		var w: World = app.world
+		w.revealAll = true
+		app.hud.alerts.clear()
+		app.camera.minZoom = 0.05
+		app.camera.zoom = 960.0 / maxf(w.map.cols, w.map.rows) / C.TILE
+		app.camera.x = w.map.cols * C.TILE / 2.0
+		app.camera.y = w.map.rows * C.TILE / 2.0 - 20.0 / app.camera.zoom
+		await settle(6)
+		await h.shot("map_" + pp.id)
+
+
 func art(args: Array) -> void:
 	var want: Array = args.slice(1).filter(func(a): return not a.begins_with("--"))
 	if want.is_empty():
@@ -536,7 +555,7 @@ func inputTest() -> void:
 	if sel.size() != vils.size():
 		fails += 1
 		print("FAIL: drag-select picked %d of %d" % [sel.size(), vils.size()])
-	# 2. Right-click a tree: they go gather wood.
+	# 2. Right-click a tree, up in its crown: they go gather wood.
 	var tree = null
 	var best := INF
 	for e: Entity in w.entities:
@@ -545,7 +564,7 @@ func inputTest() -> void:
 			if d < best:
 				best = d
 				tree = e
-	await h.click(app.camera.worldToScreenX(tree.x), app.camera.worldToScreenY(tree.y), MOUSE_BUTTON_RIGHT)
+	await h.click(app.camera.worldToScreenX(tree.x), app.camera.worldToScreenY(tree.y - 38.0), MOUSE_BUTTON_RIGHT)
 	await h.frames(2)
 	app._joinTask()
 	var gathering := vils.filter(func(e): return e.order.kind == T.OrderKind.Gather).size()
@@ -554,6 +573,13 @@ func inputTest() -> void:
 		fails += 1
 		print("FAIL: gather order reached %d of %d" % [gathering, vils.size()])
 	var wood0: float = w.player(0).stats.gathered
+	# What you see is what you point at: tops of things, and nothing beside them.
+	var tc := tcOf(0)
+	for c in [[tree, 0.0, -38.0, true], [tc, 0.0, -60.0, true], [tc, -95.0, -60.0, false]]:
+		var got = app.under(c[0].x + c[1], c[0].y + c[2])
+		if (got == c[0]) != c[3]:
+			fails += 1
+			print("FAIL: %s is %sunder a point %s,%s from it" % [c[0].type, "not " if c[3] else "", c[1], c[2]])
 	# 3. Build a house through the command card: B opens the build menu...
 	await h.tap(KEY_B)
 	await h.frames(2)
@@ -584,7 +610,7 @@ func inputTest() -> void:
 		fails += 1
 		print("FAIL: no house placed")
 	# 4. Select the Town Centre by clicking it, then train a villager from the card.
-	var tc := tcOf(0)
+	tc = tcOf(0)
 	await h.click(app.camera.worldToScreenX(tc.x), app.camera.worldToScreenY(tc.y))
 	await h.frames(2)
 	app._joinTask()

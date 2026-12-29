@@ -13,11 +13,10 @@
 ##   "Threading"), and a frame can be re-drawn — camera moving, particles
 ##   flying — while a slow tick is still in flight. Field names on the
 ##   snapshot are the World's, so `render()` reads like the TS.
-## - The per-pixel and per-cell canvas work moved to the GPU: the terrain is a
-##   baked texture (TerrainArt), the fog is uploaded raw when vision changes
-##   and blurred by a shader into a tiny offscreen layer, the night layer and
-##   the vignette are offscreen/shader layers, and the ground detail is
-##   captured once into meshes (TerrainArt.GroundDetail).
+## - The per-pixel and per-cell canvas work moved to the GPU: the ground is
+##   blended from painted tiles once per match (Ground) and its water moves in
+##   a shader, figures are instances (WorldSprites), the fog is uploaded raw
+##   when vision changes, and the night and the vignette are shader layers.
 ## - Two contexts: `ctx` is the world (camera space) and `octx` the
 ##   screen-space overlays drawn over it (night, vignette, drag box); the
 ##   HUD has its own. They are separate canvas layers, drawn in that order.

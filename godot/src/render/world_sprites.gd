@@ -340,6 +340,61 @@ func _spreadOut(tick: int) -> void:
 			_off[id] = o.limit_length(NUDGE)
 
 
+## Whoever is drawn under the point (wx, wy), or null: what the pointer is on is
+## what the player sees there, a tree's crown or a castle's tower included, not
+## only the ground it stands on. Soldiers come before scenery and buildings;
+## then whoever stands in front. For an `order` your own soldiers come last, so
+## a villager can be sent to the tree another is already standing at.
+func at(world: World, viewer: int, wx: float, wy: float, team = null, order := false) -> Entity:
+	SpriteArt.ensure()
+	var best: Entity = null
+	var bestKey := -INF
+	for e: Entity in world.spatial.query(wx, wy + 70.0, 130.0):
+		if not e.alive or e.kind == T.Kind.Projectile or (team != null and e.team != team):
+			continue
+		if absf(e.x - wx) > 110.0 or e.y < wy - 70.0:
+			continue
+		var x := e.x
+		var y := e.y
+		var hit := false
+		var rank := 1.0
+		match e.kind:
+			T.Kind.Unit:
+				var aside: Vector2 = _off.get(e.id, Vector2.ZERO)
+				x += aside.x
+				y += aside.y + e.radius * 0.55
+				# Small and on the move, so the pointer may miss by a little.
+				var k := FIGURE * float(SpriteArt.SCALE.get(e.type, 1.0))
+				var bits: int = _face.get(e.id, 0)
+				var i := SpriteArt.unit(e.type, _fac[e.team] if e.team >= 0 and e.team < _fac.size() else null) + (4 if bits & 2 else 0)
+				for d: Vector2 in SLACK:
+					if SpriteArt.covers(i, wx + d.x - x, wy + d.y - y, k, bits & 1):
+						hit = true
+						break
+				rank = 0.0 if order and not world.areHostile(viewer, e.team) else 2.0
+			T.Kind.Resource:
+				var look: PackedFloat32Array = _seen[e.id][2] if _seen.has(e.id) else _resource_look(e)
+				x += look[2]
+				y += look[3]
+				hit = SpriteArt.covers(int(look[0]), wx - x, wy - y, look[1], look[5] > 0.0)
+			T.Kind.Building:
+				var flat := e.type == "farm" or e.type == "bridge"
+				y += e.radius * (1.0 if flat else (0.95 if e.radius < 20.0 else 0.86))
+				if flat:  # plain ground: anything standing on it is in front
+					hit = absf(wx - e.x) <= e.radius and absf(wy - e.y) <= e.radius
+					y -= 2.0 * e.radius
+				else:
+					var i := SpriteArt.building(e.type, _fac[e.team] if e.team >= 0 and e.team < _fac.size() else null, e.id, _age[e.team] if e.team >= 0 and e.team < _age.size() else 0, e.gateOpen)
+					hit = SpriteArt.covers(i, wx - x, wy - y, 1.0, false)
+		if hit and rank * 1e6 + y > bestKey and world.visibleTo(viewer, e):
+			bestKey = rank * 1e6 + y
+			best = e
+	return best
+
+
+const SLACK: Array[Vector2] = [Vector2.ZERO, Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]
+
+
 func _put(px: float, py: float, x: float, y: float, a: float, b: float, c: float, d: float, col: Color, sprite: float, flags: float, flash: float, extra: float) -> void:
 	var o := sprites.next()
 	var q := sprites.buf

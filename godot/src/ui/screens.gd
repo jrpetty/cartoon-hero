@@ -736,7 +736,7 @@ class SetupScreen extends RefCounted:
 		if String(config.presetId).begins_with("custom_") and not custom.any(func(m): return m.id == config.presetId):
 			config.presetId = "open_plains"
 		var perRow := 2 if w >= 420 else 1
-		var cardH := 70.0
+		var cardH := 74.0
 		var cgap := 10.0
 		var rows := ceili(float(cards.size()) / perRow)
 		var panelH := 52 + rows * (cardH + cgap) + (22 if drafts else 0)
@@ -754,10 +754,15 @@ class SetupScreen extends RefCounted:
 			if ui.button("", cx, cy, cardW, cardH, {"accent": sel, "tooltip": [c.name, c.desc]}):
 				config.presetId = c.id
 				audio.play("ui")
-			var thumb := cardH - 16 if c.map != null else 0.0
+			var thumb := cardH - 12
 			if c.map != null:
-				MapThumb.drawMapThumbnail(ctx, cx + 8, cy + 8, thumb, c.map, {"spawns": true, "resources": true})
-			var tx := cx + 12 + (thumb + 6 if thumb else 0.0)
+				MapThumb.drawMapThumbnail(ctx, cx + 6, cy + 6, thumb, c.map, {"spawns": true, "resources": true})
+			else:
+				SpriteArt.mapPicture(ctx, i, cx + 6, cy + 6, thumb)
+			ctx.strokeStyle = "rgba(255,226,150,0.55)" if sel else "rgba(0,0,0,0.55)"
+			ctx.lineWidth = 1
+			ctx.strokeRect(cx + 6, cy + 6, thumb, thumb)
+			var tx := cx + 14 + thumb
 			ui.text(c.name, tx, cy + 18, {"size": 14.5, "bold": true, "color": "#ffe9b0" if sel else PAL.uiParchment})
 			if c.map != null:
 				var author = c.map.get("author")

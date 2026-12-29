@@ -21,7 +21,7 @@ static func drawScoreboard(W: float, H: float, world: World, me: int) -> void:
 	var w := pad * 2
 	for c in cols:
 		w += c[1]
-	var h := 44 + rows.size() * rowH + 14
+	var h := 44 + rows.size() * rowH + 30
 	var x := (W - w) / 2
 	var y := 70.0
 
@@ -71,4 +71,4 @@ static func drawScoreboard(W: float, H: float, world: World, me: int) -> void:
 			ui.text(chip.label, cx, ry, {"size": 12, "bold": true, "color": Palette.withAlpha(chip.color, dim)})
 			ctx.font = "bold 12px \"Trebuchet MS\", sans-serif"
 			cx += ctx.measureText(chip.label).width + 9
-	ui.text("Tab to close", x + w / 2, y + h - 6, {"align": "center", "size": 10, "color": "#6f6a5c"})
+	ui.text("Tab to close", x + w / 2, y + h - 9, {"align": "center", "size": 10.5, "color": "#8f866f"})

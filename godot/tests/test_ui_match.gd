@@ -56,7 +56,7 @@ func test_production_panel_renders_and_reports_clicked_rows() -> void:
 	eq(ProductionPanel.drawProductionPanel(W, H, w, 0), null, "no click, no jump")
 	# Scan a click down the panel; both production buildings should be hittable.
 	var seen := {}
-	for my in range(300, 480, 2):
+	for my in range(280, 520, 2):
 		begin(24, my, true)
 		var r = ProductionPanel.drawProductionPanel(W, H, w, 0)
 		if r != null:

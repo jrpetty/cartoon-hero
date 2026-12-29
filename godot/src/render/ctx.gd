@@ -693,7 +693,11 @@ static func _own_font(spec: Array) -> Font:
 		var more: Array[Font] = []
 		if files.size() > 1:
 			more.append(load(FONTS + files[1] + ".woff2"))
-		# Signs the lettering lacks (arrows, stars, swords) come from the system.
+		# Signs the lettering lacks (arrows, stars, locks) come from cuts of the
+		# Noto symbol fonts holding just the ones the game uses; whatever else
+		# someone types in chat comes from the system.
+		for n in ["emoji", "arrows", "shapes", "maths"]:
+			more.append(load(FONTS + "symbols-%s.woff2" % n))
 		var sys := SystemFont.new()
 		sys.font_names = PackedStringArray(["Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", "Noto Sans Symbols2", "Noto Sans Symbols", "sans-serif"])
 		sys.font_weight = spec[2]
@@ -2797,23 +2801,6 @@ func blit_premul(tex: RID, src: Rect2, dst: Rect2) -> void:
 ## The uniform scale of the current transform (device pixels per user unit).
 func device_scale() -> float:
 	return _scale
-
-
-## Blit an art-cache cell: `src` (atlas pixels, premultiplied) holds art drawn
-## at `level` pixels per unit with its origin at `origin` inside the cell; this
-## puts that origin at user-space point `at`. When the cell's level is the
-## device scale, the origin is snapped to a whole pixel so texels land 1:1.
-func blit_cell(tex: RID, src: Rect2, at: Vector2, origin: Vector2, level: float) -> void:
-	var a := globalAlpha
-	var k := _scale / level
-	if measure_only or absf(_xf.x.y) > 1e-9 or absf(_xf.y.x) > 1e-9 or _xf.x.x <= 0.0 or _xf.y.y <= 0.0:
-		_blit(tex, src, Rect2(at - origin / level, src.size / level), Color(a, a, a, a), true)
-		return
-	var p := _xf * at
-	if absf(k - 1.0) < 0.01:
-		p = p.round()
-		k = 1.0
-	RenderingServer.canvas_item_add_texture_rect_region(_segment(true), Rect2(p - origin * k, src.size * k), tex, src, Color(a, a, a, a))
 
 
 func _blit(tex: RID, src: Rect2, dst: Rect2, modulate: Color, premul: bool) -> void:
