@@ -1,0 +1,32 @@
+{
+  "parent": "cartoonhero:hero/ground_pound",
+  "display": {
+    "icon": {
+      "id": "minecraft:mace"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.triple_pow.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.triple_pow.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "triple_pow": {
+      "trigger": "cartoonhero:hero_move",
+      "conditions": {
+        "move": "ground_pound",
+        "hits": {
+          "min": 3
+        }
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

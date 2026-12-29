@@ -1,0 +1,26 @@
+{
+  "parent": "cartoonhero:hero/root",
+  "display": {
+    "icon": {
+      "id": "cartoonhero:hero_emblem"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.transform.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.transform.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "transform": {
+      "trigger": "cartoonhero:hero_move",
+      "conditions": {
+        "move": "transform"
+      }
+    }
+  }
+}

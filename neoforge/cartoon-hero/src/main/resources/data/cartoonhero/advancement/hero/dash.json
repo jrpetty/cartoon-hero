@@ -1,0 +1,31 @@
+{
+  "parent": "cartoonhero:hero/transform",
+  "display": {
+    "icon": {
+      "id": "minecraft:sugar"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.dash.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.dash.description",
+      "with": [
+        {
+          "keybind": "key.cartoonhero.dash"
+        }
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "dash": {
+      "trigger": "cartoonhero:hero_move",
+      "conditions": {
+        "move": "dash"
+      }
+    }
+  }
+}

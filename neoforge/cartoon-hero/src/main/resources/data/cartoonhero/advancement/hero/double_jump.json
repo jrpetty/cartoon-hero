@@ -1,0 +1,31 @@
+{
+  "parent": "cartoonhero:hero/transform",
+  "display": {
+    "icon": {
+      "id": "minecraft:feather"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.double_jump.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.double_jump.description",
+      "with": [
+        {
+          "keybind": "key.jump"
+        }
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "double_jump": {
+      "trigger": "cartoonhero:hero_move",
+      "conditions": {
+        "move": "double_jump"
+      }
+    }
+  }
+}

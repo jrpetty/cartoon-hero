@@ -1,0 +1,31 @@
+{
+  "parent": "cartoonhero:hero/transform",
+  "display": {
+    "icon": {
+      "id": "minecraft:anvil"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.ground_pound.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.ground_pound.description",
+      "with": [
+        {
+          "keybind": "key.sneak"
+        }
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "ground_pound": {
+      "trigger": "cartoonhero:hero_move",
+      "conditions": {
+        "move": "ground_pound"
+      }
+    }
+  }
+}

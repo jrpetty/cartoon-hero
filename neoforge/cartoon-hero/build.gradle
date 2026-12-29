@@ -12,6 +12,21 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Two dev-only companion mods that never ship in the Cartoon Hero jar (which
+// packages `main` only): `gametest` holds the in-world test suite and its arena
+// structure; `showcase` plays the mod through its real controls in a client and
+// takes screenshots.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    showcase {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -19,11 +34,59 @@ repositories {
 neoForge {
     version = neo_version
 
+    addModdingDependenciesTo(sourceSets.gametest)
+    addModdingDependenciesTo(sourceSets.showcase)
+
     mods {
         create(mod_id) {
             sourceSet sourceSets.main
         }
+        create('cartoonhero_tests') {
+            sourceSet sourceSets.gametest
+        }
+        create('cartoonhero_showcase') {
+            sourceSet sourceSets.showcase
+        }
     }
+
+    // Dev runs: a client, a dedicated server, and a GameTest server that runs
+    // every test in the `cartoonhero` namespace and exits with the verdict.
+    runs {
+        client {
+            client()
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.gametest
+            // Its own directory, so the throwaway test world never mixes with the dev server's.
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            loadedMods = [mods.getByName(mod_id), mods.getByName('cartoonhero_tests')]
+        }
+        // `./gradlew runShowcase` (needs a display; `xvfb-run` works) plays through
+        // every move in a fresh world and writes run/showcase/screenshots, then quits.
+        showcase {
+            client()
+            sourceSet = sourceSets.showcase
+            gameDirectory = project.file('run/showcase')
+            loadedMods = [mods.getByName(mod_id), mods.getByName('cartoonhero_showcase')]
+            programArgument '--width'
+            programArgument '1280'
+            programArgument '--height'
+            programArgument '720'
+        }
+    }
+}
+
+// `build` should also prove the dev-only mods still compile.
+tasks.named('check') {
+    dependsOn tasks.named('gametestClasses'), tasks.named('showcaseClasses')
 }
 
 // Expand mod metadata placeholders in neoforge.mods.toml at build time.

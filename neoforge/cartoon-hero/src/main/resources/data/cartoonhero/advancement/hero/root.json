@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "cartoonhero:hero_emblem"
+    },
+    "title": {
+      "translate": "advancements.cartoonhero.root.title"
+    },
+    "description": {
+      "translate": "advancements.cartoonhero.root.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "cartoonhero:textures/block/cartoon_bricks.png"
+  },
+  "criteria": {
+    "has_emblem": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "cartoonhero:hero_emblem"
+          }
+        ]
+      }
+    }
+  }
+}
