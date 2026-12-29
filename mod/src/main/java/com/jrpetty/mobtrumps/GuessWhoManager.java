@@ -146,13 +146,13 @@ public final class GuessWhoManager {
         STAKE_CHOICE.put(player.getUUID(), want);
         int held = RecyclerManager.fragments(player);
         if (held < want) {
-            player.sendSystemMessage(err("You have " + held + " fragments — that wager needs "
-                    + want + "."));
+            player.displayClientMessage(err("You have " + held + " fragments — that wager needs "
+                    + want + "."), true);
             send(player);
             return;
         }
         if (!RecyclerManager.takeFragments(player, want)) {
-            player.sendSystemMessage(err("Could not take that wager."));
+            player.displayClientMessage(err("Could not take that wager."), true);
             send(player);
             return;
         }
@@ -236,9 +236,9 @@ public final class GuessWhoManager {
             return; // already chosen; a pick cannot be changed once made
         }
         theirBoard.secret = chosen;
-        player.sendSystemMessage(Component.literal(
+        player.displayClientMessage(Component.literal(
                         "You hid " + chosen.displayName() + " for them to find.")
-                .withStyle(ChatFormatting.GREEN));
+                .withStyle(ChatFormatting.GREEN), true);
         if (game.ready()) {
             // the challenger moves first, as in any duel
             game.turn = game.a;
@@ -265,9 +265,9 @@ public final class GuessWhoManager {
         GuessQuestion.Template template = all.get(templateIndex);
         int v = template.needsValue() ? template.clamp(value) : 0;
         if (!GuessQuestion.isUseful(board.alive, template, v)) {
-            player.sendSystemMessage(Component.literal(
+            player.displayClientMessage(Component.literal(
                             "Every face left answers that the same way — ask something else.")
-                    .withStyle(ChatFormatting.GRAY));
+                    .withStyle(ChatFormatting.GRAY), true);
             return;
         }
         boolean answer = GuessQuestion.ask(template, v, board.secret);
@@ -278,10 +278,10 @@ public final class GuessWhoManager {
         board.log.add(new Asked(templateIndex, v, answer));
         sound(player, answer ? SoundEvents.NOTE_BLOCK_BELL.value()
                 : SoundEvents.NOTE_BLOCK_BASS.value(), answer ? 1.4F : 0.8F);
-        player.sendSystemMessage(Component.literal(
+        player.displayClientMessage(Component.literal(
                         (answer ? "YES" : "NO") + " — " + template.text(v)
                                 + "  (" + before + " → " + board.alive.size() + " left)")
-                .withStyle(answer ? ChatFormatting.GREEN : ChatFormatting.RED));
+                .withStyle(answer ? ChatFormatting.GREEN : ChatFormatting.RED), true);
         passTurn(game);
         sendBoth(player, game);
     }
@@ -324,30 +324,30 @@ public final class GuessWhoManager {
                 int paid = GuessWhoWager.payout(game.wager, asked);
                 int profit = paid - game.wager;
                 RecyclerManager.giveFragments(player, paid);
-                player.sendSystemMessage(Component.literal(
+                player.displayClientMessage(Component.literal(
                                 "Guess Who: " + named.displayName() + ", in " + asked
                                         + " question" + (asked == 1 ? "" : "s") + " — "
                                         + GuessWhoWager.percentFor(asked) + "% back, "
                                         + paid + " fragments ("
                                         + (profit >= 0 ? "+" : "") + profit + ").")
                         .withStyle(profit >= 0 ? ChatFormatting.GREEN : ChatFormatting.YELLOW,
-                                ChatFormatting.BOLD));
+                                ChatFormatting.BOLD), true);
             } else {
                 RecyclerManager.giveFragments(player, reward(asked));
-                player.sendSystemMessage(Component.literal(
+                player.displayClientMessage(Component.literal(
                                 "Guess Who: " + named.displayName() + ", in " + asked
                                         + " question" + (asked == 1 ? "" : "s") + " — "
                                         + reward(asked) + " fragments.")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
             }
         } else {
             game.winner = game.solo() ? null : game.other(player.getUUID());
-            player.sendSystemMessage(Component.literal(
+            player.displayClientMessage(Component.literal(
                             "Guess Who: not " + named.displayName() + " — it was "
                                     + board.secret.displayName() + "."
                                     + (game.wager > 0
                                             ? " Your " + game.wager + " fragments are gone." : ""))
-                    .withStyle(ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED), true);
         }
         game.done = true;
         // the game is over for everyone in it, right or wrong: both are paid
@@ -360,11 +360,11 @@ public final class GuessWhoManager {
         if (!game.solo()) {
             ServerPlayer them = playerOf(player, game.other(player.getUUID()));
             if (them != null) {
-                them.sendSystemMessage(Component.literal(right
+                them.displayClientMessage(Component.literal(right
                                 ? name(player) + " found your " + board.secret.displayName()
                                         + " in " + board.log.size() + "."
                                 : name(player) + " guessed wrong — you win.")
-                        .withStyle(right ? ChatFormatting.RED : ChatFormatting.GREEN));
+                        .withStyle(right ? ChatFormatting.RED : ChatFormatting.GREEN), true);
                 if (!right) {
                     RecyclerManager.giveFragments(them, reward(12));
                 }
@@ -405,8 +405,8 @@ public final class GuessWhoManager {
         if (!game.done) {
             ServerPlayer other = playerOf(player, them);
             if (other != null) {
-                other.sendSystemMessage(Component.literal(name(player) + " left the game.")
-                        .withStyle(ChatFormatting.GRAY));
+                other.displayClientMessage(Component.literal(name(player) + " left the game.")
+                        .withStyle(ChatFormatting.GRAY), true);
                 // the one left at the table is paid if a question was ever asked
                 if (!game.boardA.log.isEmpty() || !game.boardB.log.isEmpty()) {
                     GameRewards.payGame(other, game.startedMs, true);

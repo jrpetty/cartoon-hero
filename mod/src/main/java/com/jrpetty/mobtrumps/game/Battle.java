@@ -4,23 +4,61 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
- * A Top Trumps battle between the player and the CPU.
+ * A Top Trumps battle between the player and the CPU (or two players, where
+ * the challenged one sits in the CPU's seat).
  *
- * The deck is dealt evenly. Whoever holds the turn picks a stat on their
- * top card; the higher value wins both cards plus anything in the pot and
- * picks again. Ties send both cards to the pot. Take every card to win.
+ * <p>The deck is dealt evenly. Whoever holds the turn picks a stat on their top
+ * card; the better number wins both cards plus anything in the pot and picks
+ * again. Ties send both cards to the pot. Take every card to win, or hold the
+ * most when the round limit is reached.
+ *
+ * <p>On top of that sit two things that make a hand worth thinking about. Every
+ * card has its set's {@link Ability}, which bends the round it fights in. And
+ * each side has four {@link BattleItem}s to spend across the game, at most one
+ * a round. Both can be switched off for the plain game.
  */
 public final class Battle {
 
-    public enum Side { PLAYER, CPU, NONE }
+    public enum Side {
+        PLAYER, CPU, NONE;
 
-    /** The outcome of a single resolved round. */
+        public Side other() {
+            return this == PLAYER ? CPU : this == CPU ? PLAYER : NONE;
+        }
+    }
+
+    /**
+     * The outcome of a single resolved round.
+     *
+     * @param playerValue   the number the player's card actually fought with
+     * @param cpuValue      the number the other card actually fought with
+     * @param playerAbility the player's card's ability had a hand in this round
+     * @param cpuAbility    the other card's ability did
+     * @param playerItem    the item the player used this round, or null
+     * @param cpuItem       the item the other side used this round, or null
+     * @param spoils        extra cards taken from the loser, over the one played
+     * @param kept          the loser kept the card they lost with
+     */
     public record RoundResult(int round, Side chooser, Stat stat,
-                              MobCard playerCard, MobCard cpuCard, Side winner) {
+                              MobCard playerCard, MobCard cpuCard, Side winner,
+                              int playerValue, int cpuValue,
+                              boolean playerAbility, boolean cpuAbility,
+                              BattleItem playerItem, BattleItem cpuItem,
+                              int spoils, boolean kept) {
+
+        /** A round with nothing but the two numbers in it. */
+        public RoundResult(int round, Side chooser, Stat stat,
+                           MobCard playerCard, MobCard cpuCard, Side winner) {
+            this(round, chooser, stat, playerCard, cpuCard, winner,
+                    playerCard.stat(stat), cpuCard.stat(stat), false, false, null, null, 0, false);
+        }
     }
 
     public static final int MAX_ROUNDS = 500;
@@ -42,8 +80,22 @@ public final class Battle {
      */
     public static final int ROUND_LIMIT = 10;
 
-    private final Deque<MobCard> playerDeck = new ArrayDeque<>();
-    private final Deque<MobCard> cpuDeck = new ArrayDeque<>();
+    /** One seat at the table: its cards, what it is holding, what it has armed. */
+    private static final class Seat {
+        final Deque<MobCard> deck = new ArrayDeque<>();
+        final Set<BattleItem> items = EnumSet.allOf(BattleItem.class);
+        /** The undead that have already come back once. */
+        final Set<String> risen = new HashSet<>();
+        /** The aquatic cards that have already slipped away with the pick once. */
+        final Set<String> slipped = new HashSet<>();
+        /** Used on the coming round; cleared when it resolves. */
+        BattleItem armed;
+        /** What a Supply win promised the next card. */
+        int carried;
+    }
+
+    private final Seat player = new Seat();
+    private final Seat cpu = new Seat();
     private final List<MobCard> pot = new ArrayList<>();
     /** Every round played, oldest first — the record the end-of-game summary reads. */
     private final List<RoundResult> history = new ArrayList<>();
@@ -51,6 +103,7 @@ public final class Battle {
     private Difficulty difficulty = Difficulty.NORMAL;
     /** Campaign missions can hand the opponent a memory for the deck. */
     private boolean cardCounting = false;
+    private boolean abilities = true;
     private Side turn = Side.PLAYER;
     private int round = 0;
     private boolean finished = false;
@@ -66,7 +119,7 @@ public final class Battle {
         if (deckSize % 2 != 0) deckSize--;
         List<MobCard> deck = MobCards.shuffledDeck(deckSize, random);
         for (int i = 0; i < deck.size(); i++) {
-            (i < deck.size() / 2 ? playerDeck : cpuDeck).addLast(deck.get(i));
+            (i < deck.size() / 2 ? player : cpu).deck.addLast(deck.get(i));
         }
     }
 
@@ -84,8 +137,57 @@ public final class Battle {
         if (c.isEmpty()) c = MobCards.shuffledDeck(size, random);
         Collections.shuffle(p, java.util.Random.from(random));
         Collections.shuffle(c, java.util.Random.from(random));
-        playerDeck.addAll(p);
-        cpuDeck.addAll(c);
+        player.deck.addAll(p);
+        cpu.deck.addAll(c);
+    }
+
+    // --- the rules in force -------------------------------------------------
+
+    /** Switch card abilities off for the plain game, or back on. */
+    public void setAbilities(boolean on) {
+        this.abilities = on;
+    }
+
+    public boolean abilities() {
+        return abilities;
+    }
+
+    /** What a side brings. An empty set plays the game without items. */
+    public void setItems(Side side, Set<BattleItem> items) {
+        Seat seat = seat(side);
+        seat.items.clear();
+        seat.items.addAll(items);
+    }
+
+    /** Who picks first. A game starts with the player unless told otherwise. */
+    public void setFirstTurn(Side side) {
+        if (round == 0 && side != Side.NONE) {
+            this.turn = side;
+        }
+    }
+
+    public void setDifficulty(Difficulty difficulty) {
+        if (difficulty != null) this.difficulty = difficulty;
+    }
+
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    /**
+     * Give the opponent a card counter. A campaign mission is one fixed deck
+     * split between both sides, so an opponent with perfect memory genuinely
+     * knows what is still in your half — this is inference the situation really
+     * supports, not a peek at hidden information it could never deduce.
+     */
+    public void setCardCounting(boolean counting) {
+        this.cardCounting = counting;
+    }
+
+    // --- the state of play --------------------------------------------------
+
+    private Seat seat(Side side) {
+        return side == Side.PLAYER ? player : cpu;
     }
 
     public boolean isFinished() {
@@ -133,11 +235,11 @@ public final class Battle {
     }
 
     public int playerCardCount() {
-        return playerDeck.size();
+        return player.deck.size();
     }
 
     public int cpuCardCount() {
-        return cpuDeck.size();
+        return cpu.deck.size();
     }
 
     public int potCount() {
@@ -146,12 +248,16 @@ public final class Battle {
 
     /** The player's current top card (never null while the game runs). */
     public MobCard playerTopCard() {
-        return playerDeck.peekFirst();
+        return player.deck.peekFirst();
     }
 
     /** The CPU/opponent's current top card (used to prompt a human opponent). */
     public MobCard cpuTopCard() {
-        return cpuDeck.peekFirst();
+        return cpu.deck.peekFirst();
+    }
+
+    public MobCard topCard(Side side) {
+        return seat(side).deck.peekFirst();
     }
 
     /**
@@ -159,17 +265,110 @@ public final class Battle {
      * Won cards join at the bottom, so this is also the order a hand grows in.
      */
     public List<MobCard> playerHand() {
-        return List.copyOf(playerDeck);
+        return List.copyOf(player.deck);
     }
 
     /** The opponent's cards in play order — for the side that owns them only. */
     public List<MobCard> cpuHand() {
-        return List.copyOf(cpuDeck);
+        return List.copyOf(cpu.deck);
     }
 
     /** Every round played so far, oldest first. */
     public List<RoundResult> history() {
         return Collections.unmodifiableList(history);
+    }
+
+    // --- items --------------------------------------------------------------
+
+    /** The items a side still has. */
+    public Set<BattleItem> items(Side side) {
+        return Collections.unmodifiableSet(seat(side).items);
+    }
+
+    /** The item a side has used on the round about to be played, or null. */
+    public BattleItem armed(Side side) {
+        return seat(side).armed;
+    }
+
+    public boolean canUse(Side side, BattleItem item) {
+        if (finished || item == null || side == Side.NONE) {
+            return false;
+        }
+        Seat seat = seat(side);
+        if (seat.armed != null || !seat.items.contains(item)) {
+            return false;
+        }
+        return switch (item) {
+            case SPYGLASS -> turn == side;        // there is nothing to choose on their pick
+            case PEARL -> seat.deck.size() > 1;   // nobody to send in instead
+            case TOTEM, TNT -> true;
+        };
+    }
+
+    /** Use an item on the coming round. Returns false, changing nothing, if it cannot be. */
+    public boolean useItem(Side side, BattleItem item) {
+        if (!canUse(side, item)) {
+            return false;
+        }
+        Seat seat = seat(side);
+        seat.items.remove(item);
+        seat.armed = item;
+        if (item == BattleItem.PEARL) {
+            seat.deck.addLast(seat.deck.pollFirst());
+        }
+        return true;
+    }
+
+    /** Whether a side can see the card it is facing. */
+    public boolean spied(Side side) {
+        return seat(side).armed == BattleItem.SPYGLASS;
+    }
+
+    // --- a round ------------------------------------------------------------
+
+    /** The ability a card fights with against the one it faces, or null if it has none to use. */
+    private Ability active(MobCard card, MobCard facing) {
+        if (!abilities) {
+            return null;
+        }
+        Ability mine = Ability.of(card);
+        return mine != Ability.DREAD && Ability.of(facing) == Ability.DREAD ? null : mine;
+    }
+
+    /**
+     * What a side's top card would add to any stat this round, given who picks
+     * — leaving out the card it faces, which that side cannot see. This is the
+     * number a player is shown on their own card before the reveal.
+     */
+    public int knownBonus(Side side) {
+        Seat seat = seat(side);
+        MobCard top = seat.deck.peekFirst();
+        return seat.carried + (abilities && top != null
+                ? ownBonus(side, top, Ability.of(top), turn) : 0);
+    }
+
+    private int ownBonus(Side side, MobCard card, Ability ability, Side chooser) {
+        if (ability == null) {
+            return 0;
+        }
+        return switch (ability) {
+            case HERD -> {
+                int herd = -1; // the card itself is in the hand it is counted from
+                for (MobCard c : seat(side).deck) {
+                    if (c.category() == Category.FARM) herd++;
+                }
+                yield Math.max(0, Math.min(Ability.HERD_MAX, herd));
+            }
+            case INSTINCT -> chooser == side ? 0 : Ability.INSTINCT_BONUS;
+            case AMBUSH -> chooser == side ? Ability.AMBUSH_BONUS : 0;
+            case BLINK -> Ability.BLINK_BONUS;
+            default -> 0;
+        };
+    }
+
+    /** A stat value with a bonus applied, whichever way round that stat reads. */
+    public static int withBonus(Stat stat, int value, int bonus) {
+        return Math.max(0, stat.lowerWins ? value - bonus : value + bonus);
     }
 
     /** Play one round with the stat picked by whoever holds the turn. */
@@ -178,30 +377,95 @@ public final class Battle {
         if (stat == null) throw new IllegalArgumentException("a stat must be chosen");
 
         Side chooser = turn;
-        MobCard playerCard = playerDeck.pollFirst();
-        MobCard cpuCard = cpuDeck.pollFirst();
+        MobCard playerCard = player.deck.peekFirst();
+        MobCard cpuCard = cpu.deck.peekFirst();
+        Ability pa = active(playerCard, cpuCard);
+        Ability ca = active(cpuCard, playerCard);
+
+        int pBonus = ownBonus(Side.PLAYER, playerCard, pa, chooser);
+        int cBonus = ownBonus(Side.CPU, cpuCard, ca, chooser);
+        // an ability is credited with a round only when it did something in it
+        boolean pFired = pBonus != 0 || dreads(playerCard, cpuCard);
+        boolean cFired = cBonus != 0 || dreads(cpuCard, playerCard);
+        if (ca == Ability.SCORCH) {
+            pBonus -= Ability.SCORCH_PENALTY;
+            cFired = true;
+        }
+        if (pa == Ability.SCORCH) {
+            cBonus -= Ability.SCORCH_PENALTY;
+            pFired = true;
+        }
+        int playerValue = withBonus(stat, playerCard.stat(stat), pBonus + player.carried);
+        int cpuValue = withBonus(stat, cpuCard.stat(stat), cBonus + cpu.carried);
+
+        player.deck.pollFirst();
+        cpu.deck.pollFirst();
+        player.carried = 0;
+        cpu.carried = 0;
+        BattleItem playerItem = player.armed;
+        BattleItem cpuItem = cpu.armed;
+        player.armed = null;
+        cpu.armed = null;
         round++;
         lastCoin = Side.NONE; // only a drawn round sets this
 
         // Rarity is a "lower wins" stat, so compare direction-aware scores
-        int playerScore = stat.score(playerCard.stat(stat));
-        int cpuScore = stat.score(cpuCard.stat(stat));
+        int diff = stat.score(playerValue) - stat.score(cpuValue);
+        if (diff == 0 && (pa == Ability.BLINK) != (ca == Ability.BLINK)) {
+            diff = pa == Ability.BLINK ? 1 : -1;
+        }
 
         Side roundWinner;
-        if (playerScore > cpuScore) {
-            roundWinner = Side.PLAYER;
-            playerDeck.addLast(playerCard);
-            playerDeck.addLast(cpuCard);
-            pot.forEach(playerDeck::addLast);
+        int spoils = 0;
+        boolean kept = false;
+        if (diff != 0) {
+            roundWinner = diff > 0 ? Side.PLAYER : Side.CPU;
+            boolean p = roundWinner == Side.PLAYER;
+            Seat won = seat(roundWinner);
+            Seat lost = seat(roundWinner.other());
+            MobCard winCard = p ? playerCard : cpuCard;
+            MobCard loseCard = p ? cpuCard : playerCard;
+            Ability winAbility = p ? pa : ca;
+            Ability loseAbility = p ? ca : pa;
+            boolean winFired = false;
+            boolean loseFired = false;
+
+            won.deck.addLast(winCard);
+            List<MobCard> stakes = new ArrayList<>(pot);
             pot.clear();
-            turn = Side.PLAYER;
-        } else if (cpuScore > playerScore) {
-            roundWinner = Side.CPU;
-            cpuDeck.addLast(cpuCard);
-            cpuDeck.addLast(playerCard);
-            pot.forEach(cpuDeck::addLast);
-            pot.clear();
-            turn = Side.CPU;
+            if ((p ? cpuItem : playerItem) == BattleItem.TOTEM) {
+                lost.deck.addLast(loseCard);
+                kept = true;
+            } else if (loseAbility == Ability.UNDYING && lost.risen.add(loseCard.id())) {
+                lost.deck.addLast(loseCard);
+                kept = true;
+                loseFired = true;
+            } else {
+                won.deck.addLast(loseCard);
+            }
+            stakes.forEach(won.deck::addLast);
+
+            int extra = (playerItem == BattleItem.TNT ? 1 : 0) + (cpuItem == BattleItem.TNT ? 1 : 0);
+            // a card that was just saved is not then taken in the same breath
+            int takeable = lost.deck.size() - (kept ? 1 : 0);
+            if (winAbility == Ability.RAID) {
+                winFired = takeable > extra;
+                extra++;
+            }
+            while (extra-- > 0 && takeable-- > 0) {
+                won.deck.addLast(lost.deck.pollFirst());
+                spoils++;
+            }
+            if (winAbility == Ability.SUPPLY) {
+                won.carried = Ability.SUPPLY_BONUS;
+                winFired = true;
+            }
+            // the winner picks next, unless what they beat got away with the turn
+            boolean slips = loseAbility == Ability.SLIPPERY && lost.slipped.add(loseCard.id());
+            loseFired |= slips;
+            pFired |= p ? winFired : loseFired;
+            cFired |= p ? loseFired : winFired;
+            turn = slips ? roundWinner.other() : roundWinner;
         } else {
             // Tie: both cards go to the pot and nobody has earned the next pick.
             // Letting the chooser simply go again quietly rewards whoever picked
@@ -215,35 +479,51 @@ public final class Battle {
         }
 
         checkEnd();
-        RoundResult result = new RoundResult(round, chooser, stat, playerCard, cpuCard, roundWinner);
+        RoundResult result = new RoundResult(round, chooser, stat, playerCard, cpuCard, roundWinner,
+                playerValue, cpuValue, pFired, cFired, playerItem, cpuItem, spoils, kept);
         history.add(result);
         return result;
     }
 
-    public void setDifficulty(Difficulty difficulty) {
-        if (difficulty != null) this.difficulty = difficulty;
+    private boolean dreads(MobCard card, MobCard facing) {
+        return abilities && Ability.of(card) == Ability.DREAD && Ability.of(facing) != Ability.DREAD;
     }
 
-    public Difficulty getDifficulty() {
-        return difficulty;
+    private void checkEnd() {
+        boolean playerOut = player.deck.isEmpty();
+        boolean cpuOut = cpu.deck.isEmpty();
+        if (playerOut && cpuOut) {
+            finished = true;
+            winner = Side.NONE; // everything ended up in the pot: a draw
+        } else if (playerOut) {
+            finished = true;
+            winner = Side.CPU;
+        } else if (cpuOut) {
+            finished = true;
+            winner = Side.PLAYER;
+        } else if (roundLimit > 0 && round >= roundLimit
+                && player.deck.size() != cpu.deck.size()) {
+            finished = true; // time: the bigger hand takes it
+            onTime = true;
+            winner = player.deck.size() > cpu.deck.size() ? Side.PLAYER : Side.CPU;
+        } else if (round >= MAX_ROUNDS) {
+            finished = true; // stalemate: call it on cards held
+            winner = player.deck.size() > cpu.deck.size() ? Side.PLAYER
+                    : cpu.deck.size() > player.deck.size() ? Side.CPU : Side.NONE;
+        }
     }
 
-    /**
-     * Give the opponent a card counter. A campaign mission is one fixed deck
-     * split between both sides, so an opponent with perfect memory genuinely
-     * knows what is still in your half — this is inference the situation really
-     * supports, not a peek at hidden information it could never deduce.
-     */
-    public void setCardCounting(boolean counting) {
-        this.cardCounting = counting;
-    }
+    // --- the CPU ------------------------------------------------------------
 
     /** The stat the CPU will pick on its turn, according to the difficulty. */
     public Stat cpuChoice() {
-        MobCard top = cpuDeck.peekFirst();
+        MobCard top = cpu.deck.peekFirst();
         if (top == null) return Stat.HEALTH;
+        if (spied(Side.CPU)) {
+            return bestAgainst(top, List.of(player.deck.peekFirst())).stat();
+        }
         if (cardCounting) {
-            return countedChoice(top);
+            return bestAgainst(top, player.deck).stat();
         }
         return switch (difficulty) {
             case EASY -> Stat.values()[random.nextInt(Stat.values().length)];
@@ -252,38 +532,45 @@ public final class Battle {
         };
     }
 
+    private record Plan(Stat stat, double odds) {
+    }
+
     /**
-     * Pick the stat that beats the most cards actually left in the opponent's
-     * hand. Ties count as half, since a drawn round only sends both cards to
-     * the pot. Ruthless, and exactly what a perfect counter would do.
+     * The stat that beats the most of {@code field}, and how often it does.
+     * Ties count as half, since a drawn round only sends both cards to the pot.
      */
-    private Stat countedChoice(MobCard top) {
+    private Plan bestAgainst(MobCard top, Iterable<MobCard> field) {
+        int bonus = knownBonus(Side.CPU);
         Stat best = Stat.HEALTH;
         double bestScore = -1;
         for (Stat s : Stat.values()) {
-            int mine = s.score(top.stat(s));
+            int mine = s.score(withBonus(s, top.stat(s), bonus));
             double beats = 0;
-            for (MobCard theirs : playerDeck) {
+            int n = 0;
+            for (MobCard theirs : field) {
                 int v = s.score(theirs.stat(s));
                 if (mine > v) beats += 1;
                 else if (mine == v) beats += 0.5;
+                n++;
             }
-            if (beats > bestScore) {
-                bestScore = beats;
+            double score = n == 0 ? 0 : beats / n;
+            if (score > bestScore) {
+                bestScore = score;
                 best = s;
             }
         }
-        return best;
+        return new Plan(best, bestScore);
     }
 
     /** Lead with the stat that has the best odds of beating a random card, with a little bluff. */
     private Stat hardChoice(MobCard top) {
+        int bonus = knownBonus(Side.CPU);
         Stat best = Stat.HEALTH;
         Stat second = Stat.HEALTH;
         double bestOdds = -1;
         double secondOdds = -1;
         for (Stat s : Stat.values()) {
-            double odds = MobCards.winOdds(s, top.stat(s));
+            double odds = MobCards.winOdds(s, withBonus(s, top.stat(s), bonus));
             if (odds > bestOdds) {
                 second = best;
                 secondOdds = bestOdds;
@@ -301,27 +588,67 @@ public final class Battle {
         return best;
     }
 
-    private void checkEnd() {
-        boolean playerOut = playerDeck.isEmpty();
-        boolean cpuOut = cpuDeck.isEmpty();
-        if (playerOut && cpuOut) {
-            finished = true;
-            winner = Side.NONE; // everything ended up in the pot: a draw
-        } else if (playerOut) {
-            finished = true;
-            winner = Side.CPU;
-        } else if (cpuOut) {
-            finished = true;
-            winner = Side.PLAYER;
-        } else if (roundLimit > 0 && round >= roundLimit
-                && playerDeck.size() != cpuDeck.size()) {
-            finished = true; // time: the bigger hand takes it
-            onTime = true;
-            winner = playerDeck.size() > cpuDeck.size() ? Side.PLAYER : Side.CPU;
-        } else if (round >= MAX_ROUNDS) {
-            finished = true; // stalemate: call it on cards held
-            winner = playerDeck.size() > cpuDeck.size() ? Side.PLAYER
-                    : cpuDeck.size() > playerDeck.size() ? Side.CPU : Side.NONE;
+    /** How good a card is to hold on this side's own pick, 0 to 1: its best stat's odds. */
+    private static double attack(MobCard card, int bonus) {
+        double best = 0;
+        for (Stat s : Stat.values()) {
+            best = Math.max(best, MobCards.winOdds(s, withBonus(s, card.stat(s), bonus)));
         }
+        return best;
+    }
+
+    /** How good it is on theirs: the average of its stats, since any may be called. */
+    private static double defence(MobCard card, int bonus) {
+        double sum = 0;
+        for (Stat s : Stat.values()) {
+            sum += MobCards.winOdds(s, withBonus(s, card.stat(s), bonus));
+        }
+        return sum / Stat.values().length;
+    }
+
+    /**
+     * Let the CPU decide whether to use an item on the coming round, and use
+     * it. Called once as each round opens, so the player sees it happen.
+     *
+     * <p>Easy barely touches them. Normal plays the obvious ones: a totem on a
+     * card it would hate to lose, TNT behind a strong pick. Hard also dodges
+     * bad cards with a pearl and looks before it leaps.
+     */
+    public BattleItem cpuUseItem() {
+        MobCard top = cpu.deck.peekFirst();
+        if (finished || top == null || cpu.armed != null || cpu.items.isEmpty()) {
+            return null;
+        }
+        boolean mine = turn == Side.CPU;
+        double odds = mine
+                ? (cardCounting ? bestAgainst(top, player.deck).odds() : attack(top, knownBonus(Side.CPU)))
+                : defence(top, knownBonus(Side.CPU));
+        BattleItem choice = null;
+        if (difficulty == Difficulty.EASY) {
+            if (random.nextInt(8) == 0) {
+                choice = random.nextBoolean() ? BattleItem.TNT : BattleItem.TOTEM;
+            }
+        } else {
+            boolean hard = difficulty == Difficulty.HARD;
+            boolean late = roundLimit > 0 && round >= roundLimit - 3;
+            if (hard && canUse(Side.CPU, BattleItem.PEARL) && odds < (mine ? 0.62 : 0.34)) {
+                MobCard next = cpuHand().get(1);
+                double nextOdds = mine ? attack(next, cpu.carried) : defence(next, cpu.carried);
+                if (nextOdds > odds + 0.12) choice = BattleItem.PEARL;
+            }
+            if (choice == null && hard && mine && odds < 0.80 && random.nextInt(3) != 0
+                    && canUse(Side.CPU, BattleItem.SPYGLASS)) {
+                choice = BattleItem.SPYGLASS;
+            }
+            if (choice == null && canUse(Side.CPU, BattleItem.TNT)
+                    && odds > (mine ? (late ? 0.78 : 0.86) : 0.72)) {
+                choice = BattleItem.TNT;
+            }
+            if (choice == null && !mine && canUse(Side.CPU, BattleItem.TOTEM)
+                    && attack(top, 0) > (late ? 0.70 : 0.82) && odds < 0.72) {
+                choice = BattleItem.TOTEM;
+            }
+        }
+        return choice != null && useItem(Side.CPU, choice) ? choice : null;
     }
 }

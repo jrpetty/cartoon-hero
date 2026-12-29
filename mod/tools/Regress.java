@@ -3,6 +3,150 @@ import java.util.*;
 
 public class Regress {
     static int fails = 0;
+    /** A hand built to order: the named cards, in the order given, whatever the shuffle did. */
+    static Battle table(String mine, String theirs) {
+        for (int seed = 0; seed < 200_000; seed++) {
+            Battle b = new Battle(cards(mine), cards(theirs), new Random(seed));
+            if (ids(b.playerHand()).equals(mine) && ids(b.cpuHand()).equals(theirs)) return b;
+        }
+        throw new IllegalStateException("no shuffle deals " + mine + " / " + theirs);
+    }
+
+    static List<MobCard> cards(String ids) {
+        List<MobCard> out = new ArrayList<>();
+        for (String id : ids.split(" ")) out.add(java.util.Objects.requireNonNull(MobCards.byId(id), id));
+        return out;
+    }
+
+    static String ids(List<MobCard> hand) {
+        StringBuilder sb = new StringBuilder();
+        for (MobCard c : hand) sb.append(sb.length() == 0 ? "" : " ").append(c.id());
+        return sb.toString();
+    }
+
+    /** A stat {@code a} beats {@code b} on by at least {@code by}, before any ability. */
+    static Stat beats(MobCard a, MobCard b, int by) {
+        for (Stat s : Stat.values()) if (s.score(a.stat(s)) - s.score(b.stat(s)) >= by) return s;
+        throw new IllegalStateException(a.id() + " never beats " + b.id() + " by " + by);
+    }
+
+    static MobCard of(Category c, int skip) {
+        for (MobCard m : MobCards.ALL) if (m.category() == c && skip-- == 0) return m;
+        throw new IllegalStateException("no card in " + c);
+    }
+
+    static void abilitiesAndItems() {
+        String f1 = of(Category.FARM, 0).id(), f2 = of(Category.FARM, 1).id();
+        String f3 = of(Category.FARM, 2).id(), f4 = of(Category.FARM, 3).id();
+        String boss = "warden", creature = of(Category.CREATURE, 0).id(), nether = of(Category.NETHER, 0).id();
+
+        boolean one = true;
+        for (Category c : Category.values()) one &= Ability.of(c) != null && Ability.of(c).category == c;
+        check(one && Ability.values().length == Category.values().length, "every set has exactly one ability");
+        boolean drawn = true;
+        for (Ability a : Ability.values()) {
+            int ink = 0;
+            for (int y = 0; y < Ability.EMBLEM; y++) for (int x = 0; x < Ability.EMBLEM; x++) if (a.inked(x, y)) ink++;
+            drawn &= ink >= 12;
+        }
+        check(drawn, "every ability has an emblem");
+
+        Battle b = table(f1 + " " + f2 + " " + f3 + " " + f4, nether + " " + creature);
+        check(b.knownBonus(Battle.Side.PLAYER) == Ability.HERD_MAX, "Herd stops at +" + Ability.HERD_MAX + " with three more behind it");
+        MobCard herd = b.playerTopCard();
+        Battle.RoundResult r = b.playRound(Stat.HEALTH);
+        check(r.playerValue() == Math.max(0, herd.stat(Stat.HEALTH) + Ability.HERD_MAX - Ability.SCORCH_PENALTY),
+                "Herd and Scorch both land on the number it fought with");
+
+        b = table(f1 + " " + f2, boss + " " + creature);
+        r = b.playRound(Stat.HEALTH);
+        check(r.playerValue() == r.playerCard().stat(Stat.HEALTH) && !r.playerAbility() && r.cpuAbility(),
+                "Dread silences the card it faces");
+
+        b = table(creature + " " + f1, f2 + " " + f3);
+        check(b.knownBonus(Battle.Side.PLAYER) == 0, "Instinct is asleep on its own pick");
+        b.setFirstTurn(Battle.Side.CPU);
+        check(b.knownBonus(Battle.Side.PLAYER) == Ability.INSTINCT_BONUS, "Instinct wakes on theirs");
+
+        // Undying: once, and only once
+        MobCard zombie = MobCards.byId("zombie"), golem = MobCards.byId("iron_golem");
+        Stat hit = beats(golem, zombie, 1);
+        b = table("zombie " + f1, "iron_golem " + f2);
+        r = b.playRound(hit);
+        check(r.winner() == Battle.Side.CPU && r.kept() && b.playerCardCount() == 2 && b.cpuCardCount() == 2,
+                "the undead come back the first time they lose");
+        b = table("zombie", "iron_golem");
+        b.setRoundLimit(0);
+        b.playRound(hit);
+        boolean still = !b.isFinished();
+        // the winner leads; play the same stat at it again
+        Battle.RoundResult second = b.playRound(hit);
+        check(still && !second.kept() && b.isFinished(), "and not the second time");
+
+        // Raid takes the card behind; TNT takes one too; a totem saves the card it covers
+        MobCard raider = null;
+        for (MobCard m : MobCards.ALL) if (m.category() == Category.ILLAGER && raider == null) raider = m;
+        MobCard weak = MobCards.byId(f1);
+        Stat raid = beats(raider, weak, Ability.HERD_MAX + 1);
+        b = table(raider.id() + " " + creature, f1 + " " + f2 + " " + f3);
+        r = b.playRound(raid);
+        check(r.spoils() == 1 && b.playerCardCount() == 4 && b.cpuCardCount() == 1, "Raid takes the next card as well");
+        b = table(raider.id() + " " + creature, f1 + " " + f2 + " " + f3 + " " + f4);
+        check(b.useItem(Battle.Side.PLAYER, BattleItem.TNT) && !b.useItem(Battle.Side.PLAYER, BattleItem.TOTEM),
+                "one item a round");
+        r = b.playRound(raid);
+        check(r.spoils() == 2 && b.cpuCardCount() == 1, "TNT on top of Raid takes two");
+        b = table(f1 + " " + f2, raider.id() + " " + creature);
+        b.useItem(Battle.Side.PLAYER, BattleItem.TOTEM);
+        r = b.playRound(raid);
+        check(r.winner() == Battle.Side.CPU && r.kept() && b.playerHand().contains(weak), "a totem keeps the card it covers");
+        check(!b.items(Battle.Side.PLAYER).contains(BattleItem.TOTEM) && b.armed(Battle.Side.PLAYER) == null,
+                "and is gone afterwards");
+
+        b = table(f1 + " " + f2, creature + " " + f3);
+        b.useItem(Battle.Side.PLAYER, BattleItem.PEARL);
+        check(b.playerTopCard().id().equals(f2) && b.playerCardCount() == 2, "a pearl swaps the card for the next one");
+        b = table(f1 + " " + f2, creature + " " + f3);
+        b.setFirstTurn(Battle.Side.CPU);
+        check(!b.canUse(Battle.Side.PLAYER, BattleItem.SPYGLASS), "no spyglass on their pick");
+
+        // Slippery: loses the card, keeps the pick
+        MobCard fish = of(Category.AQUATIC, 0);
+        Stat gaff = beats(golem, fish, 1);
+        b = table(fish.id() + " " + f1, "iron_golem " + f2);
+        r = b.playRound(gaff);
+        check(r.winner() == Battle.Side.CPU && b.getTurn() == Battle.Side.PLAYER, "Slippery loses the card and keeps the pick");
+
+        // plain rules really are plain
+        b = table(f1 + " " + f2, nether + " " + creature);
+        b.setAbilities(false);
+        r = b.playRound(Stat.HEALTH);
+        check(r.playerValue() == r.playerCard().stat(Stat.HEALTH) && r.cpuValue() == r.cpuCard().stat(Stat.HEALTH)
+                && !r.playerAbility() && !r.cpuAbility(), "with abilities off a card fights with what is printed on it");
+
+        // full games with everything switched on: no card appears or vanishes, and they stay short
+        int rounds = 0, games = 6000, worst = 0;
+        String broke = null;
+        for (int seed = 0; seed < games && broke == null; seed++) {
+            Random rng = new Random(seed);
+            Battle g = new Battle(MobCards.cpuDeck(6, rng, new HashSet<>()), MobCards.cpuDeck(6, rng, new HashSet<>()), rng);
+            g.setDifficulty(Difficulty.values()[seed % 3]);
+            g.setFirstTurn(seed % 2 == 0 ? Battle.Side.PLAYER : Battle.Side.CPU);
+            while (!g.isFinished()) {
+                g.cpuUseItem();
+                BattleItem item = BattleItem.values()[rng.nextInt(4)];
+                if (rng.nextInt(3) == 0) g.useItem(Battle.Side.PLAYER, item);
+                g.playRound(g.getTurn() == Battle.Side.CPU ? g.cpuChoice() : g.playerTopCard().bestStat());
+                if (g.playerCardCount() + g.cpuCardCount() + g.potCount() != 12) broke = "seed " + seed + " round " + g.getRound();
+            }
+            rounds += g.getRound();
+            worst = Math.max(worst, g.getRound());
+        }
+        check(broke == null, games + " full games keep all twelve cards" + (broke == null ? "" : ": lost count at " + broke));
+        double mean = rounds / (double) games;
+        check(mean > 5 && mean < 11, "games stay short: " + String.format("%.1f", mean) + " rounds on average, longest " + worst);
+    }
+
     static void check(boolean ok, String what) {
         System.out.println((ok ? "  ok    " : "  FAIL  ") + what);
         if (!ok) fails++;
@@ -438,6 +582,26 @@ public class Regress {
                         if (bad == null && L.rowH() < BattleLayout.ROW_MIN_H) bad = "stat rows too short" + at;
                         if (bad == null && (!L.footer().inside(L.board()) || L.footer().h() < 12))
                             bad = "no room for the board's footer" + at;
+                        // the item row: on the board, clear of the stats above and the footer below
+                        if (bad == null && (!L.items().inside(L.board()) || L.items().overlaps(L.rows())
+                                || L.items().overlaps(L.footer()))) bad = "the item row collides" + at;
+                        for (int i = 0; i < 4 && bad == null; i++) {
+                            if (!L.myItem(i).inside(L.items())) bad = "item slot " + i + " leaves its row" + at;
+                            if (bad == null && !L.theirItem(i).inside(L.items())) bad = "their item " + i + " leaves the row" + at;
+                            for (int j = 0; j < 4 && bad == null; j++) {
+                                if (L.myItem(i).overlaps(L.theirItem(j))) bad = "your items run into theirs" + at;
+                                if (j != i && L.myItem(i).overlaps(L.myItem(j))) bad = "item slots touch" + at;
+                                if (j != i && L.theirItem(i).overlaps(L.theirItem(j))) bad = "their items touch" + at;
+                            }
+                        }
+                        // what is drawn over a card stays on it, and the number clear of the band
+                        for (BattleLayout.Rect c : new BattleLayout.Rect[]{L.myCard(), L.oppCard()}) {
+                            if (bad != null) break;
+                            if (!L.ability(c, false).inside(c) || !L.ability(c, true).inside(c))
+                                bad = "the ability band leaves its card" + at;
+                            else if (!L.clash(c).inside(c) || L.clash(c).overlaps(L.ability(c, true)))
+                                bad = "the round's number collides" + at;
+                        }
                         if (bad == null && !L.panel().inside(L.felt())) bad = "result panel leaves the felt" + at;
                         if (bad == null && L.panel().h() < 120) bad = "result panel too short" + at;
                         if (bad == null && L.scale() < BattleLayout.MIN_SCALE) bad = "cards below the minimum" + at;
@@ -475,6 +639,44 @@ public class Regress {
                     + String.format("%.2f", L.scale()) + " (" + L.myCard().w() + "x" + L.myCard().h() + ")");
         }
         }
+
+        System.out.println("bench layout");
+        {
+        // the table's home screen: two panels of four rows and the deck bar
+        String bad = null;
+        int laid = 0;
+        for (int w = 320; w <= 1280 && bad == null; w += 2) {
+            for (int h = 240; h <= 720 && bad == null; h += 2) {
+                laid++;
+                BenchLayout.Layout L = BenchLayout.solve(w, h);
+                String at = " at " + w + "x" + h;
+                BattleLayout.Rect window = new BattleLayout.Rect(0, 0, w, h - 13); // the hint has the last 13
+                if (!L.left().inside(window) || !L.right().inside(window) || !L.deck().inside(window))
+                    bad = "a panel leaves the window" + at;
+                else if (L.left().overlaps(L.right()) || L.left().overlaps(L.deck()) || L.right().overlaps(L.deck()))
+                    bad = "panels overlap" + at;
+                for (BattleLayout.Rect panel : new BattleLayout.Rect[]{L.left(), L.right()}) {
+                    java.util.List<BattleLayout.Rect> tiles = new ArrayList<>();
+                    for (int i = 0; i < 3; i++) tiles.add(L.tile(panel, 0, i, 3));
+                    for (int row = 1; row < BenchLayout.ROWS; row++)
+                        for (int i = 0; i < 2; i++) tiles.add(L.tile(panel, row, i, 2));
+                    for (int i = 0; i < tiles.size() && bad == null; i++) {
+                        if (!tiles.get(i).inside(panel)) bad = "button " + i + " leaves its panel" + at;
+                        for (int j = i + 1; j < tiles.size() && bad == null; j++)
+                            if (tiles.get(i).overlaps(tiles.get(j))) bad = "buttons " + i + "/" + j + " touch" + at;
+                    }
+                }
+                if (bad == null && L.rowH() < BenchLayout.MIN_ROW) bad = "rows too short for their text" + at;
+            }
+        }
+        check(bad == null, laid + " windows lay the bench out cleanly" + (bad == null ? "" : ": " + bad));
+        BenchLayout.Layout typical = BenchLayout.solve(427, 240);
+        check(typical.tile(typical.left(), 2, 0, 2).w() >= 90, "427x240: a side game's button is "
+                + typical.tile(typical.left(), 2, 0, 2).w() + "x" + typical.rowH());
+        }
+
+        System.out.println("abilities and items");
+        abilitiesAndItems();
 
         System.out.println("draft layout");
         {

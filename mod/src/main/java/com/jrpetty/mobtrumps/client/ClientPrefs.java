@@ -60,6 +60,7 @@ public final class ClientPrefs {
     private static volatile boolean battleHints = true;
     private static volatile boolean confirmLeave = true;
     private static volatile boolean autoContinue = true;
+    private static volatile boolean seenBattleHelp = false;
     private static boolean loaded;
 
     private ClientPrefs() {
@@ -113,7 +114,19 @@ public final class ClientPrefs {
         return autoContinue;
     }
 
+    /** Whether the how-to-play card has been read; until then the first battle opens on it. */
+    public static boolean seenBattleHelp() {
+        return seenBattleHelp;
+    }
+
     // --- mutators (all persist immediately) ---------------------------------
+
+    public static void markBattleHelpSeen() {
+        if (!seenBattleHelp) {
+            seenBattleHelp = true;
+            save();
+        }
+    }
 
     public static void cycleCardSize() {
         cardSize = cardSize.next();
@@ -215,6 +228,7 @@ public final class ClientPrefs {
         battleHints = bool(props, "battleHints", battleHints);
         confirmLeave = bool(props, "confirmLeave", confirmLeave);
         autoContinue = bool(props, "autoContinue", autoContinue);
+        seenBattleHelp = bool(props, "seenBattleHelp", seenBattleHelp);
     }
 
     /**
@@ -246,6 +260,7 @@ public final class ClientPrefs {
         props.setProperty("reducedMotion", String.valueOf(reducedMotion));
         props.setProperty("battleHints", String.valueOf(battleHints));
         props.setProperty("confirmLeave", String.valueOf(confirmLeave));
+        props.setProperty("seenBattleHelp", String.valueOf(seenBattleHelp));
         props.setProperty("autoContinue", String.valueOf(autoContinue));
         Path path = file();
         try {

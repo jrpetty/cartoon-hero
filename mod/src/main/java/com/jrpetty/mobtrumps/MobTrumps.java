@@ -94,6 +94,7 @@ public class MobTrumps {
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
+                TableShow.leave(player);
                 DuelManager.handleLogout(player);
                 DraftManager.handleLogout(player);
                 TournamentManager.handleLogout(player);

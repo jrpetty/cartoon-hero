@@ -2,6 +2,9 @@ package com.jrpetty.mobtrumps.client;
 
 import com.jrpetty.mobtrumps.BattleActionPayload;
 import com.jrpetty.mobtrumps.BattleSyncPayload;
+import com.jrpetty.mobtrumps.game.Ability;
+import com.jrpetty.mobtrumps.game.Battle;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.BattleLayout;
 import com.jrpetty.mobtrumps.game.CampaignDecks;
 import com.jrpetty.mobtrumps.game.CampaignMission;
@@ -11,12 +14,15 @@ import com.jrpetty.mobtrumps.game.MobCards;
 import com.jrpetty.mobtrumps.game.Stat;
 import com.mojang.math.Axis;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
@@ -35,6 +41,11 @@ import java.util.Map;
  * their numbers fill in beside yours and the stat that was played lights up.
  * Under it, a strip of the rounds so far.
  *
+ * <p>Each card carries a band naming its set's ability, which opens to say what
+ * it did when it does something, and the number a card fought with lands on it
+ * large at the reveal. Under the stats are the items: yours to click or press
+ * with Q W E R, theirs small beside them so you know what may be coming.
+ *
  * <p>Drives the CPU game, campaign missions and live duels alike. The CPU
  * plays its own turns; between rounds of a CPU game the table moves on by
  * itself after a moment unless auto-continue is switched off in the dock. The
@@ -51,6 +62,18 @@ public class BattleScreen extends Screen {
     private static final long PANEL_IN_MS = 240L;
     private static final long COIN_SPIN_MS = 900L;
     private static final long EMOTE_MS = 2800L;
+    /** How long the CPU leaves you to answer its pick; the server keeps the same time. */
+    private static final long CPU_THINK_MS = 2400L;
+    private static final long INTRO_MS = 1500L;
+    private static final long BURST_MS = 700L;
+    private static final int[] ITEM_KEYS = {81, 87, 69, 82}; // Q W E R
+    private static final String ITEM_LETTERS = "QWER";
+    private static final ItemStack[] ITEM_ICONS = {
+            new ItemStack(Items.SPYGLASS), new ItemStack(Items.ENDER_PEARL),
+            new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TNT)};
+    private static final int[] CONFETTI = {0xFFFFD54A, 0xFF55E06A, 0xFF5AC8F0, 0xFFF0857D, 0xFFC68CFF, 0xFFFFFFFF};
+    private static final int[] FIRE = {0xFFFFF2B0, 0xFFFFB03A, 0xFFF06A2A, 0xFF7A7A7A};
+    private static final int[] LIFE = {0xFFF6F08A, 0xFF8CE05A, 0xFF55E06A, 0xFFFFD54A};
     private static final String[] EMOTES = {"GG", "GL", "Nice", "Close", "Oops", "Wow"};
 
     // felt & trim palette. The base greens are lifted and then scaled again by
@@ -73,6 +96,8 @@ public class BattleScreen extends Screen {
     private static final int WIN_GOLD = 0xFFFFD54A;
     private static final int XP_GREEN = 0xFF80FF20;
     private static final int EMERALD = 0xFF3DDC84;
+    /** A number lifted by an ability. */
+    private static final int BONUS = 0xFF8CF0FF;
 
     /** The result panel is drawn on a canvas this size, then fitted to its rect. */
     private static final int PANEL_W = 300;
@@ -81,6 +106,8 @@ public class BattleScreen extends Screen {
     private static final float MVP_SCALE = 0.3f;
     /** The gap between your number and theirs on the board, for the separator. */
     private static final int SEP_W = 9;
+    /** The "?" in the header that opens the rules. */
+    private static final int HELP_W = 14;
 
     private final Map<String, LivingEntity> entityCache = new HashMap<>();
     private final long openedAt = System.currentTimeMillis();
@@ -92,9 +119,26 @@ public class BattleScreen extends Screen {
     /** The NEXT already sent for a state, so auto-continue fires once per round. */
     private int autoSentTicket = -1;
     private long rematchSentAt = -1;
+    private boolean helpOpen;
+    /** When this game's opening began, and whether it has been shown. */
+    private long introAt = -1;
+    private boolean introShown;
+    /** Which item each side had in effect last frame, and since when, for the badge's entrance. */
+    private final BattleItem[] armedSeen = new BattleItem[2];
+    private final long[] armedAt = new long[2];
 
     public BattleScreen() {
         super(Component.literal("Mob Trumps Battle"));
+        // a duel is on the clock from the first card, so it never opens on the rules
+        helpOpen = !ClientPrefs.seenBattleHelp() && !ClientBattle.isPvp();
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (helpOpen) {
+            hold(true);
+        }
     }
 
     @Override
@@ -176,12 +220,26 @@ public class BattleScreen extends Screen {
         drawMyCard(g, L, myY, phase, elapsed, mouseX, mouseY, hoverStat);
         drawOppCard(g, L, oppY, phase, elapsed, flipping);
 
+        drawAbility(g, L, L.myCard(), myY, ClientBattle.myHeld(), ClientBattle.oppHeld(), phase, elapsed,
+                ClientBattle.myFired());
+        if (ClientBattle.oppHeld() != null && (revealed(phase) && !flipping || ClientBattle.iSpy())) {
+            drawAbility(g, L, L.oppCard(), oppY, ClientBattle.oppHeld(), ClientBattle.myHeld(), phase, elapsed,
+                    ClientBattle.oppFired());
+        }
+        if (phase == BattleSyncPayload.RESULT && elapsed >= FLIP_MS) {
+            drawClash(g, L, elapsed - FLIP_MS);
+        }
+        drawArmed(g, L, 0, ClientBattle.myArmed(), now);
+        drawArmed(g, L, 1, ClientBattle.oppArmed(), now);
+
         drawStatus(g, L, phase, elapsed, opp, now);
         drawBoard(g, L, phase, elapsed, hoverStat, now);
+        drawItems(g, L, phase, mouseX, mouseY);
 
         // spoils fly to the winner's hand once the card lands
         if (phase == BattleSyncPayload.RESULT && elapsed >= FLIP_MS && !ClientPrefs.reducedMotion()) {
             drawFlyingCards(g, L, ClientBattle.winner(), elapsed - FLIP_MS);
+            drawRoundBursts(g, L, elapsed - FLIP_MS);
         }
         if (phase == BattleSyncPayload.RESULT && ClientBattle.winner() == 2 && ClientBattle.coin() != 0) {
             drawCoinFlip(g, L, Math.max(0, elapsed - FLIP_MS), ClientBattle.coin(), pvp ? shorten(opp) : "CPU");
@@ -189,7 +247,7 @@ public class BattleScreen extends Screen {
 
         boolean picking = phase == BattleSyncPayload.PLAYER_PICK || phase == BattleSyncPayload.OPPONENT_PICK;
         if (pvp && picking && ClientBattle.turnSeconds() > 0) {
-            drawTurnTimer(g, elapsed, ClientBattle.turnSeconds() * 1000L, myTurn, L.felt().x(),
+            drawTurnTimer(g, now - ClientBattle.turnAt(), ClientBattle.turnSeconds() * 1000L, myTurn, L.felt().x(),
                     L.felt().right(), BattleLayout.HEADER_H + 2);
         }
         drawEmote(g, L, now);
@@ -200,8 +258,12 @@ public class BattleScreen extends Screen {
         if (phase == BattleSyncPayload.FINISHED || phase == BattleSyncPayload.GAME_OVER) {
             drawResultPanel(g, L, phase, elapsed, pvp, opp);
         } else {
-            drawHandPreview(g, L, mouseX, mouseY);
-            drawHistoryTooltip(g, L, mouseX, mouseY);
+            drawIntro(g, L, phase, pvp, opp, now);
+            if (!helpOpen && !emoteOpen) {
+                drawHandPreview(g, L, mouseX, mouseY);
+                drawHistoryTooltip(g, L, mouseX, mouseY);
+                drawRuleTooltips(g, L, phase, mouseX, mouseY);
+            }
         }
 
         autoContinue(phase, elapsed);
@@ -211,6 +273,9 @@ public class BattleScreen extends Screen {
         }
         if (emoteOpen) {
             drawEmoteWheel(g, L, mouseX, mouseY);
+        }
+        if (helpOpen) {
+            drawHelp(g, now);
         }
     }
 
@@ -278,7 +343,7 @@ public class BattleScreen extends Screen {
             g.fill(r.x() + 1, r.y() + 2, r.right() + 2, r.bottom() + 2, 0x55000000);
             ClientBattle.Held held = hand.get(i);
             CardRenderer.renderCard(g, font, held.base(), held.level(), r.x(), r.y(), L.miniScale(),
-                    0, 0, null, held.level() > 0, false);
+                    0, 0, CardRenderer.portraitEntity(minecraft, held.base(), entityCache), held.level() > 0, false);
             if (i == hovered) {
                 g.renderOutline(r.x() - 1, r.y() - 1, r.w() + 2, r.h() + 2, GOLD);
             } else if (i == 0) {
@@ -384,9 +449,12 @@ public class BattleScreen extends Screen {
                              boolean flipping) {
         BattleLayout.Rect c = L.oppCard();
         ClientBattle.Held held = ClientBattle.oppHeld();
-        boolean faceUp = revealed(phase) && held != null;
+        // a spyglass has already turned it over, so there is nothing left to flip
+        boolean spied = ClientBattle.iSpy()
+                || revealed(phase) && ClientBattle.myArmed() == BattleItem.SPYGLASS;
+        boolean faceUp = (revealed(phase) || spied) && held != null;
         var pose = g.pose();
-        if (flipping && held != null) {
+        if (flipping && held != null && !spied) {
             float ft = elapsed / (float) FLIP_MS;
             boolean backHalf = ft < 0.5f;
             float sx = Math.max(0.04f, backHalf ? 1f - ft * 2f : ft * 2f - 1f);
@@ -457,7 +525,8 @@ public class BattleScreen extends Screen {
                 color = YOU_ACCENT;
             }
             case BattleSyncPayload.CPU_PICK -> {
-                text = "CPU IS THINKING" + dots;
+                text = ClientBattle.oppArmed() != null ? "CPU USES " + ClientBattle.oppArmed().label.toUpperCase(Locale.ROOT)
+                        : "THE CPU PICKS" + dots;
                 color = OPP_ACCENT;
             }
             case BattleSyncPayload.OPPONENT_PICK -> {
@@ -541,6 +610,8 @@ public class BattleScreen extends Screen {
         boolean myPick = phase == BattleSyncPayload.PLAYER_PICK;
         int chosen = ClientBattle.chosenStat();
         int winner = ClientBattle.winner();
+        int bonus = ClientBattle.myBonus();
+        boolean spying = !revealed(phase) && ClientBattle.iSpy() && theirs != null;
 
         if (myPick && !ClientPrefs.reducedMotion()) {
             // a slow shimmer down the board says "your move"
@@ -585,9 +656,15 @@ public class BattleScreen extends Screen {
                 g.fill(cx + 2, ty + 4, cx + 3, ty + 5, col);
             }
             // values, right-aligned: yours, then theirs once they are known
-            int myVal = mine == null ? 0 : mine.stat(stat);
+            // — as they will actually fight: before the round your own card's
+            // bonus is in every number, after it the played stat reads as fought
+            int raw = mine == null ? 0 : mine.stat(stat);
+            int myVal = played ? ClientBattle.myValue() : reveal ? raw : Battle.withBonus(stat, raw, bonus);
             String mv = mine == null ? "-" : String.valueOf(myVal);
-            String tv = reveal ? String.valueOf(theirs.stat(stat)) : "?";
+            boolean known = reveal || spying;
+            int theirVal = !known ? 0 : played ? ClientBattle.oppValue() : theirs.stat(stat);
+            String tv = known ? String.valueOf(theirVal) : "?";
+            int against = !known ? 0 : Integer.compare(stat.score(myVal), stat.score(theirVal));
             // fixed columns, each as wide as "10", the widest a stat can read,
             // with a gap between them for the separator: right-aligned numbers
             // of different widths otherwise ran into the separator at 10
@@ -597,8 +674,10 @@ public class BattleScreen extends Screen {
             int sepX = theirRight - valW - SEP_W;
             int myX = sepX - font.width(mv);
             int myCol = dim ? TEXT_FAINT
-                    : (played ? (winner == 0 ? YOU_ACCENT : winner == 1 ? 0xFFE0E0E0 : TIE_GOLD) : 0xFFFFFFFF);
-            int thCol = !reveal ? 0xFF6E8A7E : dim ? TEXT_FAINT
+                    : (played ? (winner == 0 ? YOU_ACCENT : winner == 1 ? 0xFFE0E0E0 : TIE_GOLD)
+                    : myVal != raw ? BONUS : 0xFFFFFFFF);
+            int thCol = !known ? 0xFF6E8A7E : spying ? (against > 0 ? YOU_ACCENT : against < 0 ? OPP_ACCENT : TIE_GOLD)
+                    : dim ? TEXT_FAINT
                     : (played ? (winner == 1 ? OPP_ACCENT : winner == 0 ? 0xFFE0E0E0 : TIE_GOLD) : TEXT_DIM);
             g.drawString(font, mv, myX, ty, myCol, played && winner == 0);
             if (played) {
@@ -613,7 +692,7 @@ public class BattleScreen extends Screen {
             // how often this number wins against the whole set — a hint, so it
             // only shows on your own pick and only with hints switched on
             if (myPick && ClientPrefs.battleHints() && mine != null && r.h() >= 12) {
-                double odds = MobCards.winOdds(stat, myVal);
+                double odds = spying ? (against > 0 ? 1 : against == 0 ? 0.5 : 0) : MobCards.winOdds(stat, myVal);
                 int barX0 = r.x() + 13;
                 int bw = Math.max(0, myX - 4 - barX0);
                 int by = r.bottom() - 2;
@@ -711,6 +790,446 @@ public class BattleScreen extends Screen {
         String pick = BattleSyncPayload.historyChooser(code) == 0 ? "your pick" : "their pick";
         g.renderTooltip(font, Component.literal("Round " + roundNo + " · " + stat.label + " · "
                 + who + " (" + pick + ")"), mouseX, mouseY);
+    }
+
+    // --- abilities and items ------------------------------------------------
+
+    /**
+     * The band across the foot of a card: its ability by name, opening to say
+     * what it just did on a round it had a hand in, and struck through when
+     * the card it faces has silenced it.
+     */
+    private void drawAbility(GuiGraphics g, BattleLayout.Layout L, BattleLayout.Rect card, int cardY,
+                             ClientBattle.Held held, ClientBattle.Held facing, int phase, long elapsed,
+                             boolean fired) {
+        if (held == null || !ClientBattle.abilities()) {
+            return;
+        }
+        Ability ability = Ability.of(held.base());
+        boolean told = phase == BattleSyncPayload.RESULT && elapsed >= FLIP_MS;
+        boolean silenced = (told || ClientBattle.iSpy()) && facing != null && ability != Ability.DREAD
+                && Ability.of(facing.base()) == Ability.DREAD;
+        boolean open = told && fired && !silenced;
+        BattleLayout.Rect r = L.ability(card, open);
+        int y = r.y() + cardY - card.y();
+        int accent = 0xFF000000 | held.base().category().accent();
+        int ink = silenced ? TEXT_FAINT : 0xFFFFFFFF;
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 160); // over the card's live mob
+        g.fill(r.x(), y, r.right(), y + r.h(), 0xF00B1512);
+        g.fill(r.x(), y, r.x() + 13, y + r.h(), silenced ? 0xFF3A4540 : ClientPrefs.scale(accent, 0.62f));
+        g.renderOutline(r.x(), y, r.w(), r.h(), open ? WIN_GOLD : silenced ? 0xFF3A4540 : accent);
+        CardRenderer.emblem(g, ability, r.x() + 2, y + (r.h() - Ability.EMBLEM) / 2, ink);
+        int tx = r.x() + 16;
+        String name = fitWidth(silenced ? "Silenced" : ability.label, r.right() - 2 - tx);
+        g.drawString(font, name, tx, y + 2, open ? WIN_GOLD : ink, false);
+        if (open) {
+            squeeze(g, ability.did, tx, y + 13, r.right() - 3 - tx, 0xFFE8F0EA);
+        }
+        pose.popPose();
+    }
+
+    /** Text at full size where it fits, narrowed to its space where it does not. */
+    private void squeeze(GuiGraphics g, String text, int x, int y, int room, int color) {
+        int w = font.width(text);
+        float s = w <= room ? 1f : room / (float) w;
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(x, y + 4 * (1 - s), 0);
+        pose.scale(s, s, 1f);
+        g.drawString(font, text, 0, 0, color, false);
+        pose.popPose();
+    }
+
+    /** The two numbers that met, landing large on the cards that threw them. */
+    private void drawClash(GuiGraphics g, BattleLayout.Layout L, long since) {
+        int chosen = ClientBattle.chosenStat();
+        MobCard mine = ClientBattle.myCard();
+        MobCard theirs = ClientBattle.oppCard();
+        if (chosen < 0 || chosen >= Stat.values().length || mine == null || theirs == null) {
+            return;
+        }
+        Stat stat = Stat.values()[chosen];
+        int winner = ClientBattle.winner();
+        clash(g, L.clash(L.myCard()), stat, mine.stat(stat), ClientBattle.myValue(),
+                winner == 0 ? WIN_GOLD : winner == 2 ? TIE_GOLD : 0xFF9AA8A0, winner == 0, since);
+        clash(g, L.clash(L.oppCard()), stat, theirs.stat(stat), ClientBattle.oppValue(),
+                winner == 1 ? WIN_GOLD : winner == 2 ? TIE_GOLD : 0xFF9AA8A0, winner == 1, since);
+    }
+
+    private void clash(GuiGraphics g, BattleLayout.Rect r, Stat stat, int raw, int fought, int color,
+                       boolean won, long since) {
+        if (r.h() < 20) {
+            return; // the board has it; the card is too small to say it twice
+        }
+        // it lands as printed, then the ability lifts it to what it fought with
+        boolean lifted = raw == fought || since > 420 || ClientPrefs.reducedMotion();
+        float t = ClientPrefs.reducedMotion() ? 1f : Mth.clamp((raw != fought && lifted ? since - 420 : since) / 220f, 0f, 1f);
+        String number = String.valueOf(lifted ? fought : raw);
+        boolean caption = r.h() >= 34;
+        float size = Math.min(4f, (r.h() - (caption ? 13 : 4)) / 8f) * Math.max(0.05f, easeOutBack(t));
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 165);
+        g.fill(r.x(), r.y(), r.right(), r.bottom(), 0xE60B1512);
+        g.renderOutline(r.x(), r.y(), r.w(), r.h(), won ? WIN_GOLD : 0xFF3E5A4E);
+        if (caption) {
+            String text = stat.label.toUpperCase(Locale.ROOT);
+            if (raw != fought && lifted) {
+                int d = fought - raw;
+                text += "  " + raw + (d > 0 ? " +" : " -") + Math.abs(d);
+            }
+            text = fitWidth(text, r.w() - 6);
+            g.drawString(font, text, r.midX() - font.width(text) / 2, r.y() + 3, raw != fought && lifted ? BONUS : TEXT_DIM, false);
+        }
+        pose.translate(r.midX(), r.y() + (caption ? 12 : 1) + (r.h() - (caption ? 12 : 1)) / 2f, 0);
+        pose.scale(size, size, 1f);
+        g.drawString(font, number, -font.width(number) / 2f, -3.5f, color, true);
+        pose.popPose();
+    }
+
+    /** The item a side has used on this round, pinned to the corner of its card. */
+    private void drawArmed(GuiGraphics g, BattleLayout.Layout L, int side, BattleItem item, long now) {
+        if (armedSeen[side] != item) {
+            armedSeen[side] = item;
+            armedAt[side] = now;
+        }
+        if (item == null) {
+            return;
+        }
+        BattleLayout.Rect c = side == 0 ? L.myCard() : L.oppCard();
+        float t = ClientPrefs.reducedMotion() ? 1f : Mth.clamp((now - armedAt[side]) / 260f, 0f, 1f);
+        float s = 1f + (1f - t) * 1.4f;
+        int cx = side == 0 ? c.right() - 9 : c.x() + 9;
+        int cy = c.y() + 11;
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(cx, cy, 170);
+        pose.scale(s, s, 1f);
+        g.fill(-11, -11, 11, 11, 0xF0071812);
+        g.renderOutline(-11, -11, 22, 22, side == 0 ? YOU_ACCENT : OPP_ACCENT);
+        g.renderItem(ITEM_ICONS[item.ordinal()], -8, -8);
+        pose.popPose();
+    }
+
+    /** Whether you can use an item right now, on the round the server is waiting for. */
+    private static boolean usable(BattleItem item) {
+        int phase = ClientBattle.phase();
+        if (phase == BattleSyncPayload.FINISHED || phase == BattleSyncPayload.GAME_OVER
+                || ClientBattle.playerCount() == 0 || ClientBattle.cpuCount() == 0
+                || !ClientBattle.iHave(item) || ClientBattle.spentOnNext() != null) {
+            return false;
+        }
+        return switch (item) {
+            case SPYGLASS -> ClientBattle.myPickNext();
+            case PEARL -> ClientBattle.playerCount() > 1;
+            case TOTEM, TNT -> true;
+        };
+    }
+
+    private void useItem(BattleItem item) {
+        if (!usable(item)) {
+            return;
+        }
+        click();
+        PacketDistributor.sendToServer(BattleActionPayload.item(item.ordinal(), ClientBattle.roundsPlayed()));
+    }
+
+    /** Your four items to press, and what they still have, small, beside them. */
+    private void drawItems(GuiGraphics g, BattleLayout.Layout L, int phase, int mouseX, int mouseY) {
+        if (!ClientBattle.itemsOn()) {
+            return;
+        }
+        BattleLayout.Rect row = L.items();
+        g.fill(row.x(), row.y() - 1, row.right(), row.y(), 0x40E9C46A);
+        boolean any = false;
+        for (BattleItem item : BattleItem.values()) {
+            any |= ClientBattle.iHave(item) || ClientBattle.theyHave(item);
+        }
+        if (!any && ClientBattle.myArmed() == null && ClientBattle.spentOnNext() == null) {
+            g.drawString(font, "All items spent", row.x() + 4, row.y() + 7, TEXT_FAINT, false);
+            return;
+        }
+        var pose = g.pose();
+        for (BattleItem item : BattleItem.values()) {
+            int i = item.ordinal();
+            BattleLayout.Rect r = L.myItem(i);
+            boolean have = ClientBattle.iHave(item);
+            boolean spent = ClientBattle.spentOnNext() == item;
+            boolean can = usable(item);
+            boolean hover = can && r.contains(mouseX, mouseY);
+            g.fill(r.x(), r.y(), r.right(), r.bottom(), spent ? 0xFF2E7D46 : hover ? 0xFF2A5F48 : have ? 0xFF123226 : 0xFF0A1A12);
+            if (have || spent) {
+                g.renderItem(ITEM_ICONS[i], r.x() + 2, r.y() + 2);
+            }
+            pose.pushPose();
+            pose.translate(0, 0, 200); // items draw forward of the board
+            if (have && !can) {
+                g.fill(r.x(), r.y(), r.right(), r.bottom(), 0x90081E16);
+            }
+            g.renderOutline(r.x(), r.y(), r.w(), r.h(), spent || hover ? GOLD : can ? YOU_ACCENT : 0xFF2A4A3C);
+            if (can) {
+                pose.translate(r.right() - 5, r.bottom() - 6, 0);
+                pose.scale(0.6f, 0.6f, 1f);
+                g.drawString(font, ITEM_LETTERS.substring(i, i + 1), 0, 0, 0xFFFFFFFF, true);
+            }
+            pose.popPose();
+
+            BattleLayout.Rect t = L.theirItem(i);
+            pose.pushPose();
+            pose.translate(t.x() + 0.5f, t.y() + 0.5f, 0);
+            pose.scale(0.5f, 0.5f, 0.5f);
+            g.renderItem(ITEM_ICONS[i], 0, 0);
+            pose.popPose();
+            if (!ClientBattle.theyHave(item)) {
+                pose.pushPose();
+                pose.translate(0, 0, 200);
+                g.fill(t.x(), t.y(), t.right(), t.bottom(), 0xD0081E16);
+                pose.popPose();
+            }
+        }
+    }
+
+    /** What an ability or an item does, on hover — the whole rule, wrapped. */
+    private void drawRuleTooltips(GuiGraphics g, BattleLayout.Layout L, int phase, int mouseX, int mouseY) {
+        String text = null;
+        if (ClientBattle.abilities()) {
+            ClientBattle.Held held = L.ability(L.myCard(), false).contains(mouseX, mouseY) ? ClientBattle.myHeld()
+                    : (revealed(phase) || ClientBattle.iSpy()) && L.ability(L.oppCard(), false).contains(mouseX, mouseY)
+                    ? ClientBattle.oppHeld() : null;
+            if (held != null) {
+                Ability a = Ability.of(held.base());
+                text = "§e" + a.label + "§r — " + a.text + ".";
+            }
+        }
+        for (BattleItem item : ClientBattle.itemsOn() ? BattleItem.values() : new BattleItem[0]) {
+            if (L.myItem(item.ordinal()).contains(mouseX, mouseY)) {
+                String why = ClientBattle.spentOnNext() == item ? "In effect on the next card."
+                        : !ClientBattle.iHave(item) ? "Already used."
+                        : ClientBattle.spentOnNext() != null ? "One item a round."
+                        : item == BattleItem.SPYGLASS && !ClientBattle.myPickNext() ? "Only when the pick is yours."
+                        : usable(item) ? "Press " + ITEM_LETTERS.charAt(item.ordinal()) + ". One use a game." : "";
+                text = "§e" + item.label + "§r — " + item.text + ".\n§7" + why;
+            } else if (L.theirItem(item.ordinal()).contains(mouseX, mouseY)) {
+                text = (ClientBattle.theyHave(item) ? "They still have: §e" : "They have used: §7") + item.label;
+            }
+        }
+        if (text != null && minecraft != null) {
+            g.renderTooltip(font, Tooltip.splitTooltip(minecraft, Component.literal(text)), mouseX, mouseY);
+        }
+    }
+
+    // --- moments --------------------------------------------------------------
+
+    /** Sparks thrown out from a point and falling, the same every time for a seed. */
+    private static void burst(GuiGraphics g, int cx, int cy, long since, int seed, int count, float reach, int[] colors) {
+        if (since < 0 || since > BURST_MS) {
+            return;
+        }
+        float t = since / (float) BURST_MS;
+        float out = 1f - (1f - t) * (1f - t);
+        int alpha = (int) (255 * Math.min(1f, (1f - t) * 1.8f)) << 24;
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 240);
+        for (int i = 0; i < count; i++) {
+            double angle = (i * 2.399963 + seed) % (Math.PI * 2); // the golden angle: even, never in rows
+            float speed = reach * (0.45f + 0.55f * ((i * 37 + seed) % 11) / 10f);
+            int x = cx + Math.round((float) Math.cos(angle) * speed * out);
+            int y = cy + Math.round((float) Math.sin(angle) * speed * out + 26f * t * t);
+            int s = 1 + (i + seed) % 3;
+            g.fill(x, y, x + s, y + s, alpha | (colors[(i + seed) % colors.length] & 0x00FFFFFF));
+        }
+        pose.popPose();
+    }
+
+    /** What the round sets off: TNT in its loser's face, a totem round a card it saved. */
+    private void drawRoundBursts(GuiGraphics g, BattleLayout.Layout L, long since) {
+        int winner = ClientBattle.winner();
+        if (winner == 2) {
+            return;
+        }
+        BattleLayout.Rect lost = winner == 0 ? L.oppCard() : L.myCard();
+        BattleLayout.Rect won = winner == 0 ? L.myCard() : L.oppCard();
+        int round = ClientBattle.round();
+        if (ClientBattle.myArmed() == BattleItem.TNT || ClientBattle.oppArmed() == BattleItem.TNT) {
+            burst(g, lost.midX(), lost.midY(), since, round, 60, lost.w() * 0.95f, FIRE);
+        } else {
+            burst(g, won.midX(), L.clash(won).midY(), since, round, 18, won.w() * 0.55f, CONFETTI);
+        }
+        if (ClientBattle.kept()) {
+            burst(g, lost.midX(), lost.midY(), since - 120, round + 3, 40, lost.w() * 0.7f, LIFE);
+        }
+    }
+
+    private void drawConfetti(GuiGraphics g, BattleLayout.Rect felt, long elapsed) {
+        if (elapsed > 6000L) {
+            return;
+        }
+        int alpha = (int) (255 * Mth.clamp((6000 - elapsed) / 1200f, 0f, 1f)) << 24;
+        for (int i = 0; i < 90; i++) {
+            float start = (i * 53 % 100) * 14f;
+            float t = (elapsed - start) / 1000f;
+            if (t < 0) {
+                continue;
+            }
+            float fall = 34f + i * 29 % 40;
+            int y = felt.y() + Math.round(t * fall);
+            int x = felt.x() + (i * 71 + 13) % Math.max(1, felt.w() - 6)
+                    + Math.round(5f * (float) Math.sin(t * 2.6f + i));
+            if (y > felt.bottom() - 4) {
+                continue;
+            }
+            // a scrap of paper turning over as it falls
+            int w = 1 + Math.round(2f * Math.abs((float) Math.cos(t * 5f + i)));
+            g.fill(x, y, x + w, y + 3, alpha | (CONFETTI[i % CONFETTI.length] & 0x00FFFFFF));
+        }
+    }
+
+    /**
+     * The opening: the two names meet over the table and it says who leads.
+     * It plays over the game rather than before it — you can pick straight
+     * through it — so it costs the match no time.
+     */
+    private void drawIntro(GuiGraphics g, BattleLayout.Layout L, int phase, boolean pvp, String opp, long now) {
+        boolean opening = ClientBattle.round() == 0 && !revealed(phase);
+        if (!opening) {
+            introShown = false;
+            introAt = -1;
+            return;
+        }
+        if (helpOpen) {
+            return; // it can wait until the rules have been read
+        }
+        if (!introShown) {
+            introShown = true;
+            introAt = now;
+        }
+        long t = now - introAt;
+        if (t > INTRO_MS) {
+            return;
+        }
+        BattleLayout.Rect f = L.felt();
+        boolean still = ClientPrefs.reducedMotion();
+        float in = still ? 1f : easeOutCubic(Mth.clamp(t / 260f, 0f, 1f));
+        float out = Mth.clamp((INTRO_MS - t) / 260f, 0f, 1f);
+        int cy = f.midY();
+        int half = Math.round(27 * out);
+        if (half < 2) {
+            return;
+        }
+        String lead = phase == BattleSyncPayload.PLAYER_PICK ? "YOU PICK FIRST"
+                : (pvp ? shorten(opp).toUpperCase(Locale.ROOT) : "THE CPU") + " PICKS FIRST";
+        CampaignMission place = mission();
+        String them = place != null ? place.name().toUpperCase(Locale.ROOT)
+                : pvp ? shorten(opp).toUpperCase(Locale.ROOT) : "CPU";
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 330);
+        g.fill(f.x(), cy - half, f.right(), cy + half, 0xE8071812);
+        g.fill(f.x(), cy - half, f.right(), cy - half + 1, GOLD);
+        g.fill(f.x(), cy + half - 1, f.right(), cy + half, GOLD);
+        if (out >= 1f) {
+            int slide = Math.round((1f - in) * f.w() / 2f);
+            int room = f.w() / 2 - 30;
+            big(g, "YOU", f.midX() - 24 - slide, cy - 6, 2f, room, YOU_ACCENT, true);
+            big(g, them, f.midX() + 24 + slide, cy - 6, 2f, room, OPP_ACCENT, false);
+            float pop = still ? 1f : Math.max(0.05f, easeOutBack(Mth.clamp((t - 160) / 240f, 0f, 1f)));
+            pose.pushPose();
+            pose.translate(f.midX(), cy - 6, 0);
+            pose.scale(2.4f * pop, 2.4f * pop, 1f);
+            g.drawString(font, "VS", -font.width("VS") / 2f, -4f, GOLD, true);
+            pose.popPose();
+            g.drawCenteredString(font, lead, f.midX(), cy + 11,
+                    phase == BattleSyncPayload.PLAYER_PICK ? YOU_ACCENT : OPP_ACCENT);
+        }
+        pose.popPose();
+    }
+
+    /** Large text ending (or starting) at x, narrowed if it would run past its room. */
+    private void big(GuiGraphics g, String text, int x, int cy, float scale, int room, int color, boolean endsAt) {
+        float s = Math.min(scale, room / (float) Math.max(1, font.width(text)));
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(x, cy, 0);
+        pose.scale(s, s, 1f);
+        g.drawString(font, text, endsAt ? -font.width(text) : 0, -4, color, true);
+        pose.popPose();
+    }
+
+    // --- the rules --------------------------------------------------------------
+
+    private static final int HELP_CANVAS_W = 304;
+    private static final int HELP_CANVAS_H = 214;
+
+    private void openHelp() {
+        helpOpen = true;
+        hold(true);
+    }
+
+    /** Ask the server to wait while the rules are up. A duel's clock belongs to both players and keeps going. */
+    private static void hold(boolean on) {
+        if (!ClientBattle.isPvp()) {
+            PacketDistributor.sendToServer(new BattleActionPayload(BattleActionPayload.HOLD, on ? 1 : 0));
+        }
+    }
+
+    private void closeHelp() {
+        helpOpen = false;
+        if (!ClientBattle.isPvp()) {
+            hold(false);
+            ClientBattle.restartTurn();
+        }
+        ClientPrefs.markBattleHelpSeen();
+        click();
+    }
+
+    /** The whole game on one card: shown before your first battle, and behind the "?". */
+    private void drawHelp(GuiGraphics g, long now) {
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 500);
+        g.fill(0, 0, width, height, 0xC0000000);
+        float s = Math.min(1.4f, Math.min((width - 12) / (float) HELP_CANVAS_W, (height - 12) / (float) HELP_CANVAS_H));
+        pose.translate(width / 2f - HELP_CANVAS_W * s / 2f, height / 2f - HELP_CANVAS_H * s / 2f, 0);
+        pose.scale(s, s, 1f);
+        g.fill(0, 0, HELP_CANVAS_W, HELP_CANVAS_H, 0xFF071812);
+        g.renderOutline(0, 0, HELP_CANVAS_W, HELP_CANVAS_H, GOLD);
+        g.renderOutline(2, 2, HELP_CANVAS_W - 4, HELP_CANVAS_H - 4, 0x55E9C46A);
+        big(g, "HOW TO PLAY", HELP_CANVAS_W / 2 - font.width("HOW TO PLAY") * 3 / 4, 14, 1.5f, HELP_CANVAS_W, GOLD, false);
+
+        int y = 27;
+        y = step(g, y, "1", "Pick the stat you think wins. The better number takes both cards, and the winner picks next.");
+        if (ClientBattle.abilities()) {
+            y = step(g, y, "2", "Every card has an ability, named along its foot. Point at it to read it.");
+        }
+        y = step(g, y, ClientBattle.abilities() ? "3" : "2",
+                "Win every card, or hold the most after " + Math.max(1, ClientBattle.roundLimit()) + " rounds.");
+        if (ClientBattle.itemsOn()) {
+            y = step(g, y, ClientBattle.abilities() ? "4" : "3",
+                    "You both bring four items. Each works once, one a round:");
+        }
+        for (BattleItem item : ClientBattle.itemsOn() ? BattleItem.values() : new BattleItem[0]) {
+            g.renderItem(ITEM_ICONS[item.ordinal()], 24, y - 1);
+            g.drawString(font, item.label, 44, y - 1, GOLD, false);
+            squeeze(g, item.text, 44, y + 8, HELP_CANVAS_W - 54, TEXT_DIM);
+            y += 19;
+        }
+        if (ClientPrefs.reducedMotion() || now / 500 % 3 != 0) {
+            g.drawCenteredString(font, "Click or press any key to play", HELP_CANVAS_W / 2, HELP_CANVAS_H - 13, YOU_ACCENT);
+        }
+        pose.popPose();
+    }
+
+    private int step(GuiGraphics g, int y, String number, String text) {
+        g.fill(9, y - 1, 20, y + 10, 0xFF2E7D46);
+        g.drawString(font, number, 12, y + 1, 0xFFFFFFFF, false);
+        for (var line : font.split(Component.literal(text), HELP_CANVAS_W - 36)) {
+            g.drawString(font, line, 26, y + 1, 0xFFFFFFFF, false);
+            y += 10;
+        }
+        return y + 4;
     }
 
     // --- PvP extras ---------------------------------------------------------
@@ -849,12 +1368,16 @@ public class BattleScreen extends Screen {
         }
         // the sides give way to the chip rather than run under it
         int leftRoom = cx - 16;
-        int rightRoom = width - (cx + cw) - 16;
+        int rightRoom = width - (cx + cw) - 16 - HELP_W - 4;
         if (leftRoom >= font.width("MOB TRUMPS")) {
             g.drawString(font, "MOB TRUMPS", 10, 9, GOLD, true);
         }
         String r = fitWidth(right, rightRoom);
-        g.drawString(font, r, width - 10 - font.width(r), 9, TEXT_DIM, false);
+        g.drawString(font, r, width - 10 - HELP_W - 4 - font.width(r), 9, TEXT_DIM, false);
+        int hx = width - 8 - HELP_W;
+        g.fill(hx, 6, hx + HELP_W, 19, 0xFF14352A);
+        g.renderOutline(hx, 6, HELP_W, 13, GOLD_DIM);
+        g.drawString(font, "?", hx + 5, 9, GOLD, false);
         g.fill(cx, 5, cx + cw, 20, 0xC0081E16);
         g.renderOutline(cx, 5, cw, 15, GOLD_DIM);
         g.drawString(font, chip, cx + 7, 9, GOLD, false);
@@ -870,6 +1393,7 @@ public class BattleScreen extends Screen {
         }
         return switch (phase) {
             case BattleSyncPayload.RESULT -> "Next  >";
+            case BattleSyncPayload.CPU_PICK -> "Ready  >";
             case BattleSyncPayload.FINISHED -> ClientBattle.campaignMission() > 0 ? "Try again" : "Play again";
             default -> null;
         };
@@ -902,8 +1426,11 @@ public class BattleScreen extends Screen {
             }
             g.fill(p.x(), p.y(), p.right(), p.bottom(), waiting ? 0xFF24402F : hover ? 0xFF3BA85E : 0xFF2E7D46);
             // auto-continue drains along the button, so you can see the table move on
-            if (!pvp && phase == BattleSyncPayload.RESULT && ClientPrefs.autoContinue()) {
-                float t = Mth.clamp((elapsed - FLIP_MS) / (float) AUTO_MS, 0f, 1f);
+            if (!pvp && (phase == BattleSyncPayload.CPU_PICK
+                    || phase == BattleSyncPayload.RESULT && ClientPrefs.autoContinue())) {
+                float t = phase == BattleSyncPayload.CPU_PICK
+                        ? Mth.clamp((now - ClientBattle.turnAt()) / (float) CPU_THINK_MS, 0f, 1f)
+                        : Mth.clamp((elapsed - FLIP_MS) / (float) AUTO_MS, 0f, 1f);
                 g.fill(p.x(), p.bottom() - 2, p.x() + Math.round(p.w() * t), p.bottom(), 0xC0E9C46A);
             }
             g.renderOutline(p.x(), p.y(), p.w(), p.h(), hover && !waiting ? GOLD : 0x66FFFFFF);
@@ -914,7 +1441,7 @@ public class BattleScreen extends Screen {
             // the hint lives in the primary's slot, which is free exactly when
             // there is no primary button — so text never sits on a border
             String hint = switch (phase) {
-                case BattleSyncPayload.PLAYER_PICK -> "Pick a stat  ·  keys 1-6";
+                case BattleSyncPayload.PLAYER_PICK -> "Pick a stat (1-6)";
                 case BattleSyncPayload.OPPONENT_PICK -> "Waiting for " + shorten(opp) + "...";
                 case BattleSyncPayload.CPU_PICK -> "The CPU is choosing...";
                 case BattleSyncPayload.RESULT -> "Next round coming...";
@@ -1055,6 +1582,10 @@ public class BattleScreen extends Screen {
         BattleLayout.Rect felt = L.felt();
         int scrim = (int) (Mth.clamp(elapsed / 300f, 0f, 1f) * 0x90);
         g.fill(felt.x(), felt.y(), felt.right(), felt.bottom(), scrim << 24);
+
+        if (phase == BattleSyncPayload.FINISHED && ClientBattle.winner() == 0 && !ClientPrefs.reducedMotion()) {
+            drawConfetti(g, felt, elapsed);
+        }
 
         BattleLayout.Rect p = L.panel();
         float fit = Math.min(p.w() / (float) PANEL_W, p.h() / (float) PANEL_H);
@@ -1219,7 +1750,7 @@ public class BattleScreen extends Screen {
     /** Between rounds of a CPU game the table moves on by itself, once per round. */
     private void autoContinue(int phase, long elapsed) {
         if (ClientBattle.isPvp() || phase != BattleSyncPayload.RESULT || !ClientPrefs.autoContinue()
-                || emoteOpen || elapsed < FLIP_MS + AUTO_MS) {
+                || emoteOpen || helpOpen || elapsed < FLIP_MS + AUTO_MS) {
             return;
         }
         int ticket = BattleActionPayload.ticket(phase, ClientBattle.round());
@@ -1236,6 +1767,15 @@ public class BattleScreen extends Screen {
         }
         BattleLayout.Layout L = layout;
         int phase = ClientBattle.phase();
+        if (helpOpen) {
+            closeHelp();
+            return true;
+        }
+        if (mouseY >= 6 && mouseY < 19 && mouseX >= width - 8 - HELP_W && mouseX < width - 8) {
+            click();
+            openHelp();
+            return true;
+        }
         if (emoteOpen) {
             for (int i = 0; i < emoteBtnRects.length; i++) {
                 if (inRect((int) mouseX, (int) mouseY, emoteBtnRects[i])) {
@@ -1272,6 +1812,12 @@ public class BattleScreen extends Screen {
             primaryAction(phase);
             return true;
         }
+        for (BattleItem item : BattleItem.values()) {
+            if (L.myItem(item.ordinal()).contains(mouseX, mouseY)) {
+                useItem(item);
+                return true;
+            }
+        }
         if (phase == BattleSyncPayload.PLAYER_PICK) {
             int stat = hoveredStat((int) mouseX, (int) mouseY, phase);
             if (stat >= 0) {
@@ -1299,6 +1845,16 @@ public class BattleScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         int phase = ClientBattle.phase();
+        if (helpOpen) {
+            closeHelp(); // any key: a card you cannot get out of teaches nothing
+            return true;
+        }
+        for (int i = 0; i < ITEM_KEYS.length; i++) {
+            if (keyCode == ITEM_KEYS[i]) {
+                useItem(BattleItem.values()[i]);
+                return true;
+            }
+        }
         if (keyCode == 256) { // ESC
             if (emoteOpen) {
                 emoteOpen = false;
@@ -1332,6 +1888,8 @@ public class BattleScreen extends Screen {
             return; // PvP rounds are paced by the server
         }
         switch (phase) {
+            case BattleSyncPayload.CPU_PICK ->
+                    PacketDistributor.sendToServer(BattleActionPayload.next(phase, ClientBattle.round()));
             case BattleSyncPayload.RESULT -> {
                 autoSentTicket = BattleActionPayload.ticket(phase, ClientBattle.round());
                 PacketDistributor.sendToServer(BattleActionPayload.next(phase, ClientBattle.round()));

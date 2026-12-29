@@ -1,6 +1,7 @@
 package com.jrpetty.mobtrumps;
 
 import com.jrpetty.mobtrumps.game.Battle;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.BattleSummary;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
@@ -164,6 +165,13 @@ final class BattleView {
                 myLevel = MobCards.levelOf(top);
             }
         }
+        // a spyglass turns their card over for whoever used it, before the round
+        boolean spying = shown == null && battle.spied(seat);
+        if (spying && battle.topCard(seat.other()) != null) {
+            MobCard theirs = battle.topCard(seat.other());
+            oppId = theirs.id();
+            oppLevel = MobCards.levelOf(theirs);
+        }
         boolean over = phase == BattleSyncPayload.FINISHED || phase == BattleSyncPayload.GAME_OVER;
         if (over) {
             if (matchWinner != null) {
@@ -216,6 +224,27 @@ final class BattleView {
         nums.set(BattleSyncPayload.HISTORY_COUNT, rounds.size() - from);
         nums.set(BattleSyncPayload.ROUND_LIMIT, battle.roundLimit());
         nums.set(BattleSyncPayload.ON_TIME, battle.decidedOnTime() ? 1 : 0);
+        nums.set(BattleSyncPayload.MY_ITEMS, itemBits(battle, seat));
+        nums.set(BattleSyncPayload.OPP_ITEMS, itemBits(battle, seat.other()));
+        nums.set(BattleSyncPayload.ABILITIES, (battle.abilities() ? 1 : 0)
+                | (Config.BATTLE_ITEMS.get() ? 2 : 0));
+        if (shown != null) {
+            nums.set(BattleSyncPayload.MY_ARMED, code(playerSeat ? shown.playerItem() : shown.cpuItem()));
+            nums.set(BattleSyncPayload.OPP_ARMED, code(playerSeat ? shown.cpuItem() : shown.playerItem()));
+            nums.set(BattleSyncPayload.MY_NEXT_ARMED, code(battle.armed(seat)));
+            nums.set(BattleSyncPayload.MY_VALUE, playerSeat ? shown.playerValue() : shown.cpuValue());
+            nums.set(BattleSyncPayload.OPP_VALUE, playerSeat ? shown.cpuValue() : shown.playerValue());
+            nums.set(BattleSyncPayload.MY_FIRED, (playerSeat ? shown.playerAbility() : shown.cpuAbility()) ? 1 : 0);
+            nums.set(BattleSyncPayload.OPP_FIRED, (playerSeat ? shown.cpuAbility() : shown.playerAbility()) ? 1 : 0);
+            nums.set(BattleSyncPayload.SPOILS, shown.spoils());
+            nums.set(BattleSyncPayload.KEPT, shown.kept() ? 1 : 0);
+        } else {
+            nums.set(BattleSyncPayload.MY_ARMED, code(battle.armed(seat)));
+            nums.set(BattleSyncPayload.OPP_ARMED, code(battle.armed(seat.other())));
+            nums.set(BattleSyncPayload.MY_BONUS, battle.knownBonus(seat));
+            nums.set(BattleSyncPayload.I_SPY, spying ? 1 : 0);
+            nums.set(BattleSyncPayload.THEY_SPY, battle.spied(seat.other()) ? 1 : 0);
+        }
         for (MobCard card : hand) {
             nums.add(MobCards.levelOf(card));
         }
@@ -234,6 +263,18 @@ final class BattleView {
             texts.add(card.id());
         }
         return new BattleSyncPayload(phase, myId, oppId, nums, label, texts);
+    }
+
+    private static int itemBits(Battle battle, Battle.Side side) {
+        int bits = 0;
+        for (BattleItem item : battle.items(side)) {
+            bits |= 1 << item.ordinal();
+        }
+        return bits;
+    }
+
+    private static int code(BattleItem item) {
+        return item == null ? 0 : item.ordinal() + 1;
     }
 
     /** The packet that closes the battle screen. */

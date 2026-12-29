@@ -21,6 +21,8 @@ public final class Config {
     public static final ModConfigSpec.IntValue SERIAL_DIGITS;
     public static final ModConfigSpec.BooleanValue RUINED_CARDS_PLAYABLE;
     public static final ModConfigSpec.IntValue GAME_XP;
+    public static final ModConfigSpec.BooleanValue CARD_ABILITIES;
+    public static final ModConfigSpec.BooleanValue BATTLE_ITEMS;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -61,6 +63,16 @@ public final class Config {
                         "seconds pays its share of that, so a quick hand cannot be farmed, and",
                         "leaving or forfeiting earns nothing. 0 switches it off.")
                 .defineInRange("xpPerGame", 25, 0, 1000);
+        b.pop();
+
+        b.push("battles");
+        CARD_ABILITIES = b.comment("Every card has its set's ability in a battle: farm animals fight",
+                        "stronger as a herd, the undead come back once, and so on.",
+                        "Off plays the plain game on stats alone.")
+                .define("cardAbilities", true);
+        BATTLE_ITEMS = b.comment("Each side brings a Spyglass, an Ender Pearl, a Totem and TNT to a",
+                        "battle, one use each. Off plays without them.")
+                .define("battleItems", true);
         b.pop();
 
         b.push("ranked");

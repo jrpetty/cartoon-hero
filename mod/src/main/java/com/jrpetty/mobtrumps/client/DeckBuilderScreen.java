@@ -2,10 +2,12 @@ package com.jrpetty.mobtrumps.client;
 
 import com.jrpetty.mobtrumps.DeckManager;
 import com.jrpetty.mobtrumps.SetDeckPayload;
+import com.jrpetty.mobtrumps.game.Ability;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 import com.jrpetty.mobtrumps.game.Stat;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -146,10 +148,14 @@ public class DeckBuilderScreen extends Screen {
             } else {
                 boolean foil = ClientCollection.hasFoil(card.id());
                 int level = ClientCollection.displayLevel(card.id(), foil);
-                CardRenderer.renderCard(g, font, card, level, r[0], r[1], slotScale, 0, 0, null, foil, false);
+                CardRenderer.renderCard(g, font, card, level, r[0], r[1], slotScale, 0, 0,
+                        CardRenderer.portraitEntity(minecraft, card, entityCache), foil, false);
                 if (inside(mouseX, mouseY, r[0], r[1], sw, sh)) {
+                    g.pose().pushPose();
+                    g.pose().translate(0, 0, 160); // over the card's live mob
                     g.fill(r[0], r[1], r[0] + sw, r[1] + sh, 0x66B5502E);
                     g.drawString(font, "x", r[0] + sw - 7, r[1] + 1, 0xFFFFFFFF, true);
+                    g.pose().popPose();
                 }
             }
         }
@@ -170,7 +176,10 @@ public class DeckBuilderScreen extends Screen {
             boolean inDeck = deck.contains(card.id());
             boolean hovered = inside(mouseX, mouseY, cx, cy, cw, ch);
             g.fill(cx + 2, cy + 3, cx + cw + 3, cy + ch + 4, 0x44000000);
-            LivingEntity mob = hovered ? CardRenderer.portraitEntity(minecraft, card, entityCache) : null;
+            // every card on a page shows its mob while the page is small enough
+            // to pay for it; on a wall of them, only the one under the mouse
+            LivingEntity mob = hovered || perPage <= 14
+                    ? CardRenderer.portraitEntity(minecraft, card, entityCache) : null;
             boolean foil = ClientCollection.hasFoil(card.id());
             int level = ClientCollection.displayLevel(card.id(), foil);
             CardRenderer.renderCard(g, font, card, level, cx, cy, gridScale, mouseX, mouseY, mob, foil, hovered);
@@ -195,8 +204,17 @@ public class DeckBuilderScreen extends Screen {
         g.drawString(font, pageLabel, prevX + ARROW_W + 6, arrowY + 3, CardRenderer.KRAFT_DARK, false);
 
         if (hoveredCard != null && full && !deck.contains(hoveredCard.id())) {
-            g.renderTooltip(font, Component.literal("Your six are picked — click one at the top to swap it out"),
-                    mouseX, mouseY);
+            tip(g, "Your six are picked — click one at the top to swap it out.", mouseX, mouseY);
+        } else if (hoveredCard != null) {
+            Ability ability = Ability.of(hoveredCard);
+            tip(g, "§e" + ability.label + "§r — " + ability.text + ".", mouseX, mouseY);
+        }
+    }
+
+    /** A tooltip wrapped to a readable width instead of running off the window. */
+    private void tip(GuiGraphics g, String text, int mouseX, int mouseY) {
+        if (minecraft != null) {
+            g.renderTooltip(font, Tooltip.splitTooltip(minecraft, Component.literal(text)), mouseX, mouseY);
         }
     }
 

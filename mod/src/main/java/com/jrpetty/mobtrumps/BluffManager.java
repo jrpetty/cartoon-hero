@@ -186,9 +186,9 @@ public final class BluffManager {
                 }
             }
         } else if (table != null) {
-            player.sendSystemMessage(Component.literal(
+            player.displayClientMessage(Component.literal(
                             "Your hand is still on the table — sit back down to finish it.")
-                    .withStyle(ChatFormatting.GRAY));
+                    .withStyle(ChatFormatting.GRAY), true);
         }
         send(player);
     }
@@ -201,9 +201,9 @@ public final class BluffManager {
         }
         if (!table.game.done()) {
             StatsTracker.bump(player, "bluff_losses");
-            player.sendSystemMessage(Component.literal("You folded. "
+            player.displayClientMessage(Component.literal("You folded. "
                             + table.wagered + " fragments lost.")
-                    .withStyle(ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED), true);
             // Folding out of a hand with other people in it hands them the pot
             // rather than quietly deleting a table they were still playing.
             int seat = seatOf(table, player.getUUID());
@@ -215,9 +215,9 @@ public final class BluffManager {
                 if (id != null && player.getServer() != null) {
                     ServerPlayer p = player.getServer().getPlayerList().getPlayer(id);
                     if (p != null) {
-                        p.sendSystemMessage(Component.literal(
+                        p.displayClientMessage(Component.literal(
                                         player.getGameProfile().getName() + " folded.")
-                                .withStyle(ChatFormatting.GRAY));
+                                .withStyle(ChatFormatting.GRAY), true);
                         send(p);
                     }
                 }
@@ -250,9 +250,9 @@ public final class BluffManager {
         }
         int stake = stakeOf(player);
         if (!RecyclerManager.takeFragments(player, stake)) {
-            player.sendSystemMessage(Component.literal(
+            player.displayClientMessage(Component.literal(
                             "You need " + stake + " fragments to sit down at that stake.")
-                    .withStyle(ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
         int seats = seatsOf(player);
@@ -470,13 +470,13 @@ public final class BluffManager {
             if (won) {
                 int payout = table.wagered * table.seats;
                 RecyclerManager.giveFragments(p, payout);
-                p.sendSystemMessage(Component.literal("You emptied your hand — "
-                        + payout + " fragments.").withStyle(ChatFormatting.GREEN));
+                p.displayClientMessage(Component.literal("You emptied your hand — "
+                        + payout + " fragments.").withStyle(ChatFormatting.GREEN), true);
                 sound(p, SoundEvents.PLAYER_LEVELUP, 1.0F);
             } else {
-                p.sendSystemMessage(Component.literal(seatName(table, winner)
+                p.displayClientMessage(Component.literal(seatName(table, winner)
                         + " went out first. You lose " + table.wagered + " fragments.")
-                        .withStyle(ChatFormatting.RED));
+                        .withStyle(ChatFormatting.RED), true);
             }
         }
     }
@@ -625,8 +625,8 @@ public final class BluffManager {
             if (RecyclerManager.fragments(p) < stake) {
                 String msg = p.getGameProfile().getName() + " cannot cover "
                         + stake + " fragments.";
-                seated.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
-                challenger.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
+                seated.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.RED), true);
+                challenger.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.RED), true);
                 return false;
             }
         }

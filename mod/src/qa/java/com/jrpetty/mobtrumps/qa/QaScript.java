@@ -1,11 +1,14 @@
 package com.jrpetty.mobtrumps.qa;
 
+import com.jrpetty.mobtrumps.BattleActionPayload;
 import com.jrpetty.mobtrumps.BattleSyncPayload;
+import com.jrpetty.mobtrumps.BinderStorage;
 import com.jrpetty.mobtrumps.CampaignManager;
 import com.jrpetty.mobtrumps.CollectionTracker;
 import com.jrpetty.mobtrumps.DraftManager;
 import com.jrpetty.mobtrumps.DuelManager;
 import com.jrpetty.mobtrumps.DuelTables;
+import com.jrpetty.mobtrumps.DuelingTableBlockEntity;
 import com.jrpetty.mobtrumps.ModAttachments;
 import com.jrpetty.mobtrumps.ModBlocks;
 import com.jrpetty.mobtrumps.client.BattleScreen;
@@ -16,6 +19,7 @@ import com.jrpetty.mobtrumps.client.CollectionBookScreen;
 import com.jrpetty.mobtrumps.client.DeckBuilderScreen;
 import com.jrpetty.mobtrumps.client.DraftScreen;
 import com.jrpetty.mobtrumps.client.TableMenuScreen;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 import com.jrpetty.mobtrumps.game.Stat;
@@ -55,7 +59,7 @@ final class QaScript implements Runnable {
     @Override
     public void run() {
         Thread watchdog = new Thread(() -> {
-            bot.sleep(14 * 60_000L);
+            bot.sleep(20 * 60_000L);
             bot.log("FAIL  the tour ran out of time");
             Runtime.getRuntime().halt(3);
         }, "mobtrumps-qa-watchdog");
@@ -65,9 +69,11 @@ final class QaScript implements Runnable {
         bot.section("world", this::world);
         bot.section("bench", this::bench);
         bot.section("cpu battle", this::cpuBattle);
+        bot.section("table show", this::tableShow);
         bot.section("duel", this::duel);
         bot.section("draft", this::draft);
         bot.section("campaign", this::campaign);
+        bot.section("side games", this::sideGames);
         bot.section("deck builder", this::deckBuilder);
         bot.section("book", this::book);
 
@@ -110,6 +116,7 @@ final class QaScript implements Runnable {
             p.serverLevel().setBlockAndUpdate(table, ModBlocks.DUELING_TABLE.get().defaultBlockState());
             p.teleportTo(p.serverLevel(), p.getX(), p.getY(), p.getZ(), 180f, 35f);
             CollectionTracker.sync(p);
+            BinderStorage.sendNow(p);
             CampaignManager.sync(p);
         });
         bot.sleep(1500);
@@ -143,6 +150,9 @@ final class QaScript implements Runnable {
     private void bench() {
         useTable();
         bot.shot("bench", 900);
+        bot.mouse(100, 100);
+        bot.shot("bench-hover", 400);
+        bot.mouse(1, 1);
         bot.guiScale(2);
         bot.shot("bench-large", 400);
         bot.guiScale(3);
@@ -156,11 +166,14 @@ final class QaScript implements Runnable {
     private void playOut(String name, boolean pvp) {
         boolean pick = false;
         boolean reveal = false;
+        boolean spied = false;
+        boolean booms = false;
         boolean tie = false;
         long until = System.currentTimeMillis() + 150_000;
         int lastRound = -1;
         while (System.currentTimeMillis() < until) {
             int phase = phase();
+            roundsPlayed = bot.client(m -> ClientBattle.roundsPlayed());
             if (phase == BattleSyncPayload.FINISHED) {
                 bot.shot(name + "-result", 900);
                 return;
@@ -169,7 +182,14 @@ final class QaScript implements Runnable {
                 int round = bot.client(m -> ClientBattle.round());
                 if (!pick) {
                     pick = true;
-                    bot.shot(name + "-your-pick", 700);
+                    bot.shot(name + "-your-pick", 1700); // once the opening has played
+                }
+                if (!spied) {
+                    spied = true;
+                    useItem(BattleItem.SPYGLASS, "Q");
+                    bot.shot(name + "-spyglass", 700);
+                } else if (!booms) {
+                    useItem(BattleItem.TNT, "R");
                 }
                 int stat = bot.client(m -> {
                     MobCard mine = ClientBattle.myHeld() == null ? null : ClientBattle.myHeld().card();
@@ -180,14 +200,29 @@ final class QaScript implements Runnable {
                 if (!reveal) {
                     reveal = true;
                     bot.shot(name + "-flip", 260);
-                    bot.shot(name + "-reveal", 700);
+                    bot.shot(name + "-reveal", 900);
+                } else if (!booms && bot.client(m -> ClientBattle.myArmed()) == BattleItem.TNT) {
+                    booms = true;
+                    bot.shot(name + "-tnt", 850);
                 }
                 if (round == lastRound) {
                     bot.sleep(400);
                 }
                 lastRound = round;
+            } else if (phase == BattleSyncPayload.CPU_PICK) {
+                // answer their pick with a totem, the way the clock is there to allow
+                if (bot.client(m -> ClientBattle.iHave(BattleItem.TOTEM) && ClientBattle.spentOnNext() == null)) {
+                    useItem(BattleItem.TOTEM, "E");
+                    bot.shot(name + "-totem", 500);
+                }
             } else if (phase == BattleSyncPayload.OPPONENT_PICK && pvp) {
                 bot.sleep(300);
+                if (bot.client(m -> ClientBattle.theyHave(BattleItem.TNT))) {
+                    bot.onServer(p -> DuelManager.handleScreenAction(rival(p), BattleActionPayload.ITEM,
+                            BattleActionPayload.itemCode(BattleItem.TNT.ordinal(), roundsPlayed)));
+                    bot.sleep(300);
+                    bot.shot(name + "-they-use-tnt", 300);
+                }
                 opponentPlays();
             } else if (phase == BattleSyncPayload.RESULT) {
                 if (!tie && bot.client(m -> ClientBattle.winner()) == 2) {
@@ -204,11 +239,73 @@ final class QaScript implements Runnable {
         throw new AssertionError(name + " never finished; stuck in phase " + phase());
     }
 
+    private int roundsPlayed;
+
+    private static final Map<String, Integer> KEYS = Map.of("Q", 81, "W", 87, "E", 69, "R", 82);
+
+    /** Press an item's key and see that the server took it. */
+    private void useItem(BattleItem item, String key) {
+        if (!bot.client(m -> ClientBattle.iHave(item))) {
+            return;
+        }
+        bot.key(KEYS.get(key));
+        bot.check(bot.waitFor(3000, () -> !ClientBattle.iHave(item)), item.label + " was used by pressing " + key);
+    }
+
+    /** What the game just finished left standing on the table. */
+    private void tableShow() {
+        bot.onClient(m -> m.setScreen(null));
+        useTable();
+        press("cpu_0");
+        bot.awaitScreen(BattleScreen.class);
+        bot.sleep(400);
+        bot.key(49);
+        bot.sleep(500);
+        bot.onClient(m -> m.setScreen(null)); // step out from behind the screen without leaving the game
+        bot.shot("world-show", 700);
+        bot.check(bot.server(p -> p.serverLevel().getBlockEntity(table) instanceof DuelingTableBlockEntity be
+                && be.showing() && !be.leftMob().isEmpty() && !be.rightMob().isEmpty()),
+                "the round just played is standing on the table");
+        bot.onClient(m -> m.setScreen(new BattleScreen()));
+        bot.sleep(300);
+        bot.key(ESC);
+        bot.key(ESC);
+        bot.sleep(700);
+        bot.check(bot.server(p -> !(p.serverLevel().getBlockEntity(table) instanceof DuelingTableBlockEntity be)
+                || !be.showing()), "leaving the game clears the table");
+        bot.onClient(m -> m.setScreen(null));
+    }
+
+    /** Every other game on the bench opens from its own button. */
+    private void sideGames() {
+        for (String[] game : new String[][]{{"twentyone", "BlackjackScreen"}, {"guesswho", "GuessWhoScreen"},
+                {"bluff", "BluffScreen"}, {"memory", "MemoryScreen"}, {"ranked", "RankedScreen"}, {"hall", "HallScreen"}}) {
+            useTable();
+            bot.sleep(300);
+            press(game[0]);
+            bot.check(bot.waitFor(8000, () -> bot.mc.screen != null
+                    && bot.mc.screen.getClass().getSimpleName().equals(game[1])), game[0] + " opens " + game[1]);
+            bot.shot("side-" + game[0], 900);
+            for (int i = 0; i < 3 && bot.client(m -> m.screen != null); i++) {
+                bot.key(ESC);
+                bot.sleep(300);
+            }
+            bot.onClient(m -> m.setScreen(null));
+            bot.sleep(300);
+        }
+    }
+
     private void cpuBattle() {
         useTable();
         bot.sleep(500);
         press("cpu_1");
         bot.awaitScreen(BattleScreen.class);
+        // a first battle opens on the rules, and any key puts them away
+        bot.shot("how-to-play", 900);
+        bot.check(bot.client(m -> (boolean) Robot.get(m.screen, "helpOpen")), "the first battle opens on the rules");
+        bot.key(SPACE);
+        bot.shot("opening", 700);
+        bot.check(!bot.client(m -> (boolean) Robot.get(m.screen, "helpOpen")), "a key puts the rules away");
         int xp = bot.server(p -> p.totalExperience);
         playOut("cpu", false);
         bot.check(bot.server(p -> p.totalExperience) > xp, "a finished CPU game paid experience");
@@ -266,6 +363,8 @@ final class QaScript implements Runnable {
     private void deckBuilder() {
         bot.open(m -> new DeckBuilderScreen(null));
         bot.shot("deck-builder", 900);
+        bot.mouse(150, 150);
+        bot.shot("deck-builder-hover", 500);
         bot.onClient(m -> m.setScreen(null));
     }
 
@@ -273,6 +372,9 @@ final class QaScript implements Runnable {
         bot.onClient(m -> ClientHooks.openCollectionBook());
         bot.awaitScreen(CollectionBookScreen.class);
         bot.shot("book", 1200);
+        bot.guiScale(2);
+        bot.shot("book-large", 900);
+        bot.guiScale(3);
         bot.onClient(m -> m.setScreen(null));
         bot.sleep(300);
         bot.onServer(p -> DuelTables.clearSeatsOf(p.getUUID()));

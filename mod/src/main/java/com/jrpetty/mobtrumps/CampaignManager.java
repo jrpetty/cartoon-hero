@@ -1,6 +1,7 @@
 package com.jrpetty.mobtrumps;
 
 import com.jrpetty.mobtrumps.game.Battle;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.CampaignDecks;
 import com.jrpetty.mobtrumps.game.CampaignMission;
 import com.jrpetty.mobtrumps.game.CardEdition;
@@ -63,6 +64,8 @@ public final class CampaignManager {
         long phaseAt = System.currentTimeMillis();
         int roundsLost;
         int xp;
+        /** The player has the rules open: the mission's opponent waits for them. */
+        boolean held;
         String note = "";
         String note2 = "";
         Battle.RoundResult lastResult;
@@ -174,13 +177,14 @@ public final class CampaignManager {
         Collections.shuffle(cpuHand, java.util.Random.from(rng));
         Collections.shuffle(playerHand, java.util.Random.from(rng));
 
-        Battle battle = new Battle(playerHand, cpuHand, rng);
+        Battle battle = BattleRules.apply(new Battle(playerHand, cpuHand, rng));
         battle.setDifficulty(mission.brain());
         battle.setCardCounting(mission.counting());
 
         Run run = new Run(mission, battle);
         run.enter(battle.getTurn() == Battle.Side.CPU
                 ? BattleSyncPayload.CPU_PICK : BattleSyncPayload.PLAYER_PICK);
+        battle.cpuUseItem();
         RUNS.put(player.getUUID(), run);
 
         // the mission's name rides the battle screen's header the whole game
@@ -272,6 +276,17 @@ public final class CampaignManager {
                     advance(player, run);
                 }
             }
+            case BattleActionPayload.ITEM -> {
+                BattleItem used = BattleRules.use(run.battle, Battle.Side.PLAYER, statIdx);
+                if (used != null) {
+                    BattleRules.sound(player, used);
+                    send(player, run);
+                }
+            }
+            case BattleActionPayload.HOLD -> {
+                run.held = statIdx == 1;
+                run.phaseAt = System.currentTimeMillis();
+            }
             case BattleActionPayload.PLAY_AGAIN -> {
                 if (run.phase == BattleSyncPayload.FINISHED) {
                     begin(player, run.mission.index());
@@ -279,6 +294,7 @@ public final class CampaignManager {
             }
             case BattleActionPayload.FORFEIT -> {
                 RUNS.remove(player.getUUID());
+                TableShow.hide(player);
                 sendClosed(player);
             }
             default -> {
@@ -294,7 +310,7 @@ public final class CampaignManager {
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, Run> entry : RUNS.entrySet()) {
             Run run = entry.getValue();
-            if (run.phase != BattleSyncPayload.CPU_PICK
+            if (run.held || run.phase != BattleSyncPayload.CPU_PICK
                     || now - run.phaseAt < TableBattleManager.CPU_THINK_MS) {
                 continue;
             }
@@ -335,6 +351,7 @@ public final class CampaignManager {
         } else {
             run.enter(run.battle.getTurn() == Battle.Side.CPU
                     ? BattleSyncPayload.CPU_PICK : BattleSyncPayload.PLAYER_PICK);
+            BattleRules.sound(player, run.battle.cpuUseItem());
         }
         send(player, run);
     }
@@ -410,6 +427,9 @@ public final class CampaignManager {
             view.summary().xp(run.xp).notes(run.note, run.note2);
         }
         PacketDistributor.sendToPlayer(player, view.build());
+        TableShow.show(player, run.battle, reveal ? run.lastResult : null,
+                player.getGameProfile().getName(), run.mission.name(),
+                run.phase == BattleSyncPayload.FINISHED ? run.battle.getWinner() : null);
     }
 
     private static void sendClosed(ServerPlayer player) {

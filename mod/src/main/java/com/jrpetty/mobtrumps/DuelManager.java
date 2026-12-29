@@ -1,6 +1,7 @@
 package com.jrpetty.mobtrumps;
 
 import com.jrpetty.mobtrumps.game.Battle;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.Stat;
 import com.jrpetty.mobtrumps.game.WagerTable;
@@ -41,7 +42,7 @@ public final class DuelManager {
     private static final long GAME_BREAK_MS = 2_800L;
     private static final long CHALLENGE_TTL_MS = 60_000L;
     /** How long a player has to pick before their turn is auto-played. */
-    private static final long TURN_MS = 7_000L;
+    private static final long TURN_MS = 10_000L;
     /**
      * The client holds a post-result state briefly so the card flip can play
      * before the next prompt lands, so its timer bar starts that much later
@@ -338,10 +339,10 @@ public final class DuelManager {
                 pending.cardWager(), normalizeBestOf(pending.bestOf()));
         HAGGLING.put(challenger.getUUID(), haggle);
         HAGGLING.put(target.getUUID(), haggle);
-        target.sendSystemMessage(Component.literal("You sit down with " + name(challenger)
-                + " to agree the stakes.").withStyle(ChatFormatting.GOLD));
-        challenger.sendSystemMessage(Component.literal(name(target)
-                + " accepted — agree the stakes and you're on.").withStyle(ChatFormatting.GOLD));
+        target.displayClientMessage(Component.literal("You sit down with " + name(challenger)
+                + " to agree the stakes.").withStyle(ChatFormatting.GOLD), true);
+        challenger.displayClientMessage(Component.literal(name(target)
+                + " accepted — agree the stakes and you're on.").withStyle(ChatFormatting.GOLD), true);
         syncWager(haggle);
     }
 
@@ -359,30 +360,30 @@ public final class DuelManager {
         switch (action) {
             case DuelWagerActionPayload.PROPOSE -> {
                 if (haggle.table.propose(seat, value)) {
-                    other.sendSystemMessage(Component.literal(name(player) + " wants ")
+                    other.displayClientMessage(Component.literal(name(player) + " wants ")
                             .withStyle(ChatFormatting.YELLOW)
-                            .append(priceWords(haggle.table.price())));
+                            .append(priceWords(haggle.table.price())), true);
                     clickBoth(haggle);
                 }
             }
             case DuelWagerActionPayload.AGREE -> {
                 int price = haggle.table.price();
                 if (price > 0 && countEmeralds(player) < price) {
-                    player.sendSystemMessage(err("You can't cover " + price + " emeralds (you have "
-                            + countEmeralds(player) + ")."));
+                    player.displayClientMessage(err("You can't cover " + price + " emeralds (you have "
+                            + countEmeralds(player) + ")."), true);
                     break;
                 }
                 if (haggle.cardWager && MobCardItem.cardOf(player.getMainHandItem()) == null) {
-                    player.sendSystemMessage(err("Hold the mob card you're staking, then agree."));
+                    player.displayClientMessage(err("Hold the mob card you're staking, then agree."), true);
                     break;
                 }
                 if (haggle.table.agree(seat)) {
                     if (haggle.table.settled()) {
                         dealHaggled(haggle);
                     } else {
-                        other.sendSystemMessage(Component.literal(name(player) + " agrees to ")
+                        other.displayClientMessage(Component.literal(name(player) + " agrees to ")
                                 .withStyle(ChatFormatting.GREEN)
-                                .append(priceWords(haggle.table.price())));
+                                .append(priceWords(haggle.table.price())), true);
                         clickBoth(haggle);
                     }
                 }
@@ -554,8 +555,8 @@ public final class DuelManager {
     }
 
     private static void sendPair(ServerPlayer a, ServerPlayer b, Component message) {
-        a.sendSystemMessage(message);
-        b.sendSystemMessage(message);
+        a.displayClientMessage(message, true);
+        b.displayClientMessage(message, true);
     }
 
     /**
@@ -605,12 +606,48 @@ public final class DuelManager {
         startDuel(challenger, target, ItemStack.EMPTY, ItemStack.EMPTY, 0, 0, normalizeBestOf(bestOf));
     }
 
+    /**
+     * Deal a game. Picking first is a real advantage, so it is never simply the
+     * challenger's: a coin decides the first game of a match, and after that
+     * whoever lost the last one leads the next.
+     */
+    private static Battle deal(Battle.Side lastWinner) {
+        Battle battle = new Battle(DEAL_SIZE, ThreadLocalRandom.current());
+        if (lastWinner == null || lastWinner == Battle.Side.NONE) {
+            return tossFor(battle);
+        }
+        battle.setFirstTurn(lastWinner.other());
+        return BattleRules.apply(battle);
+    }
+
+    private static Battle tossFor(Battle battle) {
+        battle.setFirstTurn(ThreadLocalRandom.current().nextBoolean() ? Battle.Side.PLAYER : Battle.Side.CPU);
+        return BattleRules.apply(battle);
+    }
+
+    /** A duellist uses an item on the coming round; both screens show it at once. */
+    private static void useItem(ServerPlayer player, int code) {
+        Duel duel = ACTIVE.get(player.getUUID());
+        if (duel == null || duel.battle.isFinished() || duel.nextDealAt > 0) {
+            return;
+        }
+        BattleItem used = BattleRules.use(duel.battle, duel.sideOf(player), code);
+        if (used == null) {
+            return;
+        }
+        BattleRules.sound(duel.challenger, used);
+        BattleRules.sound(duel.target, used);
+        sendSpectators(duel, Component.literal(name(player) + " uses " + used.label + ".")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        pushTurn(duel);
+    }
+
     /** Create and kick off a duel between two players once any stakes are escrowed. */
     private static void startDuel(ServerPlayer challenger, ServerPlayer target,
                                   ItemStack chWager, ItemStack tgWager, int chBet, int tgBet, int bestOf) {
         QUEUE.remove(challenger.getUUID());
         QUEUE.remove(target.getUUID());
-        Battle battle = new Battle(DEAL_SIZE, ThreadLocalRandom.current());
+        Battle battle = deal(null);
         Duel duel = new Duel(challenger, target, battle, normalizeBestOf(bestOf));
         duel.challengerWager = chWager;
         duel.targetWager = tgWager;
@@ -638,7 +675,7 @@ public final class DuelManager {
         if (isInDuel(a) || isInDuel(b)) return false;
         QUEUE.remove(a.getUUID());
         QUEUE.remove(b.getUUID());
-        Battle battle = new Battle(handA, handB, ThreadLocalRandom.current());
+        Battle battle = tossFor(new Battle(handA, handB, ThreadLocalRandom.current()));
         Duel duel = new Duel(a, b, battle, 1);
         ACTIVE.put(a.getUUID(), duel);
         ACTIVE.put(b.getUUID(), duel);
@@ -1054,11 +1091,11 @@ public final class DuelManager {
                 .withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(name(duel.challenger) + " ").withStyle(ChatFormatting.WHITE))
                 .append(BattleCommands.cardName(result.playerCard()))
-                .append(BattleCommands.statValue(stat, result.playerCard().stat(stat)))
+                .append(BattleCommands.statValue(stat, result.playerValue()))
                 .append(Component.literal(" vs ").withStyle(ChatFormatting.DARK_GRAY))
                 .append(Component.literal(name(duel.target) + " ").withStyle(ChatFormatting.WHITE))
                 .append(BattleCommands.cardName(result.cpuCard()))
-                .append(BattleCommands.statValue(stat, result.cpuCard().stat(stat)))
+                .append(BattleCommands.statValue(stat, result.cpuValue()))
                 .append(Component.literal("  (" + name(picker) + " picked " + stat.label + ")")
                         .withStyle(ChatFormatting.DARK_GRAY));
 
@@ -1116,6 +1153,7 @@ public final class DuelManager {
             }
             case BattleActionPayload.FORFEIT -> forfeit(player);
             case BattleActionPayload.EMOTE -> screenEmote(player, stat);
+            case BattleActionPayload.ITEM -> useItem(player, stat);
             default -> {
             }
         }
@@ -1192,12 +1230,14 @@ public final class DuelManager {
                     ? BattleSyncPayload.PLAYER_PICK : BattleSyncPayload.OPPONENT_PICK;
             send(p, view(duel, p, phase, (int) (TURN_MS / 1000L)));
         }
+        show(duel, null, null);
     }
 
     private static void pushResult(Duel duel, Battle.RoundResult result) {
         for (ServerPlayer p : new ServerPlayer[]{duel.challenger, duel.target}) {
             send(p, view(duel, p, BattleSyncPayload.RESULT, 0).shown(result));
         }
+        show(duel, result, null);
     }
 
     /** One game of a series is over and another is coming: the interval card. */
@@ -1230,6 +1270,12 @@ public final class DuelManager {
                     .rated(end.rating, end.delta, end.rank)
                     .notes(end.note, end.note2));
         }
+        show(duel, duel.lastResult, winSide);
+    }
+
+    /** The same moment, above the table, for anyone standing round it. */
+    private static void show(Duel duel, Battle.RoundResult result, Battle.Side matchWinner) {
+        TableShow.show(TableShow.atTable(duel.challenger) ? duel.challenger : duel.target, duel.battle, result, name(duel.challenger), name(duel.target), matchWinner);
     }
 
     /**
@@ -1340,7 +1386,7 @@ public final class DuelManager {
     /** Deal a fresh game within an ongoing best-of series. */
     private static void dealNextGame(Duel duel) {
         int gameNo = duel.challengerGames + duel.targetGames + 1;
-        duel.battle = new Battle(DEAL_SIZE, ThreadLocalRandom.current());
+        duel.battle = deal(duel.battle.getWinner());
         duel.gameStartedMs = System.currentTimeMillis();
         duel.lastResult = null;
         sendSpectators(duel, Component.literal("--- Game " + gameNo + " of up to " + duel.bestOf + " ---")
@@ -1577,6 +1623,8 @@ public final class DuelManager {
     }
 
     private static void clear(Duel duel) {
+        TableShow.hide(duel.challenger);
+        TableShow.hide(duel.target);
         ACTIVE.remove(duel.challenger.getUUID());
         ACTIVE.remove(duel.target.getUUID());
         duel.turnDeadline = Long.MAX_VALUE;

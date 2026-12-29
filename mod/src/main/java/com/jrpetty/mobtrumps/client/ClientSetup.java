@@ -44,6 +44,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlocks.HOLO_PROJECTOR_BE.get(), HoloProjectorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlocks.DUELING_TABLE_BE.get(), DuelingTableRenderer::new);
     }
 
     /** Announce the server-facing settings as soon as we're in a world. */

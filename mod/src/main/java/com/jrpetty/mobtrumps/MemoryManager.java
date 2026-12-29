@@ -262,10 +262,10 @@ public final class MemoryManager {
         ServerPlayer b = game.solo() ? null : online(server, game.b);
         if (game.solo()) {
             if (a != null) {
-                a.sendSystemMessage(Component.literal("Board cleared in " + game.match.board().moves()
+                a.displayClientMessage(Component.literal("Board cleared in " + game.match.board().moves()
                                 + " moves and " + StatsTracker.humanDuration(
                                         game.doneMs - game.startedMs) + ".")
-                        .withStyle(ChatFormatting.GREEN));
+                        .withStyle(ChatFormatting.GREEN), true);
                 StatsTracker.bump(a, "memory_wins");
                 StatsTracker.bump(a, "games_played");
                 AchievementManager.refresh(a);
@@ -287,16 +287,16 @@ public final class MemoryManager {
                 StatsTracker.bump(p, "memory_wins");
                 win(p);
             } else if (mine == theirs) {
-                p.sendSystemMessage(Component.literal("Memory — a draw at " + mine + " pairs each.")
-                        .withStyle(ChatFormatting.YELLOW));
+                p.displayClientMessage(Component.literal("Memory — a draw at " + mine + " pairs each.")
+                        .withStyle(ChatFormatting.YELLOW), true);
             }
             AchievementManager.refresh(p);
         }
     }
 
     private static void win(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("Memory — you win!")
-                .withStyle(ChatFormatting.GOLD));
+        player.displayClientMessage(Component.literal("Memory — you win!")
+                .withStyle(ChatFormatting.GOLD), true);
         sound(player, SoundEvents.PLAYER_LEVELUP, 1.2F);
     }
 
@@ -325,8 +325,8 @@ public final class MemoryManager {
             game.doneMs = System.currentTimeMillis();
             ServerPlayer other = online(player.getServer(), them);
             if (other != null) {
-                other.sendSystemMessage(Component.literal(name(player) + " left the game.")
-                        .withStyle(ChatFormatting.GRAY));
+                other.displayClientMessage(Component.literal(name(player) + " left the game.")
+                        .withStyle(ChatFormatting.GRAY), true);
                 // the one left at the table is paid for a board actually played
                 if (game.match.board().moves() > 0) {
                     GameRewards.payGame(other, game.startedMs, true);

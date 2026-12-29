@@ -103,9 +103,9 @@ public final class BlackjackManager {
         }
         int stake = stakeOf(player);
         if (!RecyclerManager.takeFragments(player, stake)) {
-            player.sendSystemMessage(Component.literal(
+            player.displayClientMessage(Component.literal(
                             "You need " + stake + " fragments to bet that much.")
-                    .withStyle(ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
         // remember what was actually staked, so the payout cannot drift if the
@@ -168,23 +168,23 @@ public final class BlackjackManager {
                     StatsTracker.bump(player, "twentyone_exact");
                 }
                 ServerSync.markAwards(player);
-                player.sendSystemMessage(Component.literal(
+                player.displayClientMessage(Component.literal(
                                 "Twenty-One: " + game.playerTotal() + " beats "
                                         + describeDealer(game) + " — you win " + stake + ".")
-                        .withStyle(ChatFormatting.GREEN));
+                        .withStyle(ChatFormatting.GREEN), true);
             }
             case PUSH -> {
                 RecyclerManager.giveFragments(player, stake);
-                player.sendSystemMessage(Component.literal(
+                player.displayClientMessage(Component.literal(
                                 "Twenty-One: both on " + game.playerTotal() + " — stake returned.")
-                        .withStyle(ChatFormatting.YELLOW));
+                        .withStyle(ChatFormatting.YELLOW), true);
             }
-            default -> player.sendSystemMessage(Component.literal(
+            default -> player.displayClientMessage(Component.literal(
                             "Twenty-One: " + (game.playerBust()
                                     ? "bust on " + game.playerTotal()
                                     : game.playerTotal() + " loses to " + describeDealer(game))
                                     + " — " + stake + " fragments gone.")
-                    .withStyle(ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED), true);
         }
         WAGERED.remove(player.getUUID());
         StatsTracker.bump(player, "twentyone_played");

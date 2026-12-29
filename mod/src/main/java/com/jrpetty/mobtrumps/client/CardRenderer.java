@@ -136,6 +136,17 @@ public final class CardRenderer {
         CardBackground.draw(g, card.category(), 12, 38, CARD_W - 12, 116);
         g.renderOutline(11, 37, CARD_W - 22, 116 - 38 + 2, KRAFT_DARK);
 
+        // the ability's emblem in the corner of its scene. Left off where the
+        // card is drawn too small to make it out (a board of 81 would pay for
+        // hundreds of specks)
+        com.jrpetty.mobtrumps.game.Ability ability = com.jrpetty.mobtrumps.game.Ability.of(card);
+        if (scale >= 0.3f && ability != null) {
+            int accent = 0xFF000000 | card.category().accent();
+            g.fill(12, 102, 26, 116, ClientPrefs.scale(accent, 0.45f));
+            g.renderOutline(11, 101, 16, 16, accent);
+            emblem(g, ability, 15, 105, 0xFFFFFFFF);
+        }
+
         // stat table — boosted values with a green +N tag on upgraded stats
         int rowY = STAT_TOP;
         int total = 0;
@@ -625,6 +636,22 @@ public final class CardRenderer {
             case EPIC -> 0xFF8746C9;
             case LEGENDARY -> 0xFFA67C00;
         };
+    }
+
+    /** An ability's emblem, drawn from its pixels a run at a time. */
+    public static void emblem(GuiGraphics g, com.jrpetty.mobtrumps.game.Ability ability, int x, int y, int color) {
+        int size = com.jrpetty.mobtrumps.game.Ability.EMBLEM;
+        for (int row = 0; row < size; row++) {
+            for (int col = 0; col < size; col++) {
+                int from = col;
+                while (col < size && ability.inked(col, row)) {
+                    col++;
+                }
+                if (col > from) {
+                    g.fill(x + from, y + row, x + col, y + row + 1, color);
+                }
+            }
+        }
     }
 
     /** Fetch (and cache) a client-side mob to pose for a card's portrait. */

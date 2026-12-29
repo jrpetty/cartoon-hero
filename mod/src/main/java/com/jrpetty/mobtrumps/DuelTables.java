@@ -59,6 +59,7 @@ public final class DuelTables {
     /** Right-click on the table: send the client everything the menu needs. */
     public static void openMenu(BlockPos pos, ServerPlayer player) {
         BlockReach.opened(player, pos);
+        TableShow.satAt(player, pos);
         BlockPos key = pos.immutable();
         Seat seat = validSeat(key);
         String name = "";
@@ -98,35 +99,35 @@ public final class DuelTables {
         switch (payload.action()) {
             case TableActionPayload.SEAT -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 Seat seat = validSeat(key);
                 if (seat != null && !seat.player().equals(player.getUUID())) {
-                    player.sendSystemMessage(err("Someone is already seated — challenge them instead."));
+                    player.displayClientMessage(err("Someone is already seated — challenge them instead."), true);
                     return;
                 }
                 Mode mode = Mode.values()[clamp(payload.arg(), Mode.values().length)];
                 SEATS.put(key, new Seat(player.getUUID(), now, mode));
-                player.sendSystemMessage(Component.literal("You take a seat — ")
+                player.displayClientMessage(Component.literal("You take a seat — ")
                         .withStyle(ChatFormatting.GREEN)
                         .append(Component.literal(mode.label).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .append(Component.literal(". Waiting for a challenger to right-click the table...")
-                                .withStyle(ChatFormatting.GREEN)));
+                                .withStyle(ChatFormatting.GREEN)), true);
                 tableSound(player, key, 1.0F);
             }
             case TableActionPayload.STAND -> {
                 Seat seat = SEATS.get(key);
                 if (seat != null && seat.player().equals(player.getUUID())) {
                     SEATS.remove(key);
-                    player.sendSystemMessage(Component.literal("You stand up from the table.")
-                            .withStyle(ChatFormatting.GRAY));
+                    player.displayClientMessage(Component.literal("You stand up from the table.")
+                            .withStyle(ChatFormatting.GRAY), true);
                 }
             }
             case TableActionPayload.CHALLENGE -> challenge(player, key);
             case TableActionPayload.CPU -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 Difficulty difficulty = Difficulty.values()[clamp(payload.arg(), Difficulty.values().length)];
@@ -135,7 +136,7 @@ public final class DuelTables {
             }
             case TableActionPayload.GUESS_WHO -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 tableSound(player, key, 1.2F);
@@ -143,7 +144,7 @@ public final class DuelTables {
             }
             case TableActionPayload.BLUFF -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 tableSound(player, key, 0.9F);
@@ -151,7 +152,7 @@ public final class DuelTables {
             }
             case TableActionPayload.TWENTY_ONE -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 tableSound(player, key, 1.3F);
@@ -159,7 +160,7 @@ public final class DuelTables {
             }
             case TableActionPayload.MEMORY -> {
                 if (busy(player)) {
-                    player.sendSystemMessage(err("Finish your current game first."));
+                    player.displayClientMessage(err("Finish your current game first."), true);
                     return;
                 }
                 tableSound(player, key, 1.15F);
@@ -178,36 +179,36 @@ public final class DuelTables {
     private static void challenge(ServerPlayer player, BlockPos key) {
         Seat seat = validSeat(key);
         if (seat == null || seat.player().equals(player.getUUID())) {
-            player.sendSystemMessage(err("No one is waiting at this table right now."));
+            player.displayClientMessage(err("No one is waiting at this table right now."), true);
             return;
         }
         ServerPlayer opponent = player.serverLevel().getServer().getPlayerList().getPlayer(seat.player());
         if (opponent == null) {
             SEATS.remove(key);
-            player.sendSystemMessage(err("They've gone offline — the seat is free now."));
+            player.displayClientMessage(err("They've gone offline — the seat is free now."), true);
             return;
         }
         if (busy(player)) {
-            player.sendSystemMessage(err("Finish your current game first."));
+            player.displayClientMessage(err("Finish your current game first."), true);
             return;
         }
         if (busy(opponent)) {
-            player.sendSystemMessage(err(opponent.getGameProfile().getName()
-                    + " started another game while waiting — take the seat instead."));
+            player.displayClientMessage(err(opponent.getGameProfile().getName()
+                    + " started another game while waiting — take the seat instead."), true);
             return;
         }
         SEATS.remove(key);
         switch (seat.mode()) {
             case DRAFT -> {
                 if (!DraftManager.startDirect(opponent, player)) {
-                    player.sendSystemMessage(err("Couldn't start the draft — someone's already busy."));
+                    player.displayClientMessage(err("Couldn't start the draft — someone's already busy."), true);
                 }
             }
             case MEMORY -> MemoryManager.startFromTable(opponent, player);
             case GUESS_WHO -> GuessWhoManager.startFromTable(opponent, player);
             case BLUFF -> {
                 if (!BluffManager.startFromTable(opponent, player)) {
-                    player.sendSystemMessage(err("Couldn't start the hand — check you can both cover the stake."));
+                    player.displayClientMessage(err("Couldn't start the hand — check you can both cover the stake."), true);
                 }
             }
             default -> DuelManager.startFromTable(opponent, player, seat.mode().bestOf);
@@ -235,7 +236,7 @@ public final class DuelTables {
      * once from one seat.
      */
     private static boolean busy(ServerPlayer player) {
-        return TableBattleManager.isInBattle(player)
+        return TableBattleManager.isInBattle(player) || CampaignManager.isPlaying(player)
                 || DuelManager.isInDuel(player) || DraftManager.isDrafting(player)
                 || BluffManager.isPlaying(player) || BlackjackManager.isPlaying(player)
                 || GuessWhoManager.inGame(player) || MemoryManager.inGame(player);

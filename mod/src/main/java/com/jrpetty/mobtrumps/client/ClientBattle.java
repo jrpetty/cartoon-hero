@@ -1,6 +1,8 @@
 package com.jrpetty.mobtrumps.client;
 
 import com.jrpetty.mobtrumps.BattleSyncPayload;
+import com.jrpetty.mobtrumps.game.Ability;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 
@@ -33,6 +35,7 @@ public final class ClientBattle {
             List.of(), "", List.of());
     private static volatile Snapshot pending;
     private static volatile long changedAt;
+    private static volatile long turnAt;
 
     // transient emote bubble
     private static volatile int emoteSide = -1;
@@ -78,8 +81,13 @@ public final class ClientBattle {
         boolean changed = was.phase() != s.phase() || !was.my().equals(s.my()) || !was.opp().equals(s.opp())
                 || num(was, BattleSyncPayload.ROUND) != num(s, BattleSyncPayload.ROUND);
         shown = s;
+        long now = System.currentTimeMillis();
         if (changed) {
-            changedAt = System.currentTimeMillis();
+            changedAt = now;
+        }
+        // a pearl changes your card without giving you any more time
+        if (was.phase() != s.phase() || num(was, BattleSyncPayload.ROUND) != num(s, BattleSyncPayload.ROUND)) {
+            turnAt = now;
         }
     }
 
@@ -120,6 +128,10 @@ public final class ClientBattle {
     public static String cpuCardId() { return shown.opp(); }
     public static String label() { return shown.label(); }
     public static long changedAt() { return changedAt; }
+    /** When the turn on screen began, for its clock. */
+    public static long turnAt() { return turnAt; }
+    /** The turn starts over, because the rules were covering it. */
+    public static void restartTurn() { turnAt = System.currentTimeMillis(); }
 
     public static int playerCount() { return num(BattleSyncPayload.MY_COUNT); }
     public static int cpuCount() { return num(BattleSyncPayload.OPP_COUNT); }
@@ -221,6 +233,82 @@ public final class ClientBattle {
         }
         return out;
     }
+
+    // --- abilities and items -------------------------------------------------
+
+    /**
+     * The newest thing the server said, even while the reveal is still being
+     * held on screen: an item pressed during the reveal is aimed at the round
+     * after it, so the item row has to show that round's truth, not this one's.
+     */
+    private static Snapshot newest() {
+        Snapshot p = pending;
+        return p != null ? p : shown;
+    }
+
+    private static boolean picking(int phase) {
+        return phase == BattleSyncPayload.PLAYER_PICK || phase == BattleSyncPayload.CPU_PICK
+                || phase == BattleSyncPayload.OPPONENT_PICK;
+    }
+
+    private static BattleItem item(int code) {
+        return code <= 0 || code > BattleItem.values().length ? null : BattleItem.values()[code - 1];
+    }
+
+    public static boolean abilities() { return (num(BattleSyncPayload.ABILITIES) & 1) != 0; }
+    /** Whether this server plays with items at all. */
+    public static boolean itemsOn() { return (num(BattleSyncPayload.ABILITIES) & 2) != 0; }
+
+    public static boolean iHave(BattleItem item) {
+        return (num(newest(), BattleSyncPayload.MY_ITEMS) & 1 << item.ordinal()) != 0;
+    }
+
+    public static boolean theyHave(BattleItem item) {
+        return (num(newest(), BattleSyncPayload.OPP_ITEMS) & 1 << item.ordinal()) != 0;
+    }
+
+    /** The item in effect on each side for the round on screen, or null. */
+    public static BattleItem myArmed() { return item(num(BattleSyncPayload.MY_ARMED)); }
+    public static BattleItem oppArmed() { return item(num(BattleSyncPayload.OPP_ARMED)); }
+
+    /** The item already spent on the coming round, or null while one can still be used. */
+    public static BattleItem spentOnNext() {
+        Snapshot s = newest();
+        return item(num(s, picking(s.phase())
+                ? BattleSyncPayload.MY_ARMED : BattleSyncPayload.MY_NEXT_ARMED));
+    }
+
+    /** Rounds played by the server's reckoning, which an item is addressed to. */
+    public static int roundsPlayed() { return num(newest(), BattleSyncPayload.ROUND); }
+
+    /** Whether the coming pick is yours, as far as anyone knows yet. */
+    public static boolean myPickNext() {
+        Snapshot s = newest();
+        if (picking(s.phase())) {
+            return s.phase() == BattleSyncPayload.PLAYER_PICK;
+        }
+        // a round just resolved: the coin decides a draw, a slippery card keeps
+        // the pick it lost with, and otherwise the winner leads
+        int winner = num(s, BattleSyncPayload.WINNER);
+        if (winner == 2) {
+            return num(s, BattleSyncPayload.COIN) == 1;
+        }
+        MobCard loser = winner == 0 ? oppCard() : myCard();
+        MobCard victor = winner == 0 ? myCard() : oppCard();
+        boolean slipped = abilities() && Ability.of(loser) == Ability.SLIPPERY
+                && Ability.of(victor) != Ability.DREAD;
+        return (winner == 0) != slipped;
+    }
+
+    public static int myBonus() { return num(BattleSyncPayload.MY_BONUS); }
+    public static boolean iSpy() { return num(BattleSyncPayload.I_SPY) == 1; }
+    public static boolean theySpy() { return num(BattleSyncPayload.THEY_SPY) == 1; }
+    public static int myValue() { return num(BattleSyncPayload.MY_VALUE); }
+    public static int oppValue() { return num(BattleSyncPayload.OPP_VALUE); }
+    public static boolean myFired() { return num(BattleSyncPayload.MY_FIRED) == 1; }
+    public static boolean oppFired() { return num(BattleSyncPayload.OPP_FIRED) == 1; }
+    public static int spoils() { return num(BattleSyncPayload.SPOILS); }
+    public static boolean kept() { return num(BattleSyncPayload.KEPT) == 1; }
 
     // --- the end of a game ---------------------------------------------------
 

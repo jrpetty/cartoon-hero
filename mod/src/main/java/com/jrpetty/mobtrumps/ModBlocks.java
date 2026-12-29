@@ -23,6 +23,10 @@ public final class ModBlocks {
                     BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5F).noOcclusion()));
 
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DuelingTableBlockEntity>>
+            DUELING_TABLE_BE = BLOCK_ENTITIES.register("dueling_table",
+            () -> BlockEntityType.Builder.of(DuelingTableBlockEntity::new, DUELING_TABLE.get()).build(null));
+
     public static final DeferredBlock<HoloProjectorBlock> HOLO_PROJECTOR =
             BLOCKS.register("holo_projector", () -> new HoloProjectorBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(2.0F)

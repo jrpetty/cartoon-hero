@@ -13,7 +13,7 @@ package com.jrpetty.mobtrumps.game;
  *  │ │  ▯   ┌────────┐   ┌────────────────────┐   ┌────────┐   ▯        │ │
  *  │ │  ▯   │  your  │   │  1 HEALTH   7 : 9  │   │ their  │   ▯        │ │
  *  │ │  ▯   │  card  │   │  2 ATTACK  12 : 4  │   │  card  │   ▯        │ │
- *  │ │  ▯   │        │   │  ...  · rounds ·   │   │        │   ▯        │ │
+ *  │ │  ▯   │        │   │  items · rounds    │   │        │   ▯        │ │
  *  │ │      └────────┘   └────────────────────┘   └────────┘            │ │
  *  │ └───────────────────────────────────────────────────────────────────┘ │
  *  └──── dock: card size · emote ·    [ primary ]    · auto · leave ─────┘
@@ -46,8 +46,13 @@ public final class BattleLayout {
     /** One stat row on the board: room for an 8px line of text and a bar. */
     public static final int ROW_MIN_H = 11;
     public static final int ROW_MAX_H = 18;
+    /** The board's item row: your four to click, theirs small beside them. */
+    public static final int ITEMS_H = 23;
+    public static final int ITEM_SLOT = 20;
+    /** Their items, two by two, each this size. */
+    public static final int THEIR_ITEM = 9;
     /** The board's footer: the pot and the strip of past rounds. */
-    public static final int FOOTER_H = 20;
+    public static final int FOOTER_H = 15;
     /** Below this the cards would be unreadable even beside the board. */
     public static final float MIN_SCALE = 0.30f;
     public static final float MAX_SCALE = 1.05f;
@@ -95,7 +100,7 @@ public final class BattleLayout {
     public record Layout(float scale, float miniScale, boolean hands, int rowH,
                          Rect header, Rect felt, Rect dock,
                          Rect myCard, Rect oppCard, Rect myPlate, Rect oppPlate,
-                         Rect board, Rect status, Rect rows, Rect footer,
+                         Rect board, Rect status, Rect rows, Rect items, Rect footer,
                          Rect myHand, Rect oppHand, Rect panel,
                          Rect sizeButton, Rect emoteButton, Rect primary, Rect autoButton,
                          Rect leaveButton) {
@@ -103,6 +108,32 @@ public final class BattleLayout {
         /** One stat row on the board, top to bottom in Stat order. */
         public Rect row(int i) {
             return new Rect(rows.x(), rows.y() + i * rowH, rows.w(), rowH);
+        }
+
+        /** One of your four item slots. */
+        public Rect myItem(int i) {
+            return new Rect(items.x() + 1 + i * (ITEM_SLOT + 1), items.y() + 1, ITEM_SLOT, ITEM_SLOT);
+        }
+
+        /** One of their four, packed two by two against the right edge. */
+        public Rect theirItem(int i) {
+            return new Rect(items.right() - 2 * THEIR_ITEM - 1 + (i % 2) * THEIR_ITEM,
+                    items.y() + 2 + (i / 2) * THEIR_ITEM, THEIR_ITEM, THEIR_ITEM);
+        }
+
+        /** The band across the foot of a card that names its ability. */
+        public Rect ability(Rect card, boolean open) {
+            int h = open ? 23 : 12;
+            int inset = Math.max(2, Math.round(9 * scale));
+            return new Rect(card.x() + inset, card.bottom() - inset - h, card.w() - 2 * inset, h);
+        }
+
+        /** Where the number a card fought with is shown large, over its stat table. */
+        public Rect clash(Rect card) {
+            int inset = Math.max(2, Math.round(9 * scale));
+            int y0 = card.y() + Math.round(118 * scale);
+            return new Rect(card.x() + inset, y0, card.w() - 2 * inset,
+                    Math.max(0, ability(card, true).y() - 1 - y0));
         }
     }
 
@@ -154,9 +185,9 @@ public final class BattleLayout {
         int cardW = Math.round(CARD_W * scale);
         int cardH = Math.round(CARD_H * scale);
         // the board is at least as tall as it needs to be, and grows with the card
-        int boardH = Math.max(cardH, STATUS_H + 2 + 6 * ROW_MIN_H + FOOTER_H);
+        int boardH = Math.max(cardH, STATUS_H + 2 + 6 * ROW_MIN_H + ITEMS_H + FOOTER_H);
         boardH = Math.min(boardH, Math.max(0, felt.bottom() - 4 - top));
-        int rowsH = boardH - FOOTER_H;
+        int rowsH = boardH - ITEMS_H - FOOTER_H;
         int rowH = clamp(rowsH / 6, ROW_MIN_H, ROW_MAX_H);
 
         int total = 2 * cardW + boardW + 2 * GAP + (hands ? 2 * (handW + GAP) : 0);
@@ -186,8 +217,9 @@ public final class BattleLayout {
         Rect status = new Rect(board.x(), Math.min(myPlate.y(), board.y() - PLATE_GAP - STATUS_H),
                 board.w(), STATUS_H);
         Rect rows = new Rect(board.x() + 2, board.y() + 2, board.w() - 4, 6 * rowH);
-        Rect footer = new Rect(board.x() + 2, rows.bottom() + 1, board.w() - 4,
-                Math.max(0, board.bottom() - rows.bottom() - 2));
+        Rect items = new Rect(board.x() + 2, rows.bottom() + 1, board.w() - 4, ITEMS_H - 1);
+        Rect footer = new Rect(board.x() + 2, items.bottom(), board.w() - 4,
+                Math.max(0, board.bottom() - items.bottom() - 1));
 
         int panelW = Math.min(felt.w() - 12, 300);
         int panelH = Math.min(felt.h() - 8, 172);
@@ -197,7 +229,7 @@ public final class BattleLayout {
         // --- the dock: a group on each side, the primary action between them ---
         int by = dock.y() + (DOCK_H - BUTTON_H) / 2;
         int edge = 6;
-        int sizeW = width >= 380 ? 66 : 46;
+        int sizeW = width >= 400 ? 84 : 46;
         Rect sizeButton = new Rect(edge, by, sizeW, BUTTON_H);
         Rect emoteButton = pvp ? new Rect(sizeButton.right() + 4, by, 44, BUTTON_H) : null;
         int leaveW = 52;
@@ -210,7 +242,7 @@ public final class BattleLayout {
         Rect primary = new Rect(primaryX, by, primaryW, BUTTON_H);
 
         return new Layout(scale, mini, hands, rowH, header, felt, dock, myCard, oppCard, myPlate, oppPlate,
-                board, status, rows, footer, myHand, oppHand, panel,
+                board, status, rows, items, footer, myHand, oppHand, panel,
                 sizeButton, emoteButton, primary, autoButton, leaveButton);
     }
 

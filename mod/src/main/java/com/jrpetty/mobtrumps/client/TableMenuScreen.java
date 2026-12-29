@@ -3,10 +3,13 @@ package com.jrpetty.mobtrumps.client;
 import com.jrpetty.mobtrumps.DeckManager;
 import com.jrpetty.mobtrumps.DuelTables;
 import com.jrpetty.mobtrumps.TableActionPayload;
+import com.jrpetty.mobtrumps.game.BattleLayout;
+import com.jrpetty.mobtrumps.game.BenchLayout;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 import com.mojang.math.Axis;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -112,184 +115,157 @@ public class TableMenuScreen extends Screen {
         pose.translate(width / 2f, 22f, 0);
         pose.scale(Math.max(0.05f, titleScale), Math.max(0.05f, titleScale), 1f);
         String title = "MOB TRUMPS";
-        g.drawString(font, title, -font.width(title) / 2, -4, GOLD, true);
-        pose.popPose();
-        if (t > ENTER_MS) {
-            float sweep = ((t - ENTER_MS) % 2600L) / 2600f;
-            int sweepX = (int) (width / 2f - 90 + sweep * 180);
-            shine(g, sweepX, 12, 34, 10, 0x2A);
+        // a glint that runs through the letters themselves, one after another
+        float glint = t < ENTER_MS || ClientPrefs.reducedMotion() ? -9f : ((t - ENTER_MS) % 2600L) / 2600f * 26f - 4f;
+        int tx = -font.width(title) / 2;
+        for (int i = 0; i < title.length(); i++) {
+            String c = title.substring(i, i + 1);
+            float near = Math.max(0f, 1f - Math.abs(i - glint) / 1.6f);
+            g.drawString(font, c, tx, -4, mix(GOLD, 0xFFFFFFFF, near * 0.85f), true);
+            tx += font.width(c);
         }
+        pose.popPose();
         g.drawCenteredString(font, "— DUELING TABLE —", width / 2, 38, TEXT_DIM);
 
-        int panelW = Math.min(420, width - 20);
-        int colW = (panelW - 12) / 2;
+        BenchLayout.Layout L = BenchLayout.solve(width, height);
         // panels slide in from their own side; rects follow the same offsets
         int slide = Math.round((1f - in) * 34f);
-        int leftX = (width - panelW) / 2 - slide;
-        int rightX = (width - panelW) / 2 + colW + 12 + slide;
-        int panelTop = 52;
-        int panelH = height - panelTop - 64;
+        BattleLayout.Rect ai = shift(L.left(), -slide, 0);
+        BattleLayout.Rect pvp = shift(L.right(), slide, 0);
+        tooltip = null;
 
-        // --- VS AI panel ---
-        solveModeColumn(panelH);
-        panel(g, leftX, panelTop, colW, panelH, "VS  AI");
-        int by = panelTop + 22;
-        by = modeButton(g, "cpu_0", leftX + 8, by, colW - 16, "EASY", 1,
-                "Plays random stats", 0xFF2E7D46, mouseX, mouseY, t);
-        by = modeButton(g, "cpu_1", leftX + 8, by, colW - 16, "NORMAL", 2,
-                "Leads its best stat", 0xFF2A5F8A, mouseX, mouseY, t);
-        by = modeButton(g, "cpu_2", leftX + 8, by, colW - 16, "HARD", 3,
-                "Reads the odds & bluffs", 0xFF8A3A2E, mouseX, mouseY, t);
-        if (showCpuNotes) {
-            drawCenteredFitted(g, "Six cards each. The CPU's are", leftX + colW / 2, by + 2, colW - 12, TEXT_DIM);
-            drawCenteredFitted(g, "mostly commons, one legendary,", leftX + colW / 2, by + 12, colW - 12, TEXT_DIM);
-            drawCenteredFitted(g, "levelled to match your holos", leftX + colW / 2, by + 22, colW - 12, TEXT_DIM);
-        }
-        // a different game on the same cards, so these live under the duel
-        // modes rather than in the deck row, which has no width left to give
-        int tw = by + (showCpuNotes ? 40 : 8);
-        g.fill(leftX + 8, tw - 6, leftX + colW - 8, tw - 5, 0x30FFFFFF);
-        tw = modeButton(g, "twentyone", leftX + 8, tw, colW - 16, "TWENTY-ONE", 0,
-                "Call a stat, then the card turns", 0xFF7A5AA8, mouseX, mouseY, t);
-        tw = modeButton(g, "guesswho", leftX + 8, tw, colW - 16, "GUESS WHO", 0,
-                "Narrow 81 mobs down to one", 0xFF2E6E8A, mouseX, mouseY, t);
-        tw = modeButton(g, "bluff", leftX + 8, tw, colW - 16, "MOB BLUFF", 0,
-                "Play face down and lie about it", 0xFF2C6E49, mouseX, mouseY, t);
-        modeButton(g, "memory", leftX + 8, tw, colW - 16, "MEMORY", 0,
-                "Turn two cards, keep the pairs", 0xFF8A6A2E, mouseX, mouseY, t);
+        // --- VS AI: how hard, the campaign it builds to, and the side games ---
+        panel(g, ai.x(), ai.y(), ai.w(), ai.h(), "VS  AI");
+        tile(g, "cpu_0", L.tile(ai, 0, 0, 3), "EASY", "", 1, 0xFF2E7D46,
+                "Picks at random and rarely uses an item. Six cards each, at most ten rounds.", mouseX, mouseY);
+        tile(g, "cpu_1", L.tile(ai, 0, 1, 3), "NORMAL", "", 2, 0xFF2A5F8A,
+                "Leads its best stat, and saves its totem and TNT for the right card.", mouseX, mouseY);
+        tile(g, "cpu_2", L.tile(ai, 0, 2, 3), "HARD", "", 3, 0xFF8A3A2E,
+                "Plays the odds, bluffs, and uses every item it has. Its cards are levelled to match your holos.",
+                mouseX, mouseY);
+        int cleared = ClientCampaign.clearedCount();
+        int missions = com.jrpetty.mobtrumps.game.CampaignDecks.count();
+        tile(g, "campaign", L.tile(ai, 1, 0, 1), "CAMPAIGN",
+                cleared >= missions ? "Every mission is yours" : "Mission " + (cleared + 1) + " is next · "
+                        + cleared + " of " + missions + " cleared", 0, 0xFF5A3A8A,
+                "One deck after another, from the farmyard to the bosses. Clear one for its Trophy card.",
+                mouseX, mouseY);
+        tile(g, "twentyone", L.tile(ai, 2, 0, 2), "TWENTY-ONE", "Call, then turn", 0, 0xFF7A5AA8,
+                "Call a stat, then the card turns. Closest to 21 without going over.", mouseX, mouseY);
+        tile(g, "guesswho", L.tile(ai, 2, 1, 2), "GUESS WHO", "Find the mob", 0, 0xFF2E6E8A,
+                "Ask questions until 81 mobs are down to one.", mouseX, mouseY);
+        tile(g, "bluff", L.tile(ai, 3, 0, 2), "MOB BLUFF", "Lie about it", 0, 0xFF2C6E49,
+                "Play face down, say what it was, and hope they believe you.", mouseX, mouseY);
+        tile(g, "memory", L.tile(ai, 3, 1, 2), "MEMORY", "Keep the pairs", 0, 0xFF8A6A2E,
+                "Turn two cards at a time and keep every pair you find.", mouseX, mouseY);
 
-        // --- VS PLAYER panel ---
-        panel(g, rightX, panelTop, colW, panelH, "VS  PLAYER");
-        int py = panelTop + 22;
+        // --- VS PLAYER ---
+        panel(g, pvp.x(), pvp.y(), pvp.w(), pvp.h(), "VS  PLAYER");
+        String modeLabel = DuelTables.Mode.values()[
+                Mth.clamp(seatedMode, 0, DuelTables.Mode.values().length - 1)].label;
         if (!seatedName.isEmpty() && !selfSeated) {
             // someone is waiting: one big pulsing challenge button
-            String modeLabel = DuelTables.Mode.values()[
-                    Mth.clamp(seatedMode, 0, DuelTables.Mode.values().length - 1)].label;
+            BattleLayout.Rect top = L.tile(pvp, 0, 0, 1);
             float pulse = 0.75f + 0.25f * (float) Math.sin(t / 300.0);
             int glow = ((int) (0x50 * pulse) << 24) | 0x00FFD54A;
-            int chY = py + 14;
-            g.fill(rightX + 6, chY - 4, rightX + colW - 6, chY + 40, glow);
-            bigButton(g, "challenge", rightX + 10, chY, colW - 20, 26,
-                    "CHALLENGE " + seatedName.toUpperCase(Locale.ROOT),
+            int cy = pvp.y() + BenchLayout.HEAD_H + 12;
+            g.fill(top.x() - 3, cy - 3, top.right() + 3, cy + 31, glow);
+            bigButton(g, "challenge", top.x(), cy, top.w(), 28,
+                    fit("CHALLENGE " + seatedName.toUpperCase(Locale.ROOT), top.w() - 8),
                     0xFF9A6A18, 0xFFC08A28, mouseX, mouseY, true);
-            g.drawCenteredString(font, "They chose: " + modeLabel, rightX + colW / 2, chY + 32, GOLD);
-            g.drawCenteredString(font, "Winner takes the match!", rightX + colW / 2, chY + 46, TEXT_DIM);
+            drawCenteredFitted(g, "They chose " + modeLabel, pvp.midX(), cy + 40, top.w(), GOLD);
+            drawCenteredFitted(g, "Sit down and play them", pvp.midX(), cy + 53, top.w(), TEXT_DIM);
         } else if (selfSeated) {
-            String modeLabel = DuelTables.Mode.values()[
-                    Mth.clamp(seatedMode, 0, DuelTables.Mode.values().length - 1)].label;
             // gentle "waiting" dots so the seat feels alive
             String dots = ".".repeat((int) ((t / 400) % 4));
-            g.drawCenteredString(font, "You're seated — " + modeLabel, rightX + colW / 2, py + 8, GOLD);
-            g.drawCenteredString(font, "Waiting for a challenger" + dots, rightX + colW / 2, py + 20, TEXT_DIM);
-            bigButton(g, "stand", rightX + 14, py + 34, colW - 28, 18, "Stand up",
+            BattleLayout.Rect top = L.tile(pvp, 0, 0, 1);
+            int cy = pvp.y() + BenchLayout.HEAD_H + 12;
+            drawCenteredFitted(g, "You're seated — " + modeLabel, pvp.midX(), cy, top.w(), GOLD);
+            drawCenteredFitted(g, "Waiting for a challenger" + dots, pvp.midX(), cy + 13, top.w(), TEXT_DIM);
+            bigButton(g, "stand", top.x() + 8, cy + 30, top.w() - 16, 20, "Stand up",
                     0xFF5A2530, 0xFF7A3140, mouseX, mouseY, true);
         } else {
-            // one row per seat mode, driven off the enum so a new game cannot
-            // be added server-side and silently missing from this list
+            // the match lengths across the top and every other seat mode two by
+            // two below, driven off the enum so a new game cannot be added
+            // server-side and silently missing from this list
+            int side = 0;
             for (DuelTables.Mode m : DuelTables.Mode.values()) {
-                py = modeButton(g, "seat_" + m.ordinal(), rightX + 8, py, colW - 16,
-                        m.label.toUpperCase(Locale.ROOT), 0, seatBlurb(m),
-                        seatColor(m), mouseX, mouseY, t);
+                BattleLayout.Rect r = m.ordinal() < 3 ? L.tile(pvp, 0, m.ordinal(), 3)
+                        : L.tile(pvp, 2 + side / 2, side++ % 2, 2);
+                tile(g, "seat_" + m.ordinal(), r, m.label.toUpperCase(Locale.ROOT),
+                        m.ordinal() < 3 ? "" : seatBlurb(m), 0, seatColor(m),
+                        seatRule(m) + " You wait here until another player clicks the table.", mouseX, mouseY);
             }
-            if (showCpuNotes) {
-                drawCenteredFitted(g, "You'll wait at the table until", rightX + colW / 2, py + 2, colW - 12, TEXT_DIM);
-                drawCenteredFitted(g, "another player clicks it", rightX + colW / 2, py + 12, colW - 12, TEXT_DIM);
-            }
+            tile(g, "ranked", L.tile(pvp, 1, 0, 2), "RANKED", "Your standing", 0, 0xFF2A5F8A,
+                    "Your rank, and where everyone stands this season.", mouseX, mouseY);
+            tile(g, "hall", L.tile(pvp, 1, 1, 2), "HALL", "Server firsts", 0, 0xFF8A6A1A,
+                    "Who on this server found each card first, and who finished each set.", mouseX, mouseY);
         }
 
-        // --- deck bar: rises in from the bottom ---
-        int barLift = Math.round((1f - in) * 26f);
-        int barX = (width - panelW) / 2;
-        int barY = height - 58 + barLift;
-        g.fill(barX, barY, barX + panelW, barY + 44, PANEL);
-        g.renderOutline(barX, barY, panelW, 44, PANEL_EDGE);
-        g.drawString(font, "BATTLE DECK", barX + 8, barY + 5, GOLD, false);
+        // --- the deck bar: rises in from the bottom ---
+        BattleLayout.Rect bar = shift(L.deck(), 0, Math.round((1f - in) * 26f));
+        g.fill(bar.x(), bar.y(), bar.right(), bar.bottom(), PANEL);
+        g.renderOutline(bar.x(), bar.y(), bar.w(), bar.h(), PANEL_EDGE);
+        g.drawString(font, "BATTLE DECK", bar.x() + 8, bar.y() + 5, GOLD, false);
         boolean ready = deckReady();
-        int deckN = ClientCollection.deck().size();
-        // One measured row: the two deck pills run from the left, the two
-        // buttons back from the card fan on the right. Everything used to sit
-        // at hardcoded offsets, so "Random deal (practice)" ran straight under
-        // the Edit Deck button. If the row cannot fit, the labels give way in
-        // order of how much they can afford to lose.
-        String myLabel = "My Deck (" + Math.min(deckN, DeckManager.DECK_SIZE) + "/" + DeckManager.DECK_SIZE + ")";
-        String randLabel = "Random deal (practice)";
-        String editLabel = "Edit Deck";
-        String campLabel = "Campaign " + ClientCampaign.clearedCount()
-                + "/" + com.jrpetty.mobtrumps.game.CampaignDecks.count();
-        String hallLabel = "Hall";
-        String rankLabel = "Ranked";
-        int rowLeft = barX + 8;
-        // The fan is drawn at 0.16 scale from a 170x236 card, three of them
-        // stepped 7px apart and tilted +-14 degrees: about 50px wide around its
-        // centre, rising 38px from its baseline. The old 44px reserve was a
-        // guess and the fan sat straight on top of the Hall and Campaign
-        // buttons, clipping them. Derive the reserve from the geometry instead.
-        int fanCx = barX + panelW - FAN_INSET;
-        int rowRight = fanCx - FAN_HALF_W - 6;
-        int gap = 6;
-        int room = Math.max(80, rowRight - rowLeft);
-
-        // Budget the row before drawing any of it, then trim each label into
-        // the width it was given. Shrinking labels and hoping was not enough:
-        // whichever element measured widest still ran over its neighbour.
-        // Four buttons share the right of the row now that Ranked has joined
-        // them, so the budget is split four ways rather than three.
-        int rightCap = room * 72 / 100;
-        int hallW = Math.min(font.width(hallLabel) + 14, rightCap / 6);
-        int rankW = Math.min(font.width(rankLabel) + 14, rightCap / 4);
-        int campW = Math.min(font.width(campLabel) + 16, rightCap * 36 / 100);
-        int editW = Math.max(26, Math.min(font.width(editLabel) + 16,
-                rightCap - campW - hallW - rankW - gap * 3));
-        int hallX = rowRight - hallW;
-        int rankX = hallX - gap - rankW;
-        int campX = rankX - gap - campW;
-        int editX = campX - gap - editW;
-
-        int leftRoom = Math.max(56, editX - gap - rowLeft);
-        int myW = Math.min(font.width(myLabel) + 14, Math.max(24, leftRoom * 40 / 100));
-        int randW = Math.max(24, leftRoom - myW - gap);
-
-        bigButton(g, "hall", hallX, barY + 17, hallW, 14, fit(hallLabel, hallW - 14),
-                0xFF8A6A1A, 0xFFB89228, mouseX, mouseY, true);
-        bigButton(g, "ranked", rankX, barY + 17, rankW, 14, fit(rankLabel, rankW - 14),
+        int deckN = Math.min(ClientCollection.deck().size(), DeckManager.DECK_SIZE);
+        // three choices and the fan of what you are bringing: with the campaign,
+        // the ladder and the hall on the panels above, nothing here is squeezed
+        int px = bar.x() + 8;
+        px = pill(g, "deck_my", px, bar.y() + 17, "My deck " + deckN + "/" + DeckManager.DECK_SIZE,
+                useMyDeck && ready, ready, mouseX, mouseY) + 5;
+        px = pill(g, "deck_rand", px, bar.y() + 17, "Random", !useMyDeck || !ready, true, mouseX, mouseY) + 5;
+        String edit = ready ? "Edit deck" : "Build deck";
+        bigButton(g, "deck_edit", px, bar.y() + 17, font.width(edit) + 16, 13, edit,
                 0xFF2A5F8A, 0xFF3A7FB4, mouseX, mouseY, true);
-        bigButton(g, "campaign", campX, barY + 17, campW, 14, fit(campLabel, campW - 16),
-                0xFF5A3A8A, 0xFF7A52B4, mouseX, mouseY, true);
-        bigButton(g, "deck_edit", editX, barY + 17, editW, 14, fit(editLabel, editW - 16),
-                0xFF2A5F8A, 0xFF3A7FB4, mouseX, mouseY, true);
-        pill(g, "deck_my", rowLeft, barY + 18, fit(myLabel, myW - 14),
-                useMyDeck && ready, ready, mouseX, mouseY);
-        pill(g, "deck_rand", rowLeft + myW + gap, barY + 18, fit(randLabel, randW - 14),
-                !useMyDeck || !ready, true, mouseX, mouseY);
-        // a dealt hand costs nothing to enter, so it earns nothing either
-        // every finished game pays experience; a dealt hand costs nothing to
-        // enter, so it earns nothing else
+        // a dealt hand costs nothing to enter, so beyond its XP it earns nothing
         String note = !ready
-                ? "Pick " + DeckManager.DECK_SIZE + " cards with Edit Deck to play for keeps — random deals are practice"
+                ? "Pick " + DeckManager.DECK_SIZE + " cards to play for keeps — random deals are practice"
                 : (useMyDeck ? "Your deck: wins and awards count · every game pays XP"
                              : "Practice: XP only — no wins, no awards");
-        drawFitted(g, note, barX + 8, barY + 34,
-                panelW - 16, !ready ? 0xFFCB8A8A : (useMyDeck ? 0xFF8FD08F : TEXT_DIM));
+        int fanCx = bar.right() - FAN_INSET;
+        drawFitted(g, note, bar.x() + 8, bar.y() + 33, fanCx - FAN_HALF_W - 10 - bar.x(),
+                !ready ? 0xFFCB8A8A : (useMyDeck ? 0xFF8FD08F : TEXT_DIM));
 
         // a face-up fan of your actual top deck cards, so the choice is real
-        fan(g, fanCx, barY + 41, t);
+        fan(g, fanCx, bar.y() + 41, t);
 
         // slim footer strip so the hint reads as part of the frame
         g.fill(0, height - 13, width, height - 2, 0x66051A12);
         g.drawCenteredString(font, "ESC to close", width / 2, height - 11, 0xFF7E9288);
+
+        if (tooltip != null && minecraft != null) {
+            g.renderTooltip(font, Tooltip.splitTooltip(minecraft, Component.literal(tooltip)), mouseX, mouseY);
+        }
+    }
+
+    private static BattleLayout.Rect shift(BattleLayout.Rect r, int dx, int dy) {
+        return new BattleLayout.Rect(r.x() + dx, r.y() + dy, r.w(), r.h());
     }
 
     // --- widgets ---
 
+    /** Two or three words for the button itself. */
     private static String seatBlurb(DuelTables.Mode m) {
         return switch (m) {
-            case BO1 -> "One game, sudden death";
-            case BO3 -> "First to two wins";
-            case BO5 -> "First to three wins";
-            case DRAFT -> "Draft from ALL cards, this game only";
-            case MEMORY -> "Turn two cards a turn; most pairs wins";
-            case GUESS_WHO -> "Each of you picks the other's mob";
-            case BLUFF -> "Head to head, your stake on the table";
+            case BO1, BO3, BO5 -> "";
+            case DRAFT -> "Pick your six";
+            case MEMORY -> "Most pairs wins";
+            case GUESS_WHO -> "Find their mob";
+            case BLUFF -> "Catch the lie";
+        };
+    }
+
+    /** The mode in a sentence, for its tooltip. */
+    private static String seatRule(DuelTables.Mode m) {
+        return switch (m) {
+            case BO1 -> "One game decides it.";
+            case BO3 -> "First to two wins.";
+            case BO5 -> "First to three wins.";
+            case DRAFT -> "Take turns picking six from a pool of every card, then play them.";
+            case MEMORY -> "Turn two cards a turn; most pairs wins.";
+            case GUESS_WHO -> "Each of you picks a mob for the other to find.";
+            case BLUFF -> "Head to head, with your stake on the table.";
         };
     }
 
@@ -319,87 +295,42 @@ public class TableMenuScreen extends Screen {
         }
     }
 
-    /**
-     * A mode row: identity stripe, bold label, difficulty pips, description,
-     * layered gold glow + a nudging chevron on hover. Returns the next y.
-     */
-    /**
-     * Height of one mode button, and whether the CPU deck notes are shown.
-     *
-     * <p>Solved per frame from the space in the column. Six buttons at a fixed
-     * twenty-six pixels plus three lines of notes needed a four-hundred pixel
-     * window; below that the list simply ran out through the bottom of the
-     * panel. It ran over even before Mob Bluff was added a sixth button — that
-     * just made it obvious.
-     */
-    private int modeH = 26;
-    private int modeGap = 5;
-    private boolean showCpuNotes = true;
+    /** The rule for whatever the mouse is on, drawn last so nothing covers it. */
+    private String tooltip;
 
     /**
-     * Pick the tallest buttons that fit: full height with the notes first, then
-     * without them, then progressively shorter buttons and tighter gaps. The
-     * last rung is deliberately cramped rather than off-screen — a squashed
-     * button can still be read and clicked, and one below the panel cannot.
+     * One mode: a label, difficulty pips or a short second line where there is
+     * height for it, and the full rule in a tooltip.
      */
-    /** Button heights to try, tallest first. Static so the search allocates nothing. */
-    private static final int[][] RUNGS = {{26, 5}, {24, 5}, {22, 4}, {20, 4}, {18, 3},
-            {16, 3}, {14, 2}, {13, 1}, {12, 1}, {11, 1}};
-    private static final boolean[] WITH_NOTES = {true, false};
-
-    private void solveModeColumn(int panelH) {
-        int avail = panelH - 22;
-        for (int[] rung : RUNGS) {
-            for (boolean notes : WITH_NOTES) {
-                // the two columns are side by side, so the budget is the
-                // TALLER of them: 3 CPU + 4 parlour games on the left, every
-                // seat mode on the right
-                int rows = Math.max(3 + 4, DuelTables.Mode.values().length);
-                int need = rows * (rung[0] + rung[1]) + (notes ? 32 : 0) + 12;
-                if (need <= avail) {
-                    modeH = rung[0];
-                    modeGap = rung[1];
-                    showCpuNotes = notes;
-                    return;
-                }
-            }
-        }
-        modeH = 11;
-        modeGap = 1;
-        showCpuNotes = false;
-    }
-
-    private int modeButton(GuiGraphics g, String key, int x, int y, int w, String label,
-                           int pips, String desc, int base, int mouseX, int mouseY, long t) {
-        int h = modeH;
-        Btn btn = new Btn(key, x, y, w, h, true);
+    private void tile(GuiGraphics g, String key, BattleLayout.Rect r, String label, String blurb, int pips,
+                      int base, String rule, int mouseX, int mouseY) {
+        Btn btn = new Btn(key, r.x(), r.y(), r.w(), r.h(), true);
         buttons.add(btn);
         boolean hover = btn.hit(mouseX, mouseY);
         if (hover) {
             // layered outer glow instead of scaling, so hit-boxes never lie
-            g.fill(x - 3, y - 3, x + w + 3, y + h + 3, 0x28E9C46A);
-            g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x3CE9C46A);
+            g.fill(r.x() - 2, r.y() - 2, r.right() + 2, r.bottom() + 2, 0x3CE9C46A);
+            tooltip = "§e" + label + "§r\n" + rule;
         }
-        g.fill(x, y, x + w, y + h, hover ? brighten(base) : base);
-        g.renderOutline(x, y, w, h, hover ? GOLD : 0x66FFFFFF);
-        g.fill(x, y, x + 3, y + h, hover ? GOLD : 0x88FFFFFF); // identity stripe
-        g.drawString(font, label, x + 8, y + 4, 0xFFFFFFFF, true);
-        // difficulty pips: one gold square per skull-level
-        for (int i = 0; i < pips; i++) {
-            int px = x + 10 + font.width(label) + i * 6;
-            g.fill(px, y + 6, px + 4, y + 10, GOLD);
-            g.fill(px, y + 6, px + 4, y + 7, 0xFFFFF0B0);
+        int top = hover ? brighten(base) : base;
+        g.fillGradient(r.x(), r.y(), r.right(), r.bottom(), top, ClientPrefs.scale(top, 0.72f));
+        g.fill(r.x(), r.y(), r.right(), r.y() + 1, 0x50FFFFFF);
+        g.renderOutline(r.x(), r.y(), r.w(), r.h(), hover ? GOLD : 0x66FFFFFF);
+        boolean second = r.h() >= BenchLayout.TWO_LINES && (pips > 0 || !blurb.isEmpty());
+        int ty = second ? r.y() + (r.h() - 18) / 2 : r.y() + (r.h() - 8) / 2;
+        drawCenteredFitted(g, label, r.midX(), ty, r.w() - 6, 0xFFFFFFFF);
+        if (!second) {
+            return;
         }
-        // shrink the description to fit rather than letting it bleed past the
-        // card's right edge, which is what "…this game only" used to do
-        if (h >= 22) {
-            drawFitted(g, desc, x + 8, y + 15, w - 18, hover ? 0xFFEFE8D0 : TEXT_DIM);
+        if (pips > 0) {
+            int px = r.midX() - (pips * 6 - 2) / 2;
+            for (int i = 0; i < pips; i++) {
+                g.fill(px + i * 6, ty + 12, px + i * 6 + 4, ty + 16, GOLD);
+                g.fill(px + i * 6, ty + 12, px + i * 6 + 4, ty + 13, 0xFFFFF0B0);
+            }
+        } else {
+            drawCenteredFitted(g, blurb, r.midX(), ty + 10, r.w() - 6, hover ? 0xFFEFE8D0 : 0xFFC8D4CC);
         }
-        if (hover) {
-            int nudge = (int) (2 * Math.sin(t / 150.0));
-            g.drawString(font, ">", x + w - 11 + nudge, y + h / 2 - 4, GOLD, true);
-        }
-        return y + h + modeGap;
     }
 
     private void bigButton(GuiGraphics g, String key, int x, int y, int w, int h, String label,
@@ -415,7 +346,8 @@ public class TableMenuScreen extends Screen {
         g.drawString(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2 + 1, 0xFFFFFFFF, true);
     }
 
-    private void pill(GuiGraphics g, String key, int x, int y, String label,
+    /** Draw a pill and return its right edge. */
+    private int pill(GuiGraphics g, String key, int x, int y, String label,
                       boolean active, boolean enabled, int mouseX, int mouseY) {
         int w = font.width(label) + 14;
         Btn btn = new Btn(key, x, y, w, 13, enabled);
@@ -426,24 +358,14 @@ public class TableMenuScreen extends Screen {
         g.renderOutline(x, y, w, 13, active ? 0xFF55E06A : PANEL_EDGE);
         g.drawString(font, label, x + 7, y + 3,
                 !enabled ? 0xFF5E6E66 : active ? 0xFFFFFFFF : TEXT_DIM, false);
+        return x + w;
     }
 
-    /**
-     * A soft vertical band that fades out to both sides — the highlight that
-     * travels across the title.
-     *
-     * <p>Hand-rolled because {@code fillGradient} only ramps top-to-bottom. Used
-     * for a sweep it draws a hard-edged rectangle sitting over the letters,
-     * which read as a grey block punched into the wordmark rather than a shine.
-     */
-    private void shine(GuiGraphics g, int cx, int top, int bottom, int halfW, int peakAlpha) {
-        for (int dx = -halfW; dx < halfW; dx++) {
-            float falloff = 1f - Math.abs(dx) / (float) halfW;
-            int alpha = (int) (peakAlpha * falloff * falloff);
-            if (alpha > 0) {
-                g.fill(cx + dx, top, cx + dx + 1, bottom, (alpha << 24) | 0xFFFFFF);
-            }
-        }
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(Mth.lerp(t, (a >> 16) & 0xFF, (b >> 16) & 0xFF));
+        int gg = Math.round(Mth.lerp(t, (a >> 8) & 0xFF, (b >> 8) & 0xFF));
+        int bb = Math.round(Mth.lerp(t, a & 0xFF, b & 0xFF));
+        return 0xFF000000 | r << 16 | gg << 8 | bb;
     }
 
     /** A tilted decorative card back on the felt. */

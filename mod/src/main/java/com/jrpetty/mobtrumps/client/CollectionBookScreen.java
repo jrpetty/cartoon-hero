@@ -194,6 +194,8 @@ public class CollectionBookScreen extends Screen {
      */
     /** When the turn started, so the cards flip in a wave rather than all at once. */
 
+    /** A short window: one row of search and chips instead of two. */
+    private boolean compact;
     private int cardSpreads;
     private int spreadCount;
     private int cellW, cellH, gridTop, leftGridX, rightGridX, pageW, pageBottom;
@@ -275,7 +277,12 @@ public class CollectionBookScreen extends Screen {
         nextX = panelX + panelW - 12 - ARROW_W;
         nextY = arrowY;
 
-        int sbW = 120, sbX = panelX + (panelW - sbW) / 2, sbY = panelY + 44;
+        // a short window has one row for search, filter and sort; a tall one
+        // gives the search box a row of its own and every filter its own chip
+        compact = headerH < 78;
+        int sbW = compact ? Math.max(60, panelW - 24 - 8 - chipW("Missing") - chipW("Sort: Rating")) : 120;
+        int sbX = compact ? panelX + 12 : panelX + (panelW - sbW) / 2;
+        int sbY = panelY + 44;
         search = new EditBox(font, sbX, sbY, sbW, 12, Component.literal("Search"));
         search.setMaxLength(24);
         search.setBordered(true);
@@ -360,6 +367,19 @@ public class CollectionBookScreen extends Screen {
         if (section() != Section.CARDS) {
             return; // the filter row belongs to the card pages only
         }
+        if (compact) {
+            // the grid starts two pixels under the second row of chips here,
+            // which is how the cards came to be drawn over them: filter and
+            // sort cycle on the search row, and the two actions go to the foot
+            int right = panelX + panelW - 12;
+            int sortW = chipW("Sort: Rating");
+            int filterW = chipW("Missing");
+            chips.add(new Chip("sort", right - sortW, panelY + 44, sortW, 12));
+            chips.add(new Chip("filter", right - sortW - 4 - filterW, panelY + 44, filterW, 12));
+            chips.add(new Chip("store", prevX + ARROW_W + 4, prevY + 1, chipW("Store"), 12));
+            chips.add(new Chip("deck", nextX - 4 - chipW("Deck"), nextY + 1, chipW("Deck"), 12));
+            return;
+        }
         int x = panelX + 12;
         for (Filter f : Filter.values()) {
             int w = font.width(f.label) + 8;
@@ -372,8 +392,8 @@ public class CollectionBookScreen extends Screen {
         // out as one measured group and pushing the whole thing right keeps them
         // together and keeps the centre of the book clear.
         String sortLabel = "Sort: " + sort.label;
-        String[] actions = {"Profile", sortLabel, "Deck", "Store"};
-        String[] keys = {"stats", "sort", "deck", "store"};
+        String[] actions = {sortLabel, "Deck", "Store"};
+        String[] keys = {"sort", "deck", "store"};
         int right = panelX + panelW - 12;
         for (int i = 0; i < actions.length; i++) {
             int w = font.width(actions[i]) + 8;
@@ -381,6 +401,10 @@ public class CollectionBookScreen extends Screen {
             chips.add(new Chip(keys[i], right, y, w, 12));
             right -= 4;
         }
+    }
+
+    private int chipW(String label) {
+        return font.width(label) + 8;
     }
 
     private void rebuild() {
@@ -1562,8 +1586,8 @@ public class CollectionBookScreen extends Screen {
     private void renderChips(GuiGraphics g, int mouseX, int mouseY) {
         for (Chip chip : chips) {
             boolean active = switch (chip.key()) {
-                case "stats" -> false;
                 case "sort", "deck", "store" -> false;
+                case "filter" -> filter != Filter.ALL;
                 default -> chip.key().equals("f_" + filter.name());
             };
             boolean hover = chip.hit(mouseX, mouseY);
@@ -1571,7 +1595,7 @@ public class CollectionBookScreen extends Screen {
             g.fill(chip.x(), chip.y(), chip.x() + chip.w(), chip.y() + chip.h(), bg);
             g.renderOutline(chip.x(), chip.y(), chip.w(), chip.h(), CardRenderer.KRAFT_DARK);
             String label = switch (chip.key()) {
-                case "stats" -> "Profile";
+                case "filter" -> filter.label;
                 case "sort" -> "Sort: " + sort.label;
                 case "deck" -> "Deck";
                 case "store" -> "Store";
@@ -1763,10 +1787,11 @@ public class CollectionBookScreen extends Screen {
 
     private void onChip(String key) {
         switch (key) {
-            // The Stats chip used to open a small overlay showing a subset of
-            // these numbers. It now turns to the page that shows all of them,
-            // so there is one place to look rather than two that overlap.
-            case "stats" -> { spread = firstSpread(Section.PROFILE); layoutChips(); }
+            case "filter" -> {
+                filter = Filter.values()[(filter.ordinal() + 1) % Filter.values().length];
+                spread = 0;
+                rebuild();
+            }
             case "deck" -> { if (minecraft != null) minecraft.setScreen(new DeckBuilderScreen(this)); }
             case "store" -> PacketDistributor.sendToServer(StorageActionPayload.depositAll());
             case "sort" -> { sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length]; layoutChips(); rebuild(); }

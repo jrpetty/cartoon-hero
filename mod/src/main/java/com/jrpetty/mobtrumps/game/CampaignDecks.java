@@ -65,7 +65,7 @@ public final class CampaignDecks {
                 Category.CREATURE, 4, Tier.UNCOMMON, Tier.RARE, Difficulty.NORMAL, false, 0, "fox");
         mission(3, "shallow_water", "Shallow Water",
                 "Reef and riverbed. Nothing down here bites hard yet.",
-                Category.AQUATIC, 4, Tier.UNCOMMON, Tier.UNCOMMON, Difficulty.NORMAL, false, 1, "dolphin");
+                Category.AQUATIC, 4, Tier.UNCOMMON, Tier.UNCOMMON, Difficulty.NORMAL, false, 0, "dolphin");
         mission(4, "shallow_graves", "Shallow Graves",
                 "The restless dead, still close to the surface.",
                 Category.UNDEAD, 4, Tier.UNCOMMON, Tier.RARE, Difficulty.NORMAL, false, 1, "drowned");
@@ -89,13 +89,13 @@ public final class CampaignDecks {
                 Category.NETHER, 4, Tier.RARE, Tier.EPIC, Difficulty.NORMAL, false, 0, "hoglin");
         mission(11, "the_long_night", "The Long Night",
                 "The graves gave up pretending to be shallow.",
-                Category.UNDEAD, 4, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 0, "wither_skeleton");
+                Category.UNDEAD, 4, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 1, "wither_skeleton");
         mission(12, "raid_bells", "Raid Bells",
                 "Six illagers, and a great many reasons to run.",
-                Category.ILLAGER, 6, Tier.RARE, Tier.EPIC, Difficulty.HARD, false, 1, "ravager");
+                Category.ILLAGER, 6, Tier.RARE, Tier.EPIC, Difficulty.HARD, false, 2, "ravager");
         mission(13, "cave_in", "Cave-In",
                 "Everything that lives in the dark, all at once.",
-                Category.MONSTER, 6, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 1, "breeze");
+                Category.MONSTER, 6, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 2, "breeze");
         mission(14, "iron_and_emerald", "Iron and Emerald",
                 "The village hired better help this time.",
                 Category.VILLAGE, 3, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 2, "iron_golem");
@@ -104,19 +104,19 @@ public final class CampaignDecks {
                 Category.NETHER, 4, Tier.EPIC, Tier.EPIC, Difficulty.HARD, false, 2, "piglin_brute");
         mission(16, "void_touched", "Void-Touched",
                 "Three things out of the End, and everything they brought with them.",
-                Category.END, 3, Tier.EPIC, Tier.EPIC, Difficulty.HARD, true, 1, "shulker");
+                Category.END, 3, Tier.EPIC, Tier.EPIC, Difficulty.HARD, true, 2, "shulker");
         mission(17, "the_mansion", "The Mansion",
                 "Every room is occupied. It knows which cards are left.",
-                Category.ILLAGER, 4, Tier.EPIC, Tier.LEGENDARY, Difficulty.HARD, true, 1, "evoker");
+                Category.ILLAGER, 4, Tier.EPIC, Tier.LEGENDARY, Difficulty.HARD, true, 2, "evoker");
         mission(18, "outer_isles", "The Outer Isles",
                 "The far islands, and nothing gentle on them.",
                 Category.END, 3, Tier.EPIC, Tier.LEGENDARY, Difficulty.HARD, true, 2, "enderman");
         mission(19, "reckoning", "Reckoning",
                 "Two of the three are here. Bring everything.",
-                Category.BOSS, 2, Tier.EPIC, Tier.LEGENDARY, Difficulty.HARD, true, 0, "wither");
+                Category.BOSS, 2, Tier.EPIC, Tier.LEGENDARY, Difficulty.HARD, true, 1, "wither");
         mission(20, "last_trump", "The Last Trump",
                 "Dragon, Wither, Warden — and the legends still standing behind them.",
-                Category.BOSS, 3, Tier.LEGENDARY, Tier.LEGENDARY, Difficulty.HARD, true, 0, "warden");
+                Category.BOSS, 3, Tier.LEGENDARY, Tier.LEGENDARY, Difficulty.HARD, true, 2, "warden");
 
         ALL = List.copyOf(BY_ID.values());
     }

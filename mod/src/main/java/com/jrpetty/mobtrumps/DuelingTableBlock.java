@@ -9,7 +9,9 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -24,7 +26,7 @@ import net.minecraft.core.BlockPos;
  * home screen for card battling: play the CPU (easy/normal/hard), sit and wait
  * for a challenger (best of 1/3/5 or draft), and pick which deck you play.
  */
-public class DuelingTableBlock extends HorizontalDirectionalBlock {
+public class DuelingTableBlock extends HorizontalDirectionalBlock implements EntityBlock {
 
     public static final MapCodec<DuelingTableBlock> CODEC = simpleCodec(DuelingTableBlock::new);
 
@@ -37,6 +39,12 @@ public class DuelingTableBlock extends HorizontalDirectionalBlock {
     public DuelingTableBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    /** Holds the game being played here, for the people watching it. */
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new DuelingTableBlockEntity(pos, state);
     }
 
     @Override

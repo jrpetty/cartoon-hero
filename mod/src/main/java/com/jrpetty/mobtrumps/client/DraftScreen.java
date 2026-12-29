@@ -123,7 +123,10 @@ public class DraftScreen extends Screen {
                 g.fill(r.x() - 3, r.y() - 3, r.right() + 3, r.bottom() + 3, 0x50FFD54A);
             }
             g.fill(r.x() + 2, r.y() + 3, r.right() + 2, r.bottom() + 3, 0x55000000);
-            CardRenderer.renderCard(g, font, card, r.x(), r.y(), L.poolScale(), 0, 0, null, false, false);
+            CardRenderer.renderCard(g, font, card, r.x(), r.y(), L.poolScale(), 0, 0,
+                    CardRenderer.portraitEntity(minecraft, card, entityCache), false, false);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 160); // over the card's live mob
             if (taking) {
                 g.fill(r.x(), r.y(), r.right(), r.bottom(), 0x88000000);
             } else if (!mine) {
@@ -132,6 +135,7 @@ public class DraftScreen extends Screen {
             if (i == hovered) {
                 g.renderOutline(r.x() - 1, r.y() - 1, r.w() + 2, r.h() + 2, mine ? 0xFFFFD54A : EDGE);
             }
+            g.pose().popPose();
         }
 
         // --- the two rows of picks ---
@@ -178,7 +182,8 @@ public class DraftScreen extends Screen {
                 g.fill(s.x(), s.y(), s.right(), s.bottom(), 0x40000000);
                 g.renderOutline(s.x(), s.y(), s.w(), s.h(), 0x40FFFFFF);
             } else {
-                CardRenderer.renderCard(g, font, card, s.x(), s.y(), L.miniScale(), 0, 0, null, false, false);
+                CardRenderer.renderCard(g, font, card, s.x(), s.y(), L.miniScale(), 0, 0,
+                        CardRenderer.portraitEntity(minecraft, card, entityCache), false, false);
             }
         }
     }

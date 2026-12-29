@@ -86,7 +86,32 @@ public record BattleSyncPayload(int phase, String playerCardId, String cpuCardId
     public static final int ROUND_LIMIT = 30;
     /** 1 when the game ended at the limit on cards held. */
     public static final int ON_TIME = 31;
-    public static final int HEADER = 32;
+    /** The items each side still has: a bit per {@code BattleItem}, in enum order. */
+    public static final int MY_ITEMS = 32;
+    public static final int OPP_ITEMS = 33;
+    /** The item each side has used on the round on screen: ordinal + 1, 0 for none. */
+    public static final int MY_ARMED = 34;
+    public static final int OPP_ARMED = 35;
+    /** What your card adds to any stat it plays, before the card it faces is known. */
+    public static final int MY_BONUS = 36;
+    /** 1 when your spyglass is showing you their card / theirs is showing them yours. */
+    public static final int I_SPY = 37;
+    public static final int THEY_SPY = 38;
+    /** The numbers the round was actually fought with, abilities included. */
+    public static final int MY_VALUE = 39;
+    public static final int OPP_VALUE = 40;
+    /** 1 when that side's ability had a hand in the round. */
+    public static final int MY_FIRED = 41;
+    public static final int OPP_FIRED = 42;
+    /** Extra cards the round's winner took, over the one they beat. */
+    public static final int SPOILS = 43;
+    /** 1 when the round's loser kept the card they lost with. */
+    public static final int KEPT = 44;
+    /** The rules in force: 1 for card abilities, plus 2 for battle items. */
+    public static final int ABILITIES = 45;
+    /** The item you have used on the NEXT round while this one is still on screen. */
+    public static final int MY_NEXT_ARMED = 46;
+    public static final int HEADER = 47;
 
     /** At most this many recent rounds travel in the history tail. */
     public static final int HISTORY_CAP = 24;

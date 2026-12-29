@@ -196,6 +196,11 @@ public class MobCardItem extends Item {
                     net.minecraft.network.chat.Style.EMPTY.withColor(
                             net.minecraft.network.chat.TextColor.fromRgb(card.category().accent() & 0xFFFFFF))));
         }
+        com.jrpetty.mobtrumps.game.Ability ability = com.jrpetty.mobtrumps.game.Ability.of(card);
+        if (ability != null) {
+            tooltip.add(Component.literal(ability.label + ": ").withStyle(ChatFormatting.YELLOW)
+                    .append(Component.literal(ability.text).withStyle(ChatFormatting.GRAY)));
+        }
         boolean foil = isFoilCard(stack);
         // a holographic card shows its boosted stats; +N marks the lift
         MobCard shown = foil ? card.foilVersion() : card;

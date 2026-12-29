@@ -1,6 +1,7 @@
 package com.jrpetty.mobtrumps;
 
 import com.jrpetty.mobtrumps.game.Battle;
+import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.Difficulty;
 import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
@@ -30,8 +31,12 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class TableBattleManager {
 
-    /** How long the CPU appears to think before it plays its stat. */
-    static final long CPU_THINK_MS = 1_100L;
+    /**
+     * How long the CPU appears to think before it plays its stat. It is also
+     * the player's chance to answer with an item, so it is long enough to read
+     * their own card; Ready skips it.
+     */
+    static final long CPU_THINK_MS = 2_400L;
 
     private static final class Game {
         final Battle battle;
@@ -48,6 +53,8 @@ public final class TableBattleManager {
         /** When the current phase began, for the CPU's thinking time. */
         long phaseAt = System.currentTimeMillis();
         int xp;
+        /** The player has the rules open: the CPU waits for them. */
+        boolean held;
         Battle.RoundResult lastResult;
 
         Game(Battle battle, Difficulty difficulty, boolean useDeck, boolean ranked) {
@@ -94,11 +101,12 @@ public final class TableBattleManager {
         // otherwise a well-hunted deck of boosted cards walks every battle
         List<MobCard> cpuHand = MobCards.matchLevels(
                 MobCards.cpuDeck(hand.size(), rng, mine), levels, rng);
-        Battle battle = new Battle(hand, cpuHand, rng);
+        Battle battle = BattleRules.apply(new Battle(hand, cpuHand, rng));
         battle.setDifficulty(difficulty);
         Game game = new Game(battle, difficulty, useDeck, useDeck && deckOk);
         game.enter(battle.getTurn() == Battle.Side.CPU
                 ? BattleSyncPayload.CPU_PICK : BattleSyncPayload.PLAYER_PICK);
+        battle.cpuUseItem();
         GAMES.put(player.getUUID(), game);
         BattleCommands.shuffleSound(player);
         send(player, game);
@@ -133,6 +141,17 @@ public final class TableBattleManager {
                     advance(player, game);
                 }
             }
+            case BattleActionPayload.ITEM -> {
+                BattleItem used = BattleRules.use(game.battle, Battle.Side.PLAYER, statIdx);
+                if (used != null) {
+                    BattleRules.sound(player, used);
+                    send(player, game);
+                }
+            }
+            case BattleActionPayload.HOLD -> {
+                game.held = statIdx == 1;
+                game.phaseAt = System.currentTimeMillis();
+            }
             case BattleActionPayload.PLAY_AGAIN -> {
                 if (game.phase == BattleSyncPayload.FINISHED) {
                     start(player, game.difficulty, game.useDeck);
@@ -140,6 +159,7 @@ public final class TableBattleManager {
             }
             case BattleActionPayload.FORFEIT -> {
                 GAMES.remove(player.getUUID());
+                TableShow.hide(player);
                 sendClosed(player);
             }
             default -> {
@@ -155,7 +175,7 @@ public final class TableBattleManager {
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, Game> entry : GAMES.entrySet()) {
             Game game = entry.getValue();
-            if (game.phase != BattleSyncPayload.CPU_PICK || now - game.phaseAt < CPU_THINK_MS) {
+            if (game.held || game.phase != BattleSyncPayload.CPU_PICK || now - game.phaseAt < CPU_THINK_MS) {
                 continue;
             }
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
@@ -201,6 +221,7 @@ public final class TableBattleManager {
         } else {
             game.enter(game.battle.getTurn() == Battle.Side.CPU
                     ? BattleSyncPayload.CPU_PICK : BattleSyncPayload.PLAYER_PICK);
+            BattleRules.sound(player, game.battle.cpuUseItem());
         }
         send(player, game);
     }
@@ -223,6 +244,9 @@ public final class TableBattleManager {
                     : "A random deal: practice only — build a deck to play for keeps", "");
         }
         PacketDistributor.sendToPlayer(player, view.build());
+        TableShow.show(player, game.battle, reveal ? game.lastResult : null,
+                player.getGameProfile().getName(), "CPU",
+                game.phase == BattleSyncPayload.FINISHED ? game.battle.getWinner() : null);
     }
 
     private static void sendClosed(ServerPlayer player) {

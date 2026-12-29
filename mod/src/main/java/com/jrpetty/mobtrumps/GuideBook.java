@@ -82,6 +82,38 @@ public final class GuideBook {
             Every finished game pays §aexperience§r, win or lose.""",
 
             """
+            §l§6Abilities§r
+
+            Every set has one, named along the foot of its cards.
+
+            §2Herd§r +1 per other farm card, to +2
+            §2Instinct§r +3 on their pick
+            §2Supply§r a win lifts your next card +3
+            §2Slippery§r loses once, keeps the pick
+            §2Undying§r comes back once""",
+
+            """
+            §l§6More abilities§r
+
+            §2Ambush§r +2 on your own pick
+            §2Blink§r +1, and wins every tie
+            §2Scorch§r their card fights at -1
+            §2Raid§r a win takes their next card too
+            §2Dread§r the card it faces has no ability
+
+            Your cards' numbers already count what is certain.""",
+
+            """
+            §l§6Battle items§r
+
+            You each bring four. One use each, one a round, on keys §lQ W E R§r.
+
+            §6Spyglass§r see their card first
+            §6Ender Pearl§r swap to your next card
+            §6Totem§r keep the card if you lose
+            §6TNT§r the loser gives up their next card too""",
+
+            """
             §l§6The Rarity rule§r
 
             Five stats work how you'd expect: the §obigger§r number takes the round.
