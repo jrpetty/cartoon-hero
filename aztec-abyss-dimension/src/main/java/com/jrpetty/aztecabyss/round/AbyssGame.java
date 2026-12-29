@@ -70,10 +70,13 @@ public final class AbyssGame {
     private long bossSlamAt = 0L;
 
     // --- Special "fog" rounds (randomised, every 5-8 waves) ---
-    /** The next round number that will roll in as a fog round. */
+    /** The next round number that will fall under an omen. */
     private int nextFogRound = 0;
     /** True while the current round is a fog round. */
     private boolean fogRound = false;
+    /** The rule this round plays by, and the last one that did. */
+    private Omen omen = Omen.NONE;
+    private Omen lastOmen = Omen.NONE;
 
     // --- Easter-egg ritual state ---
     /** Braziers lit so far, in the order the player lit them. */
@@ -255,6 +258,23 @@ public final class AbyssGame {
 
     public void setNextFogRound(int v) {
         this.nextFogRound = v;
+    }
+
+    public Omen getOmen() {
+        return omen;
+    }
+
+    public void setOmen(Omen v) {
+        if (v != Omen.NONE) {
+            this.lastOmen = v;
+        }
+        this.omen = v;
+        this.fogRound = v == Omen.FOG;
+    }
+
+    /** The last omen that fell, whether or not it is still up. */
+    public Omen getLastOmen() {
+        return lastOmen;
     }
 
     public boolean isFogRound() {

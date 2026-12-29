@@ -19,6 +19,8 @@ public final class ClientAbyssState {
     private static volatile int playersTotal = 0;
     private static volatile int myKills = 0;
     private static volatile int mapOrdinal = -1;
+    private static volatile boolean bossRound = false;
+    private static volatile com.jrpetty.aztecabyss.round.Omen omen = com.jrpetty.aztecabyss.round.Omen.NONE;
     /**
      * The most enemies this round has had left at once - its size, as far as
      * the client can tell - so the HUD can show how much of the wave is down.
@@ -48,6 +50,9 @@ public final class ClientAbyssState {
         inRun = payload.inRun();
         round = payload.round();
         fogRound = payload.fogRound();
+        bossRound = payload.inRun() && payload.boss();
+        omen = payload.inRun() ? com.jrpetty.aztecabyss.round.Omen.byId(payload.omen())
+                : com.jrpetty.aztecabyss.round.Omen.NONE;
         enemiesRemaining = payload.enemiesRemaining();
         playersUp = payload.playersUp();
         playersTotal = payload.playersTotal();
@@ -171,6 +176,16 @@ public final class ClientAbyssState {
 
     public static boolean isFogRound() {
         return inRun && fogRound;
+    }
+
+    /** A boss is up right now. */
+    public static boolean isBossRound() {
+        return bossRound;
+    }
+
+    /** The rule this round is playing by, or NONE. */
+    public static com.jrpetty.aztecabyss.round.Omen getOmen() {
+        return omen;
     }
 
     public static int getEnemiesRemaining() {

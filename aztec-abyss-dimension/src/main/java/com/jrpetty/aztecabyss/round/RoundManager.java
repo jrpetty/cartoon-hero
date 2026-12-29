@@ -1,8 +1,10 @@
 package com.jrpetty.aztecabyss.round;
 
 import com.jrpetty.aztecabyss.AztecAbyssConstants;
+import com.jrpetty.aztecabyss.blessing.Blessings;
 import com.jrpetty.aztecabyss.config.AbyssConfig;
 import com.jrpetty.aztecabyss.dimension.AbyssTeleporter;
+import com.jrpetty.aztecabyss.network.CuePayload;
 import com.jrpetty.aztecabyss.network.ModNetworking;
 import com.jrpetty.aztecabyss.registry.ModAttachments;
 import com.jrpetty.aztecabyss.registry.ModSounds;
@@ -139,7 +141,7 @@ public final class RoundManager {
             }
             game.setPhase(AbyssGame.Phase.BETWEEN_ROUNDS);
             game.setRound(0);
-            game.setNextFogRound(rollNextFogRound(0)); // first mist rolls in around round 5-8
+            game.setNextFogRound(3); // the first omen falls once the opening rounds have taught the arena
             game.setPhaseChangedAt(player.level().getGameTime());
         }
         game.addParticipant(player.getUUID());
@@ -164,6 +166,9 @@ public final class RoundManager {
                 coop ? "§8You join the hunt. Round " + Math.max(1, game.getRound()) + "."
                      : "§8Survive the horde. Round 20 is nearly impossible.");
         player.level().playSound(null, player.blockPosition(), ModSounds.AMBIENT_DREAD.get(), SoundSource.HOSTILE, 0.7F, 0.8F);
+        if (AbyssConfig.ENABLE_BLESSINGS.get()) {
+            Blessings.begin(player);
+        }
     }
 
     private static void giveLoadout(ServerPlayer player) {
@@ -220,6 +225,12 @@ public final class RoundManager {
         if (now % 10L == 0L) {
             broadcastHud(level); // refresh the live HUD ~twice a second
         }
+        for (ServerPlayer p : present) {
+            if (!p.getData(ModAttachments.RUN_STATE).isDowned()) {
+                Blessings.tick(level, p, game.getRound());
+            }
+        }
+        tickBursts(level, present);
         // One arena-wide entity sweep drives both retargeting and the stuck check,
         // instead of two overlapping queries on different cadences.
         if (now % 40L == 0L) {
@@ -243,6 +254,14 @@ public final class RoundManager {
                 long delay = game.getRound() == 0
                         ? AbyssConfig.FIRST_ROUND_DELAY_TICKS.get()
                         : breatherTicks(game.getRound());
+                // The gods are given time to be answered, and once they have been
+                // there is always a breath left before the drums.
+                for (ServerPlayer p : present) {
+                    if (Blessings.choosing(p)) {
+                        holding = true;
+                        game.setPhaseChangedAt(Math.max(game.getPhaseChangedAt(), now - delay + 60));
+                    }
+                }
                 if (!holding && now - game.getPhaseChangedAt() >= delay) {
                     startRound(level, game.getRound() + 1);
                 }
@@ -319,14 +338,21 @@ public final class RoundManager {
         game.setBossId(null);
         game.setBossHealthFraction(0f);
 
-        // Special fog round: randomised, never on a boss round. Reschedule the next.
-        boolean fogRound = !bossRound && round > 0 && round == game.getNextFogRound();
-        game.setFogRound(fogRound);
-        if (fogRound || round >= game.getNextFogRound()) {
-            game.setNextFogRound(rollNextFogRound(round));
+        // An omen every two to four rounds, never on a boss's: one rule at a time.
+        Omen omen = !bossRound && round >= game.getNextFogRound() ? Omen.roll(RNG, round, game.getLastOmen()) : Omen.NONE;
+        startRoundUnder(level, round, bossRound, omen);
+    }
+
+    /** The rest of a round's beginning, once it is settled what kind of round it is. */
+    private static void startRoundUnder(ServerLevel level, int round, boolean bossRound, Omen omen) {
+        game.setOmen(omen);
+        boolean fogRound = game.isFogRound();
+        if (omen != Omen.NONE) {
+            game.setNextFogRound(round + 2 + RNG.nextInt(3));
         }
 
-        int fullWave = waveSize(round, Math.max(1, game.getParticipants().size()));
+        int fullWave = Math.max(3, (int) Math.round(omen.countFactor()
+                * waveSize(round, Math.max(1, game.getParticipants().size()))));
         // On a boss round the Warden is the objective; the wave is trimmed to a
         // pressure of adds (the boss summons more as the fight drags on).
         game.setKillsNeededThisRound(bossRound ? Math.max(4, fullWave / 3) : fullWave);
@@ -337,19 +363,26 @@ public final class RoundManager {
         int max = AbyssConfig.MAX_ROUND.get();
         for (ServerPlayer p : participantPlayers(level)) {
             p.getData(ModAttachments.RUN_STATE).recordRound(round);
-            if (fogRound) {
-                title(p, "§7§lA CREEPING FOG ROLLS IN", "§8They'll be on you before you see them.");
-                level.playSound(null, p.blockPosition(), ModSounds.AMBIENT_DREAD.get(), SoundSource.HOSTILE, 1.0F, 0.5F);
+            if (omen != Omen.NONE) {
+                titleCard(p, Component.literal(omen.title()).withStyle(st -> st.withColor(omen.colour() & 0xFFFFFF).withBold(true)),
+                        Component.literal("§7Round " + round + " §8- §f" + omen.line()));
+                p.playNotifySound(ModSounds.OMEN.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+                if (omen == Omen.BLOOD_MOON || omen == Omen.TITANS) {
+                    p.playNotifySound(ModSounds.DEATH_WHISTLE.get(), SoundSource.HOSTILE, 0.5F, 0.85F);
+                }
             } else {
                 title(p, "§4§lROUND " + round, round == max
                         ? "§c§lFINAL ROUND - GOOD LUCK"
                         : "§7" + game.getKillsNeededThisRound() + " incoming");
             }
-            level.playSound(null, p.blockPosition(), ModSounds.ROUND_START.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+            p.playNotifySound(ModSounds.ROUND_START.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
         }
         broadcastHud(level);
         for (ServerBossEvent bar : BOSS_BARS.values()) {
-            bar.setName(Component.literal("§6✦ §fRound " + round + " §7— " + game.getMap().title()));
+            bar.setName(omen == Omen.NONE
+                    ? Component.literal("§6✦ §fRound " + round + " §7— " + game.getMap().title())
+                    : Component.literal("Round " + round + " — " + omen.title())
+                            .withStyle(st -> st.withColor(omen.colour() & 0xFFFFFF)));
             bar.setColor(round >= 15 ? BossEvent.BossBarColor.RED : round >= 8 ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.WHITE);
             bar.setProgress(0.0F);
             bar.setDarkenScreen(false);
@@ -372,9 +405,18 @@ public final class RoundManager {
         return round == 10 || round == AbyssConfig.MAX_ROUND.get();
     }
 
-    /** Next fog round: a randomised 5-8 waves after {@code fromRound}. */
-    private static int rollNextFogRound(int fromRound) {
-        return fromRound + 5 + RNG.nextInt(4); // +5..+8
+    /**
+     * Starts a given round at once, under a given omen, sweeping away whatever
+     * was being fought. For the client tour, which has to be able to stand in
+     * front of a boss without playing ten rounds first.
+     */
+    public static void jumpTo(ServerLevel level, int round, Omen omen) {
+        clearWaveMobs(level);
+        game.setAliveZombies(0);
+        startRound(level, round);
+        if (omen != Omen.NONE && !game.isBossRound()) {
+            startRoundUnder(level, round, false, omen);
+        }
     }
 
     private static void spawnQueued(ServerLevel level, List<ServerPlayer> present) {
@@ -429,6 +471,7 @@ public final class RoundManager {
         // for it - these are the ones that punish you for not watching the Heart.
         int role = rollRole(round);
         applyRole(level, mob, role, present);
+        applyOmen(mob);
 
         if (role != ROLE_BREAKER) {
             // Breakers never look at players; everything else opens on the nearest.
@@ -438,6 +481,108 @@ public final class RoundManager {
             }
         }
         return level.addFreshEntity(mob);
+    }
+
+    /** What the round's omen makes of one of its mobs. Last, so it bends everything before it. */
+    private static void applyOmen(Mob mob) {
+        double health = 1.0;
+        double damage = 1.0;
+        double speed = 1.0;
+        double size = 1.0;
+        switch (game.getOmen()) {
+            case SWARM -> {
+                health = 0.5;
+                damage = 0.8;
+                speed = 1.18;
+                size = 0.70;
+            }
+            case TITANS -> {
+                health = 2.6;
+                damage = 1.35;
+                speed = 0.92;
+                size = 1.62;
+                setAttribute(mob, Attributes.KNOCKBACK_RESISTANCE, 0.75);
+            }
+            case VOLATILE -> {
+                mob.getPersistentData().putBoolean("aztecabyss_volatile", true);
+                // Only here for its colour: a slow orange swirl on everything that will go off.
+                mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, false, true));
+            }
+            case BLOOD_MOON -> {
+                damage = 1.25;
+                speed = 1.08;
+            }
+            case TOTALITY -> damage = 1.25;
+            default -> {
+                return;
+            }
+        }
+        scaleAttribute(mob, Attributes.MAX_HEALTH, health);
+        scaleAttribute(mob, Attributes.ATTACK_DAMAGE, damage);
+        scaleAttribute(mob, Attributes.MOVEMENT_SPEED, speed);
+        scaleAttribute(mob, Attributes.SCALE, size);
+        mob.setHealth(mob.getMaxHealth());
+    }
+
+    /** What a hunter's blow is multiplied by under the round's omen. */
+    public static float hunterDamageFactor() {
+        return game.getOmen() == Omen.TOTALITY ? 1.25F : 1.0F;
+    }
+
+    /** A body about to go off: where, when, and on whose account. */
+    private record Burst(double x, double y, double z, long at, UUID killer) {
+    }
+
+    private static final List<Burst> BURSTS = new ArrayList<>();
+
+    /** Something of the horde died, and the omen may have an opinion about that. */
+    public static void onHordeDeath(ServerLevel level, Mob mob, ServerPlayer killer) {
+        if (game.getOmen() == Omen.BLOOD_MOON && killer != null) {
+            killer.heal(1.0F);
+        }
+        if (mob.getPersistentData().getBoolean("aztecabyss_volatile")) {
+            // A beat late, and never nested: a packed gate goes off as a ripple
+            // and not as one call inside another a hundred deep.
+            BURSTS.add(new Burst(mob.getX(), mob.getY(), mob.getZ(), level.getGameTime() + 7,
+                    killer == null ? null : killer.getUUID()));
+        }
+    }
+
+    private static void tickBursts(ServerLevel level, List<ServerPlayer> present) {
+        if (BURSTS.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        List<Burst> due = new ArrayList<>();
+        BURSTS.removeIf(b -> {
+            if (now >= b.at) {
+                due.add(b);
+                return true;
+            }
+            level.sendParticles(ParticleTypes.SMALL_FLAME, b.x, b.y + 0.5, b.z, 4, 0.25, 0.3, 0.25, 0.02);
+            return false;
+        });
+        for (Burst b : due) {
+            level.sendParticles(ParticleTypes.EXPLOSION, b.x, b.y + 0.6, b.z, 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.LAVA, b.x, b.y + 0.5, b.z, 8, 0.4, 0.3, 0.4, 0);
+            level.playSound(null, b.x, b.y, b.z, ModSounds.SLAM.get(), SoundSource.HOSTILE, 0.55F, 1.55F);
+            ServerPlayer killer = b.killer == null ? null : level.getServer().getPlayerList().getPlayer(b.killer);
+            for (ServerPlayer p : present) {
+                if (p.distanceToSqr(b.x, b.y, b.z) <= 2.8 * 2.8 && !p.getData(ModAttachments.RUN_STATE).isDowned()) {
+                    p.hurt(level.damageSources().explosion(null, null), 4.0F + game.getRound() * 0.25F);
+                }
+            }
+            for (Mob m : level.getEntitiesOfClass(Mob.class,
+                    new net.minecraft.world.phys.AABB(b.x - 3.4, b.y - 2, b.z - 3.4, b.x + 3.4, b.y + 3, b.z + 3.4),
+                    m -> m.isAlive() && Blessings.isHorde(m))) {
+                float dmg = 10.0F + game.getRound() * 2.0F;
+                if (killer != null) {
+                    Blessings.echo(killer, m, dmg);
+                } else {
+                    m.hurt(level.damageSources().magic(), dmg);
+                }
+            }
+        }
     }
 
     /** How far a gate has to be from everybody before it may open on them. */
@@ -865,8 +1010,10 @@ public final class RoundManager {
         // - the north gate - which would quietly hand the Warden to the barricade
         // logic. Say "loose in the arena" out loud.
         boss.getPersistentData().putInt("aztecabyss_gate_index", -1);
-        // Always trackable - the boss is huge and the arena is dark.
-        boss.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, false, false));
+        // The team is how a client knows this is not somebody's ravager: it is
+        // the mark the renderer draws the boss's own body by.
+        tintOutline(level, boss, "aztecabyss_boss", finale ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GOLD);
+        boss.setSilent(false);
         level.addFreshEntity(boss);
 
         // Emergence spectacle: a pillar of light, a ground-crack burst, and an ember plume.
@@ -887,28 +1034,34 @@ public final class RoundManager {
         game.setBossSlamAt(0L);
         game.setBossHealthFraction(1.0f);
         game.setLastBossAbilityAt(level.getGameTime());
+        HAZARDS.clear();
+        nextBossMove = level.getGameTime() + 140;
+        leapLandsBy = 0L;
+        CombatFeed.cue(level, CuePayload.BOSS_ARRIVES, boss.getId(), bx, by, bz, 1.0F, 70);
 
         String name = finale ? "THE DEVOURER" : "THE OBSIDIAN WARLORD";
-        String flavor = finale ? "§cThe Warden claws its way out of the dark..."
+        String flavor = finale ? "§bMictlantecuhtli has come to collect."
                 : game.getMap() == com.jrpetty.aztecabyss.worldgen.ArenaMap.BRIDGE
                         ? "§cSomething huge comes thundering down the bridge..."
-                        : "§cA hulking brute charges from the temple steps...";
+                        : "§cA jaguar knight comes down from the temple steps...";
         for (ServerPlayer p : present) {
             title(p, "§4§l⚔ " + name, flavor);
             bossSound(level, p.blockPosition(),
                     finale ? SoundEvents.WARDEN_EMERGE : SoundEvents.RAVAGER_ROAR, 1.0F, finale ? 1.0F : 0.8F);
-            level.playSound(null, p.blockPosition(), ModSounds.AMBIENT_DREAD.get(), SoundSource.HOSTILE, 1.0F, 0.5F);
+            p.playNotifySound(ModSounds.DEATH_WHISTLE.get(), SoundSource.HOSTILE, 1.0F, finale ? 0.80F : 1.0F);
             if (finale) {
-                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 120, 0, false, false));
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, false, false));
             }
         }
         for (ServerBossEvent bar : BOSS_BARS.values()) {
             bar.setName(Component.literal("§4⚔ " + name));
             bar.setColor(BossEvent.BossBarColor.RED);
             bar.setProgress(1.0F);
-            bar.setDarkenScreen(finale); // only the Warden blacks out the sky
-            bar.setCreateWorldFog(true);
-            bar.setPlayBossMusic(true);
+            // No darkened screen, no boss fog, no End music: the arena has a sky
+            // and a score of its own for this now, and those would cover both.
+            bar.setDarkenScreen(false);
+            bar.setCreateWorldFog(false);
+            bar.setPlayBossMusic(false);
         }
     }
 
@@ -930,6 +1083,19 @@ public final class RoundManager {
             enrageBoss(level, boss, present);
         }
         boolean enraged = game.isBossEnraged();
+        if (level.getGameTime() % 20L == 0L) {
+            // Outlined only when it is a long way from everybody. Up close it is
+            // four blocks tall and on fire, and an outline just draws over it.
+            double nearest = Double.MAX_VALUE;
+            for (ServerPlayer p : present) {
+                nearest = Math.min(nearest, p.distanceToSqr(boss));
+            }
+            if (nearest > 38.0 * 38.0) {
+                boss.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false));
+            }
+        }
+        tickHazards(level, present, boss);
+        tickBossMoves(level, boss, present, enraged);
 
         // Keep the Warden locked onto a standing hunter so it never idles.
         if (boss instanceof Mob m && level.getGameTime() % 20L == 0L) {
@@ -949,10 +1115,10 @@ public final class RoundManager {
         int abilityCd = enraged ? 70 : 120; // roughly every 3.5s / 6s
         if (now - game.getLastBossAbilityAt() >= abilityCd) {
             game.setLastBossAbilityAt(now);
+            if (game.getBossSlamAt() == 0L && leapLandsBy == 0L) {
+                CombatFeed.cue(level, CuePayload.BOSS_ROAR, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.35F, 34);
+            }
             for (ServerPlayer p : present) {
-                if (finale) {
-                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false));
-                }
                 bossSound(level, p.blockPosition(),
                         finale ? SoundEvents.WARDEN_ROAR : SoundEvents.RAVAGER_ROAR, 0.9F, finale ? 1.0F : 0.85F);
             }
@@ -969,7 +1135,7 @@ public final class RoundManager {
         long slamAt = game.getBossSlamAt();
         if (slamAt == 0L) {
             int slamInterval = enraged ? 90 : 130;
-            if (now % slamInterval == 0L) {
+            if (leapLandsBy == 0L && now % slamInterval == 0L) {
                 beginGroundSlam(level, boss, present, now + SLAM_WINDUP_TICKS);
             }
         } else {
@@ -987,10 +1153,12 @@ public final class RoundManager {
     /** Starts the slam wind-up: a loud charge and a warning to anyone in the blast ring. */
     private static void beginGroundSlam(ServerLevel level, LivingEntity boss, List<ServerPlayer> present, long landAt) {
         game.setBossSlamAt(landAt);
+        CombatFeed.cue(level, CuePayload.BOSS_WINDUP, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.0F,
+                SLAM_WINDUP_TICKS);
         boolean finale = isFinaleBoss();
         bossSound(level, boss.blockPosition(),
                 finale ? SoundEvents.WARDEN_SONIC_CHARGE : SoundEvents.RAVAGER_ROAR, 1.2F, finale ? 0.9F : 0.7F);
-        String who = finale ? "The Warden rears back" : "The Warlord raises its fists";
+        String who = finale ? "The Devourer reaches up" : "The Warlord raises its blade";
         for (ServerPlayer p : present) {
             if (p.distanceToSqr(boss) <= SLAM_RADIUS * SLAM_RADIUS
                     && !p.getData(ModAttachments.RUN_STATE).isDowned()) {
@@ -1005,32 +1173,167 @@ public final class RoundManager {
             return;
         }
         boolean finale = isFinaleBoss();
-        int points = 28;
+        float k = 1.0F - Math.max(0L, game.getBossSlamAt() - level.getGameTime()) / (float) SLAM_WINDUP_TICKS;
+        ring(level, boss.getX(), boss.getY(), boss.getZ(), SLAM_RADIUS, k,
+                finale ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
+    }
+
+    /**
+     * A danger ring on the ground, and a second one closing on it from the
+     * middle: where, and how long you have. The two meet as it lands.
+     */
+    private static void ring(ServerLevel level, double x, double y, double z, double radius, float k,
+                             net.minecraft.core.particles.ParticleOptions what) {
+        int points = (int) (radius * 6);
         for (int i = 0; i < points; i++) {
-            double a = (Math.PI * 2.0 * i) / points;
-            double x = boss.getX() + Math.cos(a) * SLAM_RADIUS;
-            double z = boss.getZ() + Math.sin(a) * SLAM_RADIUS;
-            level.sendParticles(finale ? ParticleTypes.SCULK_CHARGE_POP : ParticleTypes.CRIT,
-                    x, boss.getY() + 0.15, z, 1, 0.0, 0.0, 0.0, 0.0);
+            double a = Math.PI * 2.0 * i / points;
+            level.sendParticles(what, x + Math.cos(a) * radius, y + 0.12, z + Math.sin(a) * radius, 0, 0, 0.02, 0, 1);
+            if (i % 2 == 0) {
+                double r = radius * k;
+                level.sendParticles(what, x + Math.cos(a) * r, y + 0.10, z + Math.sin(a) * r, 0, 0, 0.0, 0, 1);
+            }
         }
-        if (finale) {
-            level.sendParticles(ParticleTypes.SONIC_BOOM, boss.getX(), boss.getY() + 1.2, boss.getZ(), 1, 0, 0, 0, 0);
+    }
+
+    // ------------------------------------------------------------------
+    // The bosses' own moves
+    // ------------------------------------------------------------------
+
+    /** A patch of ground that is about to be a bad place to stand. */
+    private record Hazard(double x, double y, double z, double radius, long from, long at, float damage) {
+    }
+
+    private static final List<Hazard> HAZARDS = new ArrayList<>();
+    private static long nextBossMove = 0L;
+    /** Game time by which the Warlord's leap must have come down; 0 when it is on its feet. */
+    private static long leapLandsBy = 0L;
+    private static long leapStarted = 0L;
+
+    /**
+     * The move that makes each boss itself, on its own clock between slams.
+     *
+     * <p>The Warlord will not be kited: stand off from it and it leaves the
+     * ground and lands on where you were. The Devourer does not need to reach
+     * you at all: it calls the dead up through the floor under every hunter at
+     * once. Both show exactly where and give a second and a half to not be there.
+     */
+    private static void tickBossMoves(ServerLevel level, LivingEntity boss, List<ServerPlayer> present, boolean enraged) {
+        long now = level.getGameTime();
+        if (leapLandsBy > 0L) {
+            boolean down = boss.onGround() && now - leapStarted > 8;
+            if (down || now >= leapLandsBy) {
+                leapLandsBy = 0L;
+                nextBossMove = now + (enraged ? 110 : 180);
+                groundSlam(level, boss, present);
+            }
+            return;
         }
+        if (now < nextBossMove || game.getBossSlamAt() != 0L) {
+            return;
+        }
+        if (isFinaleBoss()) {
+            nextBossMove = now + (enraged ? 95 : 150);
+            CombatFeed.cue(level, CuePayload.BOSS_CAST, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.2F, 40);
+            level.playSound(null, boss.blockPosition(), ModSounds.AMBIENT_DREAD.get(), SoundSource.HOSTILE, 1.4F, 1.25F);
+            float dmg = 6.0F + game.getRound() * 0.35F;
+            for (ServerPlayer p : present) {
+                if (p.getData(ModAttachments.RUN_STATE).isDowned()) {
+                    continue;
+                }
+                HAZARDS.add(new Hazard(p.getX(), p.getY(), p.getZ(), 2.8, now, now + 30, dmg));
+                int more = enraged ? 5 : 3;
+                for (int i = 0; i < more; i++) {
+                    // The rest go down around them, late enough that a panicked
+                    // step out of the first can be a step into another.
+                    double a = RNG.nextDouble() * Math.PI * 2;
+                    double r = 3.5 + RNG.nextDouble() * 4.0;
+                    HAZARDS.add(new Hazard(p.getX() + Math.cos(a) * r, p.getY(), p.getZ() + Math.sin(a) * r,
+                            2.4, now, now + 38 + i * 7, dmg));
+                }
+                actionBar(p, "§b§l⚠ §bThe dead are under you — move!");
+            }
+            return;
+        }
+        ServerPlayer target = null;
+        double best = Double.MAX_VALUE;
+        for (ServerPlayer p : present) {
+            double d = p.distanceToSqr(boss);
+            if (!p.getData(ModAttachments.RUN_STATE).isDowned() && d > 8.0 * 8.0 && d < 34.0 * 34.0 && d < best) {
+                best = d;
+                target = p;
+            }
+        }
+        if (target == null || !boss.onGround()) {
+            return;
+        }
+        double dx = target.getX() - boss.getX();
+        double dz = target.getZ() - boss.getZ();
+        // Air drag eats a mob's sideways speed at nine per cent a tick, so over
+        // the two dozen ticks this arc lasts it covers just under ten times the
+        // speed it left with.
+        boss.setDeltaMovement(dx / 9.7, 1.02, dz / 9.7);
+        boss.hasImpulse = true;
+        boss.hurtMarked = true;
+        leapStarted = now;
+        leapLandsBy = now + 50;
+        HAZARDS.add(new Hazard(target.getX(), target.getY(), target.getZ(), SLAM_RADIUS, now, now + 26, 0.0F));
+        CombatFeed.cue(level, CuePayload.BOSS_LEAP, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.45F, 26);
+        CombatFeed.cue(level, CuePayload.BOSS_WINDUP, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.0F, 28);
+        bossSound(level, boss.blockPosition(), SoundEvents.RAVAGER_ROAR, 1.4F, 0.65F);
+        level.sendParticles(ParticleTypes.EXPLOSION, boss.getX(), boss.getY() + 0.2, boss.getZ(), 4, 1.2, 0.1, 1.2, 0.0);
+        actionBar(target, "§c§l⚠ §cThe Warlord is in the air — get out from under it!");
+    }
+
+    private static void tickHazards(ServerLevel level, List<ServerPlayer> present, LivingEntity boss) {
+        if (HAZARDS.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        boolean finale = isFinaleBoss();
+        HAZARDS.removeIf(h -> {
+            if (now < h.at) {
+                if (now % 3L == 0L) {
+                    ring(level, h.x, h.y, h.z, h.radius, (now - h.from) / (float) (h.at - h.from),
+                            finale ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
+                }
+                return false;
+            }
+            if (h.damage > 0) {
+                for (int dy = 0; dy < 9; dy++) {
+                    double r = h.radius * (0.55 - dy * 0.045);
+                    level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, h.x, h.y + dy * 0.65, h.z, 9, r, 0.2, r, 0.03);
+                }
+                level.sendParticles(ParticleTypes.SCULK_SOUL, h.x, h.y + 0.6, h.z, 14, h.radius * 0.4, 0.8, h.radius * 0.4, 0.06);
+                level.playSound(null, h.x, h.y, h.z, ModSounds.SLAM.get(), SoundSource.HOSTILE, 0.7F, 1.3F);
+                CombatFeed.cue(level, CuePayload.BURST, boss.getId(), h.x, h.y, h.z, 0.30F, 8);
+                for (ServerPlayer p : present) {
+                    if (!p.getData(ModAttachments.RUN_STATE).isDowned() && Math.abs(p.getY() - h.y) < 4.0
+                            && (p.getX() - h.x) * (p.getX() - h.x) + (p.getZ() - h.z) * (p.getZ() - h.z) <= h.radius * h.radius) {
+                        p.hurt(boss.damageSources().mobAttack(boss), h.damage);
+                        p.setDeltaMovement(p.getDeltaMovement().x, 0.62, p.getDeltaMovement().z);
+                        p.hurtMarked = true;
+                    }
+                }
+            }
+            return true;
+        });
     }
 
     private static void enrageBoss(ServerLevel level, LivingEntity boss, List<ServerPlayer> present) {
         game.setBossEnraged(true);
         boolean finale = isFinaleBoss();
+        CombatFeed.cue(level, CuePayload.BOSS_ENRAGE, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 0.9F, 50);
+        level.playSound(null, boss.blockPosition(), ModSounds.DEATH_WHISTLE.get(), SoundSource.HOSTILE, 1.6F, 0.9F);
         boss.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Integer.MAX_VALUE, 1, false, false));
         boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, Integer.MAX_VALUE, 1, false, false));
-        String who = finale ? "THE WARDEN ENRAGES" : "THE WARLORD ENRAGES";
+        String who = finale ? "THE DEVOURER ENRAGES" : "THE WARLORD ENRAGES";
         for (ServerPlayer p : present) {
             title(p, "§4§l" + who, "§cIt will not stop now.");
             bossSound(level, p.blockPosition(),
                     finale ? SoundEvents.WARDEN_ANGRY : SoundEvents.RAVAGER_ROAR, 1.2F, finale ? 0.8F : 0.6F);
         }
         for (ServerBossEvent bar : BOSS_BARS.values()) {
-            bar.setName(Component.literal(finale ? "§4§l⚔ ENRAGED WARDEN" : "§4§l⚔ ENRAGED WARLORD"));
+            bar.setName(Component.literal(finale ? "§4§l⚔ THE DEVOURER §c- ENRAGED" : "§4§l⚔ THE OBSIDIAN WARLORD §c- ENRAGED"));
         }
     }
 
@@ -1058,19 +1361,20 @@ public final class RoundManager {
             p.connection.send(new ClientboundSetEntityMotionPacket(p));
         }
         boolean finale = isFinaleBoss();
-        if (finale) {
-            level.sendParticles(ParticleTypes.SONIC_BOOM, boss.getX(), boss.getY() + 1.2, boss.getZ(), 1, 0, 0, 0, 0);
-        }
+        CombatFeed.cue(level, CuePayload.BOSS_SLAM, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), 1.0F, 26);
         level.sendParticles(ParticleTypes.EXPLOSION, boss.getX(), boss.getY() + 0.2, boss.getZ(), 8, 2.5, 0.2, 2.5, 0.0);
-        // Split rather than ternary: GENERIC_EXPLODE and the Warden sound resolve to
-        // different arg types, which breaks a shared conditional expression.
-        if (finale) {
-            level.playSound(null, boss.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.2F, 0.8F);
-        } else {
-            // GENERIC_EXPLODE is a Holder.Reference here (unlike the SoundEvent-typed
-            // Warden/Ravager constants), so unwrap it to the SoundEvent.
-            level.playSound(null, boss.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.2F, 0.8F);
+        // A wave of dust running outward along the floor, past the ring that was drawn.
+        net.minecraft.core.BlockPos under = boss.blockPosition().below();
+        var ground = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(under));
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2 * i / 48;
+            double r = 1.5 + (i % 3) * 1.8;
+            level.sendParticles(ground, boss.getX() + Math.cos(a) * r, boss.getY() + 0.2, boss.getZ() + Math.sin(a) * r,
+                    4, 0.3, 0.15, 0.3, 0.25);
+            level.sendParticles(finale ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, boss.getX(), boss.getY() + 0.3,
+                    boss.getZ(), 0, Math.cos(a), 0.06, Math.sin(a), 0.42);
         }
+        level.playSound(null, boss.blockPosition(), ModSounds.SLAM.get(), SoundSource.HOSTILE, 2.0F, finale ? 0.80F : 0.92F);
     }
 
     /** The boss died: end the spectacle, reward the arena, let the round clear. */
@@ -1080,6 +1384,9 @@ public final class RoundManager {
         }
         game.setBossActive(false);
         game.setBossHealthFraction(0f);
+        HAZARDS.clear();
+        leapLandsBy = 0L;
+        CombatFeed.cue(level, CuePayload.BOSS_FALLS, -1, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.0F, 40);
         if (killer != null) {
             RunState rs = killer.getData(ModAttachments.RUN_STATE);
             rs.addKill();
@@ -1088,10 +1395,11 @@ public final class RoundManager {
 
         boolean finale = game.getRound() >= AbyssConfig.MAX_ROUND.get();
         for (ServerPlayer p : participantPlayers(level)) {
-            title(p, finale ? "§6§l⚔ THE WARDEN FALLS" : "§6§l⚔ THE WARLORD FALLS",
-                    finale ? "§eThe Abyss is conquered." : "§eThe brute crumbles. Press on.");
+            title(p, finale ? "§6§l⚔ THE DEVOURER FALLS" : "§6§l⚔ THE WARLORD FALLS",
+                    finale ? "§eThe Abyss is conquered." : "§eThe knight crumbles. Press on.");
             bossSound(level, p.blockPosition(),
                     finale ? SoundEvents.WARDEN_DEATH : SoundEvents.RAVAGER_DEATH, 1.0F, 1.0F);
+            p.playNotifySound(ModSounds.BLESSING_LEGEND.get(), SoundSource.PLAYERS, 1.0F, 0.75F);
             p.removeEffect(MobEffects.DARKNESS);
         }
         for (ServerBossEvent bar : BOSS_BARS.values()) {
@@ -1141,10 +1449,18 @@ public final class RoundManager {
             endGame(level, true);
             return;
         }
+        boolean underOmen = game.getOmen() != Omen.NONE;
+        boolean overBoss = game.isBossRound();
         game.setPhase(AbyssGame.Phase.BETWEEN_ROUNDS);
         game.setPhaseChangedAt(level.getGameTime());
-        game.setFogRound(false); // mist clears in the breather
+        game.setOmen(Omen.NONE); // whatever it was, it lifts in the breather
         broadcastHud(level);
+        for (ServerPlayer p : participantPlayers(level)) {
+            if (!p.getData(ModAttachments.RUN_STATE).isDowned()) {
+                Blessings.onRoundCleared(p);
+            }
+            Blessings.offer(p, underOmen, overBoss);
+        }
 
         // Every fifth cleared round drops a randomised supply cache to keep long runs going.
         if (game.getRound() % 5 == 0) {
@@ -1156,8 +1472,9 @@ public final class RoundManager {
             setExtractionGlyph(level, true);
         }
         for (ServerPlayer p : participantPlayers(level)) {
-            title(p, "§a§lROUND " + game.getRound() + " CLEARED", "§7Next wave incoming...");
-            level.playSound(null, p.blockPosition(), ModSounds.ROUND_CLEAR.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+            title(p, "§a§lROUND " + game.getRound() + " CLEARED", Blessings.choosing(p)
+                    ? "§7The gods have noticed." : "§7Next wave incoming...");
+            p.playNotifySound(ModSounds.ROUND_CLEAR.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
             if (canExtract) {
                 // Measured from where each player actually stands. It used to
                 // say "to the south" to everybody, which was true for nobody on
@@ -1787,12 +2104,12 @@ public final class RoundManager {
             stamp = stamp * 8191L + up;
             stamp = stamp * 8191L + total;
             stamp = stamp * 8191L + myKills;
-            stamp = stamp * 2L + (game.isFogRound() ? 1L : 0L);
+            stamp = stamp * 32L + game.getOmen().ordinal() * 2L + (game.isBossActive() ? 1L : 0L);
             Long last = LAST_HUD_STAMP.get(p.getUUID());
             if (last == null || last != stamp) {
                 LAST_HUD_STAMP.put(p.getUUID(), stamp);
                 ModNetworking.sendHud(p, game.getRound(), game.isFogRound(), enemies, up, total, myKills,
-                        game.getMap());
+                        game.getMap(), game.isBossRound() && game.isBossActive(), game.getOmen());
             }
 
             // Squad panel only matters in co-op - skip the whole build solo.
@@ -2245,6 +2562,9 @@ public final class RoundManager {
     }
 
     private static void cleanupBar(ServerPlayer player) {
+        // Every way out of a run comes through here, planned or not, so it is
+        // also where the gods take back what they lent.
+        Blessings.clear(player);
         ServerBossEvent bar = BOSS_BARS.remove(player.getUUID());
         if (bar != null) {
             bar.removeAllPlayers();
@@ -2313,8 +2633,12 @@ public final class RoundManager {
     }
 
     private static void title(ServerPlayer player, String title, String subtitle) {
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+        titleCard(player, Component.literal(title), Component.literal(subtitle));
+    }
+
+    private static void titleCard(ServerPlayer player, Component title, Component subtitle) {
+        player.connection.send(new ClientboundSetTitleTextPacket(title));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
     }
 
     private static void actionBar(ServerPlayer player, String text) {

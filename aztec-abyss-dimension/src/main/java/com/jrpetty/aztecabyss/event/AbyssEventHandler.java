@@ -144,6 +144,7 @@ public final class AbyssEventHandler {
             }
             ServerPlayer killer = event.getSource().getEntity() instanceof ServerPlayer sp ? sp : null;
             RoundManager.onWaveZombieKilled(level, killer);
+            RoundManager.onHordeDeath(level, mob, killer);
             return;
         }
 
@@ -194,6 +195,7 @@ public final class AbyssEventHandler {
             RunState rs = shooter.getData(ModAttachments.RUN_STATE);
             rs.addHeadshot();
             shooter.setData(ModAttachments.RUN_STATE, rs);
+            com.jrpetty.aztecabyss.blessing.Blessings.markHeadshot(mob);
             level.playSound(null, shooter.blockPosition(),
                     net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.8F);
         }
@@ -212,6 +214,10 @@ public final class AbyssEventHandler {
         if (event.getSource().getEntity() instanceof ServerPlayer attacker
                 && RoundManager.game().isParticipant(attacker.getUUID())) {
             RoundManager.provokeMob(mob, attacker, level.getGameTime());
+            float factor = RoundManager.hunterDamageFactor();
+            if (factor != 1.0F) {
+                event.setAmount(event.getAmount() * factor);
+            }
         }
     }
 

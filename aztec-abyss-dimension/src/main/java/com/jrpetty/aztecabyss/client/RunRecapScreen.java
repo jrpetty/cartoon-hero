@@ -172,6 +172,12 @@ public final class RunRecapScreen extends AbyssScreen {
         if (stats.size() > rows) {
             g.fill(cx, y + 7, cx + 1, y + panelH - 7, UiKit.alpha(UiKit.EDGE_HOT, 0x80));
         }
+        // What you were, by the end: the run's story in a row of icons.
+        List<ClientBlessings.Rank> held = data.playerMap() ? List.of() : ClientBlessings.lastRun();
+        if (!held.isEmpty()) {
+            int per = Math.min(held.size(), Math.max(8, panelW / 19));
+            ClientBlessings.icons(g, held, cx - per * 19 / 2, y + panelH + 7, per);
+        }
     }
 
     private static String fmtTime(int seconds) {

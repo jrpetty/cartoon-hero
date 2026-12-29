@@ -39,6 +39,9 @@ public final class AbyssConfig {
     // --- Loadout ---
     public static final ModConfigSpec.BooleanValue GIVE_STARTING_LOADOUT;
 
+    // --- Blessings ---
+    public static final ModConfigSpec.BooleanValue ENABLE_BLESSINGS;
+
     // --- Extraction gambit ---
     public static final ModConfigSpec.BooleanValue ENABLE_EXTRACTION;
     public static final ModConfigSpec.IntValue EXTRACTION_CHANNEL_TICKS;
@@ -94,6 +97,11 @@ public final class AbyssConfig {
         b.push("loadout");
         GIVE_STARTING_LOADOUT = b.comment("Give players a starting kit when they enter the Abyss.")
                 .define("giveStartingLoadout", true);
+        b.pop();
+
+        b.push("blessings");
+        ENABLE_BLESSINGS = b.comment("Offer each hunter a choice of three blessings on arrival and after every round.")
+                .define("enableBlessings", true);
         b.pop();
 
         b.push("extraction");

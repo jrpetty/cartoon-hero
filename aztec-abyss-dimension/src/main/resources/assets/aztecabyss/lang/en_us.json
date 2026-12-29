@@ -18,5 +18,17 @@
   "item.aztecabyss.obsidian_edge": "Obsidian Edge",
   "item.aztecabyss.griever_fang": "Griever Fang",
   "item.aztecabyss.griever_stinger": "Griever Stinger",
-  "item.aztecabyss.way_out": "The Way Out"
+  "item.aztecabyss.way_out": "The Way Out",
+  "subtitles.aztecabyss.death_whistle": "A death whistle screams",
+  "subtitles.aztecabyss.slam": "The ground is struck",
+  "subtitles.aztecabyss.omen": "An omen falls",
+  "subtitles.aztecabyss.nova": "A nova bursts",
+  "subtitles.aztecabyss.blessing_offer": "The gods are listening",
+  "subtitles.aztecabyss.blessing_take": "A blessing settles",
+  "subtitles.aztecabyss.blessing_legend": "A god answers",
+  "subtitles.aztecabyss.griever_idle": "Griever clicks",
+  "subtitles.aztecabyss.griever_roar": "Griever roars",
+  "subtitles.aztecabyss.griever_death": "Griever winds down",
+  "subtitles.aztecabyss.griever_step": "Metal on stone",
+  "key.aztecabyss.blessings": "Open blessings"
 }

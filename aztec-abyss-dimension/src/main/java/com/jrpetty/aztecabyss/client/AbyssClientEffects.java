@@ -51,8 +51,10 @@ public final class AbyssClientEffects {
         }
         if (!active()) {
             flashTicks = 0;
+            AbyssMood.reset();
             return;
         }
+        AbyssMood.tick();
         clientTick++;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -111,6 +113,7 @@ public final class AbyssClientEffects {
         int chance = Math.max(120, 600 - round * 20);
         if (flashTicks <= 0 && mc.level.random.nextInt(chance) == 0) {
             flashTicks = 6;
+            AbyssMood.flash(1.0f);
             player.playSound(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 0.4f, 0.6f);
         }
         if (flashTicks > 0) {
@@ -206,10 +209,11 @@ public final class AbyssClientEffects {
         int x = 8;
         int y = 8;
         int w = 150;
-        boolean fog = ClientAbyssState.isFogRound();
+        com.jrpetty.aztecabyss.round.Omen omen = ClientAbyssState.getOmen();
+        boolean under = omen != com.jrpetty.aztecabyss.round.Omen.NONE;
         boolean squad = total > 1;
-        int h = 46 + (fog ? 11 : 0) + (squad ? 11 : 0);
-        int spine = round >= 15 ? UiKit.RED : round >= 8 ? UiKit.AMBER : UiKit.GOLD;
+        int h = 46 + (under ? 11 : 0) + (squad ? 11 : 0);
+        int spine = under ? omen.colour() : round >= 15 ? UiKit.RED : round >= 8 ? UiKit.AMBER : UiKit.GOLD;
 
         g.fill(x, y, x + w, y + h, HUD_PANEL);
         UiKit.outline(g, x, y, w, h, UiKit.EDGE);
@@ -237,8 +241,9 @@ public final class AbyssClientEffects {
         UiKit.meter(g, tx, ty, w - 14, 4, done, enemies > 0 ? UiKit.RED : UiKit.GREEN);
         ty += 8;
 
-        if (fog) {
-            g.drawString(font, "≈ fog round — stay sharp", tx, ty, 0xFF9AA59A, true);
+        if (under) {
+            g.drawString(font, omen.title(), tx, ty,
+                    UiKit.pulse(omen.colour(), 0.80f + 0.20f * (float) Math.sin(clientTick / 6.0)), true);
             ty += 11;
         }
         g.drawString(font, "✦ " + kills + (kills == 1 ? " kill" : " kills"), tx, ty, UiKit.CYAN, true);
@@ -256,14 +261,16 @@ public final class AbyssClientEffects {
             return;
         }
         float intensity = ClientAbyssState.intensity(AbyssConfig.MAX_ROUND.get());
-        // Base eerie fog even at round 0; it tightens toward the player as rounds climb.
-        float far = Mth.lerp(intensity, 64.0f, 20.0f);
-        float near = Mth.lerp(intensity, 8.0f, 1.0f);
-        if (ClientAbyssState.isFogRound()) {
-            // Fog round: a pea-soup mist - they'll be on you before you see them.
-            far = Math.min(far, 14.0f);
-            near = Math.min(near, 2.0f);
-        }
+        // Base eerie fog even at round 0; it tightens toward the player as rounds
+        // climb. Wider than it was before there was a sky: the far ruins are
+        // meant to stand black against it, and a wall of fog at twenty blocks
+        // left nothing standing.
+        float far = Mth.lerp(intensity, 128.0f, 52.0f);
+        float near = Mth.lerp(intensity, 14.0f, 4.0f);
+        // Fog round: a pea-soup mist - they'll be on you before you see them.
+        // Eased in with the sky, so it rolls over the arena rather than snapping on.
+        far = Mth.lerp(AbyssMood.murk(), far, 14.0f);
+        near = Mth.lerp(AbyssMood.murk(), near, 2.0f);
         event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), far));
         event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), near));
         event.setCanceled(true);
@@ -274,18 +281,13 @@ public final class AbyssClientEffects {
         if (!active()) {
             return;
         }
-        float flash = flashTicks > 0 ? 0.35f : 0.0f;
-        if (ClientAbyssState.isFogRound()) {
-            // Fog round: a sickly grey-green murk, distinct from the usual red haze.
-            event.setRed(0.12f + flash);
-            event.setGreen(0.13f);
-            event.setBlue(0.12f);
-        } else {
-            // Push the fog toward a dim, blood-tinged near-black.
-            event.setRed(0.06f + flash);
-            event.setGreen(0.01f);
-            event.setBlue(0.03f);
-        }
+        // The fog is the sky's own colour at the horizon, so distance fades into
+        // the light behind it instead of into a flat black.
+        float[] fog = AbyssMood.fog();
+        float flash = AbyssMood.flash();
+        event.setRed(fog[0] + flash * 0.30f);
+        event.setGreen(fog[1] + flash * 0.05f);
+        event.setBlue(fog[2] + flash * 0.07f);
     }
 
     @SubscribeEvent
@@ -307,12 +309,13 @@ public final class AbyssClientEffects {
         // Live run HUD (toggle with the keybind, default H).
         if (ClientAbyssState.isInRun() && ClientAbyssState.isHudVisible() && !EngineHud.showing()) {
             int under = drawHud(event.getGuiGraphics(), mc);
+            under = ClientBlessings.drawHeld(event.getGuiGraphics(), mc.font, 8, under, clientTick);
             drawSquad(event.getGuiGraphics(), mc, under);
         }
 
         // Red flash overlay.
         if (flashTicks > 0) {
-            int alpha = (int) (90 * (flashTicks / 6.0)) << 24;
+            int alpha = (int) (34 * (flashTicks / 6.0)) << 24;
             event.getGuiGraphics().fill(0, 0, w, h, alpha | 0x00FF1010);
         }
 

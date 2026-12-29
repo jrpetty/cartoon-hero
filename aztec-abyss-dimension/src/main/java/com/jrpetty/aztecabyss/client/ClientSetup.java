@@ -30,31 +30,19 @@ public final class ClientSetup {
             GLFW.GLFW_KEY_B,
             "key.categories.aztecabyss");
 
+    /** Reopens a blessing offer that was closed without being answered. Default: G. Rebindable. */
+    public static final KeyMapping BLESSINGS = new KeyMapping(
+            "key.aztecabyss.blessings",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G,
+            "key.categories.aztecabyss");
+
     /** Opens the Glade hub while in the maze. Default: M. Rebindable. */
     public static final KeyMapping MAZE_HUB = new KeyMapping(
             "key.aztecabyss.maze_hub",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_M,
             "key.categories.aztecabyss");
-
-    /**
-     * Bolts the Griever's skin onto the shared spider renderer.
-     *
-     * <p>Added as a layer rather than by replacing the renderer, so every other
-     * spider in every other dimension is untouched and no other mod's spider
-     * changes are trodden on. The layer itself checks the tag and does nothing at
-     * all for an ordinary spider.
-     */
-    @SubscribeEvent
-    public static void onAddLayers(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
-        net.minecraft.client.renderer.entity.LivingEntityRenderer<
-                net.minecraft.world.entity.monster.Spider,
-                net.minecraft.client.model.SpiderModel<net.minecraft.world.entity.monster.Spider>> renderer =
-                event.getRenderer(net.minecraft.world.entity.EntityType.SPIDER);
-        if (renderer != null) {
-            renderer.addLayer(new GrieverLayer(renderer));
-        }
-    }
 
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
@@ -65,6 +53,7 @@ public final class ClientSetup {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_HUD);
         event.register(PING);
+        event.register(BLESSINGS);
         event.register(MAZE_HUB);
     }
 

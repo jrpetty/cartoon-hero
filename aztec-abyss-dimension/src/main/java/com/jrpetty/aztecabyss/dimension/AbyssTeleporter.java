@@ -33,7 +33,7 @@ public final class AbyssTeleporter {
         // its two-wide opening. Arriving inside the frame put its diamond side
         // a hand's width from the left eye: a cyan wall down the edge of the
         // screen for the opening seconds of every run.
-        Vec3 at = new Vec3(p.getX() + 1.0 + facing.getStepX(), p.getY(), p.getZ() + 0.5 + facing.getStepZ());
+        Vec3 at = new Vec3(p.getX() + 0.5 + facing.getStepX(), p.getY(), p.getZ() + 0.5 + facing.getStepZ());
         return new DimensionTransition(
                 abyss,
                 at,

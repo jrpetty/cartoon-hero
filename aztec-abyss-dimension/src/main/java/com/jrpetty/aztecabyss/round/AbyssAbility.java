@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Mob;
@@ -81,10 +80,9 @@ public final class AbyssAbility {
         double py = player.getY();
         double pz = player.getZ();
         AABB box = player.getBoundingBox().inflate(RADIUS);
-        net.minecraft.world.damagesource.DamageSource src = level.damageSources().indirectMagic(player, player);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && m.isAlive())) {
             if (mob.distanceToSqr(px, py, pz) <= RADIUS * RADIUS) {
-                mob.hurt(src, DAMAGE);
+                com.jrpetty.aztecabyss.blessing.Blessings.echo(player, mob, DAMAGE);
             }
         }
 
@@ -97,6 +95,7 @@ public final class AbyssAbility {
                     px + Math.cos(a) * RADIUS * 0.5, py + 1.0, pz + Math.sin(a) * RADIUS * 0.5, 1, 0.0, 0.0, 0.0, 0.0);
         }
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, px, py + 1.0, pz, 60, RADIUS * 0.4, 0.6, RADIUS * 0.4, 0.1);
-        level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.3F, 0.7F);
+        level.playSound(null, player.blockPosition(), com.jrpetty.aztecabyss.registry.ModSounds.NOVA.get(), SoundSource.PLAYERS, 1.6F, 1.0F);
+        CombatFeed.cue(level, com.jrpetty.aztecabyss.network.CuePayload.NOVA, player.getId(), px, py, pz, 1.0F, 20);
     }
 }

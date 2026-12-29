@@ -1,34 +1,224 @@
 {
   "round_start": {
     "subtitle": "subtitles.aztecabyss.round_start",
-    "sounds": [ { "name": "minecraft:event.raid.horn", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:round_start",
+        "attenuation_distance": 48
+      }
+    ]
   },
   "round_clear": {
     "subtitle": "subtitles.aztecabyss.round_clear",
-    "sounds": [ { "name": "minecraft:block.beacon.activate", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:round_clear",
+        "attenuation_distance": 48
+      }
+    ]
   },
   "ambient_dread": {
     "subtitle": "subtitles.aztecabyss.ambient_dread",
-    "sounds": [ { "name": "minecraft:entity.warden.ambient", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:dread",
+        "attenuation_distance": 48
+      }
+    ]
   },
   "heartbeat": {
     "subtitle": "subtitles.aztecabyss.heartbeat",
-    "sounds": [ { "name": "minecraft:entity.warden.heartbeat", "type": "event" } ]
-  },
-  "ritual_progress": {
-    "subtitle": "subtitles.aztecabyss.ritual_progress",
-    "sounds": [ { "name": "minecraft:block.beacon.power_select", "type": "event" } ]
-  },
-  "ritual_complete": {
-    "subtitle": "subtitles.aztecabyss.ritual_complete",
-    "sounds": [ { "name": "minecraft:block.end_portal.spawn", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:heartbeat"
+      }
+    ]
   },
   "player_downed": {
     "subtitle": "subtitles.aztecabyss.player_downed",
-    "sounds": [ { "name": "minecraft:entity.wither.hurt", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:downed",
+        "attenuation_distance": 48
+      }
+    ]
   },
   "player_revived": {
     "subtitle": "subtitles.aztecabyss.player_revived",
-    "sounds": [ { "name": "minecraft:item.totem.use", "type": "event" } ]
+    "sounds": [
+      {
+        "name": "aztecabyss:revived",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "ritual_progress": {
+    "subtitle": "subtitles.aztecabyss.ritual_progress",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
+      }
+    ]
+  },
+  "ritual_complete": {
+    "subtitle": "subtitles.aztecabyss.ritual_complete",
+    "sounds": [
+      {
+        "name": "aztecabyss:blessing_legend",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "death_whistle": {
+    "subtitle": "subtitles.aztecabyss.death_whistle",
+    "sounds": [
+      {
+        "name": "aztecabyss:death_whistle",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "slam": {
+    "subtitle": "subtitles.aztecabyss.slam",
+    "sounds": [
+      {
+        "name": "aztecabyss:slam",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "omen": {
+    "subtitle": "subtitles.aztecabyss.omen",
+    "sounds": [
+      {
+        "name": "aztecabyss:omen",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "nova": {
+    "subtitle": "subtitles.aztecabyss.nova",
+    "sounds": [
+      {
+        "name": "aztecabyss:nova",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "blessing_offer": {
+    "subtitle": "subtitles.aztecabyss.blessing_offer",
+    "sounds": [
+      {
+        "name": "aztecabyss:blessing_offer",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "blessing_take": {
+    "subtitle": "subtitles.aztecabyss.blessing_take",
+    "sounds": [
+      {
+        "name": "aztecabyss:blessing_take",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "blessing_legend": {
+    "subtitle": "subtitles.aztecabyss.blessing_legend",
+    "sounds": [
+      {
+        "name": "aztecabyss:blessing_legend",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "hit": {
+    "sounds": [
+      {
+        "name": "aztecabyss:hit"
+      }
+    ]
+  },
+  "crit": {
+    "sounds": [
+      {
+        "name": "aztecabyss:crit"
+      }
+    ]
+  },
+  "kill": {
+    "sounds": [
+      {
+        "name": "aztecabyss:kill"
+      }
+    ]
+  },
+  "streak": {
+    "sounds": [
+      {
+        "name": "aztecabyss:streak"
+      }
+    ]
+  },
+  "griever_idle": {
+    "subtitle": "subtitles.aztecabyss.griever_idle",
+    "sounds": [
+      {
+        "name": "aztecabyss:griever_idle",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "griever_roar": {
+    "subtitle": "subtitles.aztecabyss.griever_roar",
+    "sounds": [
+      {
+        "name": "aztecabyss:griever_roar",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "griever_death": {
+    "subtitle": "subtitles.aztecabyss.griever_death",
+    "sounds": [
+      {
+        "name": "aztecabyss:griever_death",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "griever_step": {
+    "subtitle": "subtitles.aztecabyss.griever_step",
+    "sounds": [
+      {
+        "name": "aztecabyss:griever_step",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "music_calm": {
+    "sounds": [
+      {
+        "name": "aztecabyss:music_calm",
+        "preload": true
+      }
+    ]
+  },
+  "music_drums": {
+    "sounds": [
+      {
+        "name": "aztecabyss:music_drums",
+        "preload": true
+      }
+    ]
+  },
+  "music_fury": {
+    "sounds": [
+      {
+        "name": "aztecabyss:music_fury",
+        "preload": true
+      }
+    ]
   }
 }

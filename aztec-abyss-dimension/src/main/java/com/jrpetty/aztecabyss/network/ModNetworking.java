@@ -182,6 +182,34 @@ public final class ModNetworking {
                     }
                 }));
         registrar.playToClient(
+                CuePayload.TYPE,
+                CuePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.jrpetty.aztecabyss.client.CombatFx.cue(payload)));
+        registrar.playToClient(
+                CombatFeedPayload.TYPE,
+                CombatFeedPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.jrpetty.aztecabyss.client.CombatFx.feed(payload)));
+        registrar.playToClient(
+                BlessingOfferPayload.TYPE,
+                BlessingOfferPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.jrpetty.aztecabyss.client.ClientBlessings.offer(payload)));
+        registrar.playToClient(
+                BlessingStatePayload.TYPE,
+                BlessingStatePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.jrpetty.aztecabyss.client.ClientBlessings.accept(payload)));
+        registrar.playToServer(
+                BlessingChoicePayload.TYPE,
+                BlessingChoicePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer sp) {
+                        com.jrpetty.aztecabyss.blessing.Blessings.onChoice(sp, payload.choice());
+                    }
+                }));
+        registrar.playToClient(
                 EngineHudPayload.TYPE,
                 EngineHudPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
@@ -392,10 +420,11 @@ public final class ModNetworking {
     /** Full in-run state including the live HUD figures. */
     public static void sendHud(ServerPlayer player, int round, boolean fogRound,
                                int enemiesRemaining, int playersUp, int playersTotal, int myKills,
-                               com.jrpetty.aztecabyss.worldgen.ArenaMap map) {
+                               com.jrpetty.aztecabyss.worldgen.ArenaMap map, boolean boss,
+                               com.jrpetty.aztecabyss.round.Omen omen) {
         PacketDistributor.sendToPlayer(player, new AbyssStatePayload(
                 true, round, fogRound, enemiesRemaining,
-                AbyssStatePayload.pack(playersUp, playersTotal, map.ordinal()), myKills));
+                AbyssStatePayload.pack(playersUp, playersTotal, map.ordinal(), boss, omen.ordinal()), myKills));
     }
 
     /** Pushes the player's re-entry cooldown deadline so their screen can count it down. */

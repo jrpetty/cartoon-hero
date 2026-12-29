@@ -38,7 +38,23 @@ public record AbyssStatePayload(boolean inRun, int round, boolean fogRound,
                     AbyssStatePayload::new);
 
     public static int pack(int up, int total, int mapOrdinal) {
-        return (((mapOrdinal + 1) & 0xFF) << 16) | ((up & 0xFF) << 8) | (total & 0xFF);
+        return pack(up, total, mapOrdinal, false, 0);
+    }
+
+    /** As above, with whether a boss is up (bit 24) and the round's omen (bits 25-29). */
+    public static int pack(int up, int total, int mapOrdinal, boolean boss, int omen) {
+        return ((omen & 0x1F) << 25) | (boss ? 1 << 24 : 0)
+                | (((mapOrdinal + 1) & 0xFF) << 16) | ((up & 0xFF) << 8) | (total & 0xFF);
+    }
+
+    /** Whether this is a boss round with its boss still standing. */
+    public boolean boss() {
+        return ((packed >> 24) & 1) != 0;
+    }
+
+    /** The round's omen, as an ordinal; 0 for none. */
+    public int omen() {
+        return (packed >> 25) & 0x1F;
     }
 
     /** The arena the run is on, as an ordinal, or -1 when the server did not say. */
