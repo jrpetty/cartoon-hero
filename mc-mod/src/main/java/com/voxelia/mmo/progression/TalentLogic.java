@@ -45,6 +45,16 @@ public final class TalentLogic {
         return true;
     }
 
+    /** Refunds every point spent in one skill's talents; returns how many came back. */
+    public static int refundSkill(ServerPlayer p, Skill skill) {
+        PlayerTalents talents = p.getData(VoxeliaAttachments.PLAYER_TALENTS.get());
+        int spent = talents.spentIn(skill);
+        if (spent <= 0) return 0;
+        talents.clearSkill(skill);
+        p.setData(VoxeliaAttachments.PLAYER_TALENTS.get(), talents);
+        return spent;
+    }
+
     public static void reset(ServerPlayer p) {
         PlayerTalents talents = p.getData(VoxeliaAttachments.PLAYER_TALENTS.get());
         talents.clear();

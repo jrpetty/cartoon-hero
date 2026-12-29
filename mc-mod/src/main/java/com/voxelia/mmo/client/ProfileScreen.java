@@ -303,6 +303,12 @@ public final class ProfileScreen extends Screen {
                 Minecraft.getInstance().setScreen(new TalentScreen());
                 return true;
             }
+            for (Tile t : tiles) {
+                if (mouseX >= t.x1 && mouseX < t.x2 && mouseY >= t.y1 && mouseY < t.y2) {
+                    Minecraft.getInstance().setScreen(new SkillDetailScreen(t.skill));
+                    return true;
+                }
+            }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }

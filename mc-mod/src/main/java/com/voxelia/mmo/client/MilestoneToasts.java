@@ -3,11 +3,16 @@ package com.voxelia.mmo.client;
 import com.voxelia.mmo.progression.Milestones;
 import com.voxelia.mmo.skill.Skill;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Client-side queue of perk-unlock toasts, newest last. Drawn by {@link MilestoneToastOverlay}. */
+/**
+ * Client-side queue of toasts, newest last: perk unlocks from the server, plus the
+ * odd client tip (the first-join welcome). Drawn by {@link MilestoneToastOverlay}.
+ */
 public final class MilestoneToasts {
     private MilestoneToasts() {}
 
@@ -15,7 +20,10 @@ public final class MilestoneToasts {
     public static final long DURATION_MS = 4600L;
     private static final int MAX_SHOWN = 3;
 
-    public record Toast(Skill skill, Milestones.Kind kind, int level, long start) {}
+    /** What a toast shows: a gold title, a muted line under it, an icon and an accent colour. */
+    public record Toast(String title, String blurb, ItemStack icon, int accent, long start) {
+        Toast withStart(long newStart) { return new Toast(title, blurb, icon, accent, newStart); }
+    }
 
     private static final List<Toast> ACTIVE = new ArrayList<>();
 
@@ -30,7 +38,11 @@ public final class MilestoneToasts {
         long now = Util.getMillis();
         long start = now;
         for (Toast t : ACTIVE) start = Math.max(start, t.start() + 400L);
-        ACTIVE.add(new Toast(skills[skillOrdinal], kinds[kindOrdinal], level, start));
+        Skill skill = skills[skillOrdinal];
+        Milestones.Kind kind = kinds[kindOrdinal];
+        ACTIVE.add(new Toast(MilestoneToastOverlay.title(skill, kind),
+            MilestoneToastOverlay.blurb(Minecraft.getInstance().font, skill, kind, level),
+            SkillIcons.of(skill), skill.color(), start));
     }
 
     private static long heldSince = -1;
@@ -45,7 +57,14 @@ public final class MilestoneToasts {
         if (heldSince < 0) return;
         long paused = Util.getMillis() - heldSince;
         heldSince = -1;
-        ACTIVE.replaceAll(t -> new Toast(t.skill(), t.kind(), t.level(), t.start() + paused));
+        ACTIVE.replaceAll(t -> t.withStart(t.start() + paused));
+    }
+
+    /** A client-side tip in the same chrome (the first-join welcome). */
+    public static void tip(String title, String blurb, ItemStack icon, int accentRgb) {
+        long start = Util.getMillis();
+        for (Toast t : ACTIVE) start = Math.max(start, t.start() + 400L);
+        ACTIVE.add(new Toast(title, blurb, icon, accentRgb, start));
     }
 
     /** Live toasts, oldest first, expired ones dropped. */

@@ -1,5 +1,6 @@
 package com.voxelia.mmo.client;
 
+import com.voxelia.mmo.progression.Milestones;
 import com.voxelia.mmo.skill.Skill;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -43,15 +44,15 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
             float a = MilestoneToasts.alpha(toast);
             if (a <= 0f) continue;
 
-            String title = title(toast);
-            String blurb = blurb(font, toast);
+            String title = toast.title();
+            String blurb = toast.blurb();
             int w = Math.max(font.width(title), font.width(blurb)) + 41;
             int y = TOP + row * (H + GAP) + (int) ((1f - a) * -6f); // drifts down as it fades in
             int x = clearOfHud(g, (screenW - w) / 2, y, w);
             row++;
 
             int alpha = (int) (255 * a);
-            int accent = 0xFF000000 | toast.skill().color();
+            int accent = 0xFF000000 | toast.accent();
 
             // panel
             g.fill(x + 2, y + H, x + w + 2, y + H + 2, (int) (0x50 * a) << 24);
@@ -64,7 +65,7 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
 
             if (a > 0.6f) { // items can't fade, so the icon arrives once the card is mostly in
                 g.fill(x + 7, y + 4, x + 25, y + 22, argb(a * 0.25f, 0x000000));
-                VoxeliaUi.icon(g, SkillIcons.of(toast.skill()), x + 8, y + 5, 16);
+                VoxeliaUi.icon(g, toast.icon(), x + 8, y + 5, 16);
             }
             g.drawString(font, title, x + 30, y + 5, (alpha << 24) | (VoxeliaUi.GOLD & 0xFFFFFF));
             g.drawString(font, blurb, x + 30, y + 15, (alpha << 24) | (VoxeliaUi.MUTED & 0xFFFFFF));
@@ -90,9 +91,8 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
         return (a << 24) | (rgb & 0xFFFFFF);
     }
 
-    private static String title(MilestoneToasts.Toast toast) {
-        Skill skill = toast.skill();
-        return switch (toast.kind()) {
+    static String title(Skill skill, Milestones.Kind kind) {
+        return switch (kind) {
             case ABILITY -> skill.abilityName() + " unlocked";
             case HASTE -> "Haste unlocked";
             case TELEKINESIS -> "Telekinesis unlocked";
@@ -101,11 +101,11 @@ public final class MilestoneToastOverlay implements LayeredDraw.Layer {
         };
     }
 
-    private static String blurb(Font font, MilestoneToasts.Toast toast) {
-        String where = toast.skill().display() + " " + toast.level() + "  ·  ";
-        return where + switch (toast.kind()) {
-            case ABILITY -> "cycle to it with " + key(font, VoxeliaKeys.CYCLE_ABILITY)
-                + ", use it with " + key(font, VoxeliaKeys.USE_ABILITY);
+    static String blurb(Font font, Skill skill, Milestones.Kind kind, int level) {
+        String where = skill.display() + " " + level + "  ·  ";
+        return where + switch (kind) {
+            case ABILITY -> "hold " + key(font, VoxeliaKeys.CYCLE_ABILITY)
+                + " to pick it, " + key(font, VoxeliaKeys.USE_ABILITY) + " to use it";
             case HASTE -> "Haste while you hold a pickaxe";
             case TELEKINESIS -> "mined drops go straight to your inventory";
             case LAST_STAND -> "Resistance kicks in below 35% health";

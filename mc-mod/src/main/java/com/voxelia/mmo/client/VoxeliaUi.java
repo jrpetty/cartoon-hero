@@ -74,8 +74,8 @@ public final class VoxeliaUi {
      */
     public static boolean voxeliaScreenOpen() {
         Screen s = Minecraft.getInstance().screen;
-        return s instanceof SkillsScreen || s instanceof TalentScreen
-            || s instanceof ProfileScreen || s instanceof LeaderboardScreen;
+        return s instanceof SkillsScreen || s instanceof SkillDetailScreen || s instanceof TalentScreen
+            || s instanceof ProfileScreen || s instanceof LeaderboardScreen || s instanceof RadialAbilityScreen;
     }
 
     /** Muted footer strip. */

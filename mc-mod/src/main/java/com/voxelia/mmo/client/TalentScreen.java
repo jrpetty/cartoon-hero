@@ -1,5 +1,6 @@
 package com.voxelia.mmo.client;
 
+import com.voxelia.mmo.network.RefundTalentsPacket;
 import com.voxelia.mmo.network.SpendTalentPacket;
 import com.voxelia.mmo.skill.Skill;
 import com.voxelia.mmo.skill.SkillCurve;
@@ -9,7 +10,9 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -51,6 +54,16 @@ public final class TalentScreen extends Screen {
     private int flashRank;
     private long flashMs;
     private long denyMs;
+    // Refunding a skill's talents takes two clicks: the first arms it for 4 seconds.
+    private int[] refundBtn = new int[4];
+    private static Skill refundArmed;
+    private static long refundArmedMs;
+
+    /** Opens straight onto one skill's talents (from that skill's detail page). */
+    public TalentScreen(Skill skill) {
+        this();
+        selectedSkill = skill;
+    }
 
     public TalentScreen() {
         super(Component.literal("Talents"));
@@ -169,7 +182,8 @@ public final class TalentScreen extends Screen {
             g.fill(bx, by, bx + BADGE_W, by + 20, cat);
             g.fill(bx, by, bx + BADGE_W, by + 1, 0x50FFFFFF);
             g.fill(bx, by + 19, bx + BADGE_W, by + 20, 0x40000000);
-            g.drawCenteredString(this.font, t.code(), bx + BADGE_W / 2, by + 6, 0xFF14181C);
+            // dark-on-colour: no shadow, or the code smears
+            g.drawString(this.font, t.code(), bx + (BADGE_W - this.font.width(t.code())) / 2 + 1, by + 6, 0xFF14181C, false);
 
             int tx = bx + BADGE_W + 6;
             // line 1: name + rank
@@ -189,8 +203,8 @@ public final class TalentScreen extends Screen {
             String next;
             int nextColor;
             if (maxed) { next = "Maxed out"; nextColor = VoxeliaUi.GOLD; }
-            else if (canBuy) { next = "Click to raise: " + t.bonusText(rank + 1); nextColor = VoxeliaUi.GOOD; }
-            else { next = "Next: " + t.bonusText(rank + 1) + " · need a point"; nextColor = VoxeliaUi.DISABLED; }
+            else if (canBuy) { next = "▲ " + t.bonusText(rank + 1); nextColor = VoxeliaUi.GOOD; }
+            else { next = "Next: " + t.bonusText(rank + 1); nextColor = VoxeliaUi.DISABLED; }
             g.drawString(this.font, VoxeliaUi.trim(this.font, next, rx + RIGHT_W - 6 - tx), tx, cy + 22, nextColor);
 
             // Instant spend acknowledgement: white flash + ghost pip until the server sync lands.
@@ -208,24 +222,43 @@ public final class TalentScreen extends Screen {
             if (over) hoveredCard = card;
         }
 
-        // Footer: the path to the next point, or a hint once there's nothing left to earn.
+        // Footer: the path to the next point (or a hint) on the left; a two-click
+        // "Refund" for this skill's talents on the right.
         int footY = y + h - FOOTER_H;
         VoxeliaUi.footer(g, x, footY, PANEL_W, FOOTER_H);
         int lvl = ClientSkillData.level(selectedSkill);
+        refundBtn = new int[4];
+        if (refundArmed != null && (refundArmed != selectedSkill || Util.getMillis() - refundArmedMs > 4000)) {
+            refundArmed = null; // the fuse ran out, or the player switched skills
+        }
+        int rightEdge = x + PANEL_W - PAD;
+        if (spent > 0) {
+            boolean armed = refundArmed == selectedSkill;
+            String label = armed ? "Click again to refund " + spent : "↺ Refund " + spent;
+            int lw = this.font.width(label);
+            refundBtn = new int[]{rightEdge - lw - 3, footY, rightEdge + 2, footY + FOOTER_H};
+            boolean over = !menu.isOpen() && mouseX >= refundBtn[0] && mouseX < refundBtn[2]
+                && mouseY >= refundBtn[1] && mouseY < refundBtn[3];
+            int col = armed ? VoxeliaUi.lerp(0xFFEF5350, 0xFFFF9C9A, VoxeliaUi.pulse())
+                : (over ? VoxeliaUi.brighten(VoxeliaUi.LINK, 40) : VoxeliaUi.LINK);
+            g.drawString(this.font, label, rightEdge - lw, footY + 3, col);
+            rightEdge -= lw + 10;
+        }
+        String hint;
+        int hintColor = VoxeliaUi.MUTED;
         if (spent >= capped) {
-            g.drawCenteredString(this.font, "✦ " + selectedSkill.display() + " fully upgraded ✦",
-                x + PANEL_W / 2, footY + 3, VoxeliaUi.GOLD);
+            hint = "✦ " + selectedSkill.display() + " fully upgraded ✦";
+            hintColor = VoxeliaUi.GOLD;
         } else if (available == 0 && lvl < SkillCurve.MAX_LEVEL) {
             // when there's nothing to spend, show the path to the next point
             int next = (lvl / ClientTalents.levelsPerPoint() + 1) * ClientTalents.levelsPerPoint();
             int togo = next - lvl;
-            g.drawCenteredString(this.font, "Next " + selectedSkill.display() + " point at Lv " + next
-                    + " — " + togo + (togo == 1 ? " level" : " levels") + " to go",
-                x + PANEL_W / 2, footY + 3, VoxeliaUi.MUTED);
+            hint = "Next " + selectedSkill.display() + " point at Lv " + next + " — " + togo
+                + (togo == 1 ? " level" : " levels") + " to go";
         } else {
-            g.drawCenteredString(this.font, "Pick a skill, click a talent to spend  •  /voxelia talent reset to refund",
-                x + PANEL_W / 2, footY + 3, VoxeliaUi.MUTED);
+            hint = "Click a talent to spend a point";
         }
+        g.drawString(this.font, VoxeliaUi.trim(this.font, hint, rightEdge - (x + PAD)), x + PAD, footY + 3, hintColor);
 
         menu.renderDropdown(g, this.font, ScreenMenu.Page.TALENTS, mouseX, mouseY);
         g.pose().popPose();
@@ -271,7 +304,9 @@ public final class TalentScreen extends Screen {
         } else {
             tip.add(Component.literal("Next rank: " + t.bonusText(rank + 1) + "  (" + t.perRankText() + ")")
                 .withStyle(available > 0 ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
-            if (available <= 0) {
+            if (available > 0) {
+                tip.add(Component.literal("Click to spend a point on it").withStyle(ChatFormatting.YELLOW));
+            } else {
                 int lvl = ClientSkillData.level(t.skill());
                 if (lvl < SkillCurve.MAX_LEVEL) {
                     int next = (lvl / ClientTalents.levelsPerPoint() + 1) * ClientTalents.levelsPerPoint();
@@ -287,6 +322,20 @@ public final class TalentScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             if (menu.mouseClicked(mouseX, mouseY, ScreenMenu.Page.TALENTS)) return true;
+            if (mouseX >= refundBtn[0] && mouseX < refundBtn[2] && mouseY >= refundBtn[1] && mouseY < refundBtn[3]) {
+                if (refundArmed == selectedSkill) {
+                    PacketDistributor.sendToServer(new RefundTalentsPacket(selectedSkill.ordinal()));
+                    refundArmed = null;
+                    Minecraft.getInstance().getSoundManager()
+                        .play(SimpleSoundInstance.forUI(SoundEvents.GRINDSTONE_USE, 1.2f, 0.6f));
+                } else {
+                    refundArmed = selectedSkill;
+                    refundArmedMs = Util.getMillis();
+                    Minecraft.getInstance().getSoundManager()
+                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.8f));
+                }
+                return true;
+            }
             for (SkillRow r : skillRows) {
                 if (mouseX >= r.x1 && mouseX < r.x2 && mouseY >= r.y1 && mouseY < r.y2) {
                     selectedSkill = r.skill;

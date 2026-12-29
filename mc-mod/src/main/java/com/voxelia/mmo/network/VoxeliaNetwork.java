@@ -2,6 +2,7 @@ package com.voxelia.mmo.network;
 
 import com.voxelia.mmo.VoxeliaMMO;
 import com.voxelia.mmo.config.VoxeliaConfig;
+import com.voxelia.mmo.progression.Abilities;
 import com.voxelia.mmo.progression.LeaderboardStore;
 import com.voxelia.mmo.progression.Milestones;
 import com.voxelia.mmo.progression.SkillEffects;
@@ -12,6 +13,8 @@ import com.voxelia.mmo.skill.PlayerSkills;
 import com.voxelia.mmo.skill.PlayerTalents;
 import com.voxelia.mmo.skill.Skill;
 import com.voxelia.mmo.skill.Talent;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,7 +33,7 @@ public final class VoxeliaNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToClient(SkillsSyncPayload.TYPE, SkillsSyncPayload.STREAM_CODEC, SkillsSyncPayload::handle);
         registrar.playToClient(AbilityCooldownPacket.TYPE, AbilityCooldownPacket.STREAM_CODEC, AbilityCooldownPacket::handle);
         registrar.playToClient(TalentsSyncPayload.TYPE, TalentsSyncPayload.STREAM_CODEC, TalentsSyncPayload::handle);
@@ -40,6 +43,7 @@ public final class VoxeliaNetwork {
         registrar.playToClient(PerksSyncPayload.TYPE, PerksSyncPayload.STREAM_CODEC, PerksSyncPayload::handle);
         registrar.playToServer(AbilityPacket.TYPE, AbilityPacket.STREAM_CODEC, AbilityPacket::handle);
         registrar.playToServer(SpendTalentPacket.TYPE, SpendTalentPacket.STREAM_CODEC, SpendTalentPacket::handle);
+        registrar.playToServer(RefundTalentsPacket.TYPE, RefundTalentsPacket.STREAM_CODEC, RefundTalentsPacket::handle);
         registrar.playToServer(ProfileRequestPacket.TYPE, ProfileRequestPacket.STREAM_CODEC, ProfileRequestPacket::handle);
         registrar.playToServer(LeaderboardRequestPacket.TYPE, LeaderboardRequestPacket.STREAM_CODEC, LeaderboardRequestPacket::handle);
     }
@@ -93,13 +97,33 @@ public final class VoxeliaNetwork {
         for (Skill skill : Skill.values()) {
             lines.add(SkillStats.describe(player, skill, skills.getLevel(skill)));
         }
-        PacketDistributor.sendToPlayer(player, new PerksSyncPayload(lines, Milestones.unlockTable()));
+        List<Integer> cooldowns = new ArrayList<>();
+        for (Skill skill : Skill.values()) cooldowns.add(Abilities.cooldownSeconds(skill));
+        PacketDistributor.sendToPlayer(player, new PerksSyncPayload(lines, Milestones.unlockTable(), cooldowns,
+            VoxeliaConfig.xpMultiplier(), VoxeliaConfig.farmedMobXpMultiplier()));
     }
 
     public static void syncTalents(ServerPlayer player) {
         PlayerTalents talents = player.getData(VoxeliaAttachments.PLAYER_TALENTS.get());
         PacketDistributor.sendToPlayer(player, new TalentsSyncPayload(
             talents.ranks(), VoxeliaConfig.talentMaxRank(), TalentLogic.levelsPerPoint()));
+    }
+
+    /** Handle a one-skill talent refund from the Talent Tree. */
+    public static void handleRefundTalents(ServerPlayer player, int skillOrdinal) {
+        Skill[] skills = Skill.values();
+        if (skillOrdinal < 0 || skillOrdinal >= skills.length) return;
+        Skill skill = skills[skillOrdinal];
+        int refunded = TalentLogic.refundSkill(player, skill);
+        if (refunded <= 0) return;
+        SkillEffects.apply(player);
+        syncTo(player);
+        syncTalents(player);
+        syncPerks(player);
+        player.sendSystemMessage(Component.literal("")
+            .append(Component.literal("[Voxelia] ").withStyle(ChatFormatting.GOLD))
+            .append(Component.literal("Refunded " + refunded + " " + skill.display() + " talent point"
+                + (refunded == 1 ? "" : "s") + ".").withStyle(ChatFormatting.GREEN)));
     }
 
     /** Handle a GUI talent purchase from the client. */

@@ -23,6 +23,14 @@ public final class VoxeliaClient {
             VanillaGuiLayers.HOTBAR,
             ResourceLocation.fromNamespaceAndPath(VoxeliaMMO.MOD_ID, "skill_sidebar"),
             SkillSidebarOverlay.INSTANCE);
+        event.registerAbove(
+            VanillaGuiLayers.HOTBAR,
+            ResourceLocation.fromNamespaceAndPath(VoxeliaMMO.MOD_ID, "xp_popups"),
+            XpPopupOverlay.INSTANCE);
+        // The cast glow sits under everything else, so it tints the world and not the HUD.
+        event.registerBelowAll(
+            ResourceLocation.fromNamespaceAndPath(VoxeliaMMO.MOD_ID, "ability_fx"),
+            AbilityFx.INSTANCE);
         // Toasts go on top of everything so no panel (ours or another mod's) can cover one.
         event.registerAboveAll(
             ResourceLocation.fromNamespaceAndPath(VoxeliaMMO.MOD_ID, "milestone_toasts"),

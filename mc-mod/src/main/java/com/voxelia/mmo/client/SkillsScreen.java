@@ -19,8 +19,9 @@ import java.util.Locale;
 /**
  * Skills panel (K) — the mod's hub screen: a 2-column card grid, one card per skill
  * plus a gold Character card. Each card carries the skill's item icon, its level and
- * an animated XP bar; abilities that aren't unlocked yet wear a padlock. Clicking an
- * unlocked card selects its ability, and the Menu button reaches everything else.
+ * an animated XP bar; abilities that aren't unlocked yet wear a padlock. Clicking a
+ * card opens that skill's detail page, right-clicking selects its ability, and the
+ * Menu button reaches everything else.
  */
 public final class SkillsScreen extends Screen {
     private static final int PAD = 6;
@@ -106,7 +107,6 @@ public final class SkillsScreen extends Screen {
 
             int xp = ClientSkillData.xp(skill);
             int level = SkillCurve.levelForXp(xp);
-            int into = SkillCurve.xpIntoLevel(xp);
             int span = SkillCurve.xpToNext(xp);
 
             g.drawString(this.font, skill.display(), cx + TEXT_X, cy + 5, color);
@@ -117,7 +117,7 @@ public final class SkillsScreen extends Screen {
             if (pts > 0) { // unspent talent points, in the Talent screen's green pill language
                 VoxeliaUi.pill(g, this.font, lvX - 4, cy + 3, String.valueOf(pts), 0x6EE86E, true);
             }
-            float frac = span > 0 ? (float) into / span : 1f;
+            float frac = span > 0 ? XpFeed.smoothFraction(skill) : 1f;
             VoxeliaUi.bar(g, cx + TEXT_X, cy + 18, CARD_W - TEXT_X - 6, 4, frac,
                 span > 0 ? skill.color() : 0x7CFC00, true);
 
@@ -164,7 +164,7 @@ public final class SkillsScreen extends Screen {
         if (anyUnlocked) {
             fx = seg(g, fx, fy, "Use ", VoxeliaUi.MUTED);
             fx = seg(g, fx, fy, "[" + VoxeliaUi.trim(this.font, keyName(VoxeliaKeys.USE_ABILITY), 40) + "]", VoxeliaUi.LINK);
-            fx = seg(g, fx, fy, "  Cycle ", VoxeliaUi.MUTED);
+            fx = seg(g, fx, fy, "  Pick ", VoxeliaUi.MUTED);
             fx = seg(g, fx, fy, "[" + VoxeliaUi.trim(this.font, keyName(VoxeliaKeys.CYCLE_ABILITY), 40) + "]", VoxeliaUi.LINK);
             fx = seg(g, fx, fy, "  ▶ ", VoxeliaUi.MUTED);
             seg(g, fx, fy, VoxeliaUi.trim(this.font, selected.abilityName(), x + PANEL_W - PAD - fx), VoxeliaUi.LINK);
@@ -262,7 +262,7 @@ public final class SkillsScreen extends Screen {
             } else if (skill == selected) {
                 tip.add(Component.literal("Ability: " + skill.abilityName() + " — selected").withStyle(ChatFormatting.AQUA));
             } else {
-                tip.add(Component.literal("Ability: " + skill.abilityName() + " — click to select").withStyle(ChatFormatting.GREEN));
+                tip.add(Component.literal("Ability: " + skill.abilityName() + " — right-click to select").withStyle(ChatFormatting.GREEN));
             }
         }
         int pts = ClientTalents.available(skill);
@@ -275,6 +275,7 @@ public final class SkillsScreen extends Screen {
             tip.add(Component.literal("Next talent point at Lv " + next + " (" + (next - level) + " to go)")
                 .withStyle(ChatFormatting.DARK_GRAY));
         }
+        tip.add(Component.literal("Click for details").withStyle(ChatFormatting.YELLOW));
         g.renderComponentTooltip(this.font, tip, mouseX, mouseY);
     }
 
@@ -301,8 +302,21 @@ public final class SkillsScreen extends Screen {
             }
             for (Card c : cards) {
                 if (mouseX >= c.x1 && mouseX < c.x2 && mouseY >= c.y1 && mouseY < c.y2) {
-                    if (c.skill.active() && !ClientAbilities.select(c.skill)) {
-                        denied = c.skill; // locked: blink red, tooltip already says when it opens
+                    Minecraft.getInstance().getSoundManager()
+                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                    Minecraft.getInstance().setScreen(new SkillDetailScreen(c.skill));
+                    return true;
+                }
+            }
+        } else if (button == 1 && !menu.isOpen()) {
+            // Right-click: quick-select that skill's ability without leaving the grid.
+            for (Card c : cards) {
+                if (mouseX >= c.x1 && mouseX < c.x2 && mouseY >= c.y1 && mouseY < c.y2) {
+                    if (ClientAbilities.select(c.skill)) {
+                        Minecraft.getInstance().getSoundManager()
+                            .play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f));
+                    } else {
+                        denied = c.skill; // locked: blink red, the tooltip says when it opens
                         deniedMs = Util.getMillis();
                         Minecraft.getInstance().getSoundManager()
                             .play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f));

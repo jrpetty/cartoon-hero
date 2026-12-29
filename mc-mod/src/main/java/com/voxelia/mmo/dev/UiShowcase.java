@@ -1,10 +1,13 @@
 package com.voxelia.mmo.dev;
 
 import com.voxelia.mmo.VoxeliaMMO;
+import com.voxelia.mmo.client.AbilityFx;
 import com.voxelia.mmo.client.ClientAbilities;
 import com.voxelia.mmo.client.LeaderboardScreen;
 import com.voxelia.mmo.client.MilestoneToasts;
 import com.voxelia.mmo.client.ProfileScreen;
+import com.voxelia.mmo.client.RadialAbilityScreen;
+import com.voxelia.mmo.client.SkillDetailScreen;
 import com.voxelia.mmo.client.SkillsScreen;
 import com.voxelia.mmo.client.TalentScreen;
 import com.voxelia.mmo.config.VoxeliaClientConfig;
@@ -87,7 +90,11 @@ public final class UiShowcase {
         new Shot("4-menu", () -> { open(new SkillsScreen()); }, 50),
         new Shot("5-talents", () -> open(new TalentScreen()), 50),
         new Shot("6-profile", () -> open(new ProfileScreen()), 60),
-        new Shot("7-leaderboard", () -> open(new LeaderboardScreen()), 60));
+        new Shot("7-leaderboard", () -> open(new LeaderboardScreen()), 60),
+        new Shot("8-detail-mining", () -> open(new SkillDetailScreen(Skill.MINING)), 50),
+        new Shot("9-detail-cooking", () -> open(new SkillDetailScreen(Skill.COOKING)), 50),
+        new Shot("10-wheel", () -> open(new RadialAbilityScreen(false)), 40),
+        new Shot("11-hud-ability", UiShowcase::compactHudShot, 30));
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
@@ -148,6 +155,7 @@ public final class UiShowcase {
         if (shotTicks == s.settleTicks() - 12) {
             if (s.name().endsWith("skills-hover")) hoverCard(mc, Skill.COOKING);
             if (s.name().endsWith("menu")) openMenu(mc);
+            if (s.name().endsWith("wheel")) hoverWheel(mc, Skill.FISHING);
         }
         if (shotTicks == s.settleTicks()) {
             Screenshot.grab(mc.gameDirectory, s.name() + ".png", mc.getMainRenderTarget(), msg -> {});
@@ -172,8 +180,35 @@ public final class UiShowcase {
         VoxeliaClientConfig.setShowHud(true);
         VoxeliaClientConfig.setShowSidebar(true);
         ClientAbilities.select(Skill.COMBAT);
-        ClientAbilities.setCooldown(Skill.COMBAT.ordinal(), 20 * 40);
+        // As if Frenzy had just been cast: its cooldown starts and its buff timer runs.
+        ClientAbilities.setCooldown(Skill.COMBAT.ordinal(), 20 * 50);
+        AbilityFx.onCast(Skill.COMBAT.ordinal());
         MilestoneToasts.trigger(Skill.FISHING.ordinal(), Milestones.Kind.ABILITY.ordinal(), 75);
+        grantXp(Map.of(Skill.MINING, 132, Skill.FORAGING, 48, Skill.FISHING, 2000));
+    }
+
+    private static void compactHudShot() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        VoxeliaClientConfig.setShowSidebar(false);
+        VoxeliaClientConfig.setHudMode(VoxeliaClientConfig.HudMode.ABILITY);
+        grantXp(Map.of(Skill.EXCAVATION, 75, Skill.ARCHERY, 30));
+    }
+
+    /** Real XP through the server, so the client sees genuine gains (popups, HUD flashes). */
+    private static void grantXp(Map<Skill, Integer> gains) {
+        Minecraft mc = Minecraft.getInstance();
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        UUID me = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(me);
+            if (p == null) return;
+            PlayerSkills skills = p.getData(VoxeliaAttachments.PLAYER_SKILLS.get());
+            gains.forEach(skills::addXp);
+            p.setData(VoxeliaAttachments.PLAYER_SKILLS.get(), skills);
+            VoxeliaNetwork.syncTo(p);
+        });
     }
 
     private static void open(Screen screen) {
@@ -298,6 +333,16 @@ public final class UiShowcase {
         } catch (ReflectiveOperationException ex) {
             log("hover failed: " + ex);
         }
+    }
+
+    /** Points the cursor at a skill's segment on the ability wheel. */
+    private static void hoverWheel(Minecraft mc, Skill target) {
+        double seg = Math.PI * 2 / Skill.values().length;
+        double ang = -Math.PI / 2 + target.ordinal() * seg;
+        double gx = mc.getWindow().getGuiScaledWidth() / 2.0 + Math.cos(ang) * 56;
+        double gy = mc.getWindow().getGuiScaledHeight() / 2.0 - 12 + Math.sin(ang) * 56;
+        double scale = mc.getWindow().getGuiScale();
+        setCursor(mc, gx * scale, gy * scale);
     }
 
     private static void openMenu(Minecraft mc) {

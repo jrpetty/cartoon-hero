@@ -24,6 +24,36 @@ public final class SkillSidebarOverlay implements LayeredDraw.Layer {
 
     private SkillSidebarOverlay() {}
 
+    /**
+     * Where the sidebar sits as {x1, y1, x2, y2} in GUI pixels, or null when it isn't
+     * drawn — so the XP popups can stack clear of it.
+     */
+    public static int[] bounds(Font font, int guiW, int guiH) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || !VoxeliaClientConfig.showSidebar()
+            || !ClientSkillData.hasData() || VoxeliaUi.voxeliaScreenOpen()) return null;
+        int[] size = size(font);
+        int x = guiW - MARGIN - size[0];
+        int y = (guiH - size[1]) / 2;
+        return new int[]{x - 1, y - 1, x + size[0] + 3, y + size[1] + 3};
+    }
+
+    /** {width, height} of the panel for the current levels. */
+    private static int[] size(Font font) {
+        Skill[] all = Skill.values();
+        int contentW = font.width("✦ VOXELIA ✦");
+        int totalLvl = 0;
+        for (Skill s : all) {
+            int lvl = ClientSkillData.level(s);
+            totalLvl += lvl;
+            String val = SkillCurve.xpToNext(ClientSkillData.xp(s)) > 0 ? String.valueOf(lvl) : "MAX";
+            contentW = Math.max(contentW, font.width(s.display()) + GAP + font.width(val));
+        }
+        int charLvl = Math.max(1, Math.round(totalLvl / (float) all.length));
+        contentW = Math.max(contentW, font.width("Character") + GAP + font.width("Lv " + charLvl));
+        return new int[]{contentW + PAD_X * 2, 12 + all.length * ROW_H + 3 + ROW_H + 3};
+    }
+
     @Override
     public void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -37,24 +67,20 @@ public final class SkillSidebarOverlay implements LayeredDraw.Layer {
 
         String[] names = new String[all.length];
         String[] vals = new String[all.length];
-        int contentW = font.width(title);
         int totalLvl = 0;
         for (int i = 0; i < all.length; i++) {
             Skill s = all[i];
-            int xp = ClientSkillData.xp(s);
             int lvl = ClientSkillData.level(s);
             totalLvl += lvl;
             names[i] = s.display();
-            vals[i] = SkillCurve.xpToNext(xp) > 0 ? String.valueOf(lvl) : "MAX";
-            contentW = Math.max(contentW, font.width(names[i]) + GAP + font.width(vals[i]));
+            vals[i] = SkillCurve.xpToNext(ClientSkillData.xp(s)) > 0 ? String.valueOf(lvl) : "MAX";
         }
-        int charLvl = Math.max(1, Math.round(totalLvl / (float) all.length));
-        String charVal = "Lv " + charLvl;
-        contentW = Math.max(contentW, font.width("Character") + GAP + font.width(charVal));
+        String charVal = "Lv " + Math.max(1, Math.round(totalLvl / (float) all.length));
 
-        int w = contentW + PAD_X * 2;
+        int[] size = size(font); // the same maths bounds() uses, so the XP popups agree
+        int w = size[0];
         int titleH = 12;
-        int h = titleH + all.length * ROW_H + 3 + ROW_H + 3;
+        int h = size[1];
         int x = g.guiWidth() - MARGIN - w;
         int y = (g.guiHeight() - h) / 2;
 

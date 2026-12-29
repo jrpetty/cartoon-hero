@@ -57,19 +57,38 @@ public final class Abilities {
     public static void trigger(ServerPlayer p, int skillOrdinal) {
         Skill[] all = Skill.values();
         if (skillOrdinal < 0 || skillOrdinal >= all.length) return;
-        switch (all[skillOrdinal]) {
-            case MINING     -> cast(p, Skill.MINING, VoxeliaConfig.minersFocusLevel(), VoxeliaConfig.minersFocusCooldownSeconds(), () -> minersFocus(p));
-            case FORAGING   -> cast(p, Skill.FORAGING, VoxeliaConfig.overgrowthLevel(), VoxeliaConfig.overgrowthCooldownSeconds(), () -> overgrowth(p));
-            case COMBAT     -> cast(p, Skill.COMBAT, VoxeliaConfig.frenzyLevel(), VoxeliaConfig.frenzyCooldownSeconds(), () -> frenzy(p));
-            case FARMING    -> cast(p, Skill.FARMING, VoxeliaConfig.heartyMealLevel(), VoxeliaConfig.heartyMealCooldownSeconds(), () -> heartyMeal(p));
-            case ACROBATICS -> cast(p, Skill.ACROBATICS, VoxeliaConfig.leapLevel(), VoxeliaConfig.leapCooldownSeconds(), () -> leap(p));
-            case FISHING    -> cast(p, Skill.FISHING, VoxeliaConfig.maelstromLevel(), VoxeliaConfig.maelstromCooldownSeconds(), () -> maelstrom(p));
-            case EXCAVATION -> cast(p, Skill.EXCAVATION, VoxeliaConfig.excavateLevel(), VoxeliaConfig.excavateCooldownSeconds(), () -> excavate(p));
-            case DEFENSE    -> cast(p, Skill.DEFENSE, VoxeliaConfig.bulwarkLevel(), VoxeliaConfig.bulwarkCooldownSeconds(), () -> bulwark(p));
-            case COOKING    -> cast(p, Skill.COOKING, VoxeliaConfig.feastLevel(), VoxeliaConfig.feastCooldownSeconds(), () -> feast(p));
-            case ALCHEMY    -> cast(p, Skill.ALCHEMY, VoxeliaConfig.panaceaLevel(), VoxeliaConfig.panaceaCooldownSeconds(), () -> panacea(p));
-            case ARCHERY    -> cast(p, Skill.ARCHERY, VoxeliaConfig.volleyLevel(), VoxeliaConfig.volleyCooldownSeconds(), () -> volley(p));
-        }
+        Skill skill = all[skillOrdinal];
+        BooleanSupplier effect = switch (skill) {
+            case MINING     -> () -> minersFocus(p);
+            case FORAGING   -> () -> overgrowth(p);
+            case COMBAT     -> () -> frenzy(p);
+            case FARMING    -> () -> heartyMeal(p);
+            case ACROBATICS -> () -> leap(p);
+            case FISHING    -> () -> maelstrom(p);
+            case EXCAVATION -> () -> excavate(p);
+            case DEFENSE    -> () -> bulwark(p);
+            case COOKING    -> () -> feast(p);
+            case ALCHEMY    -> () -> panacea(p);
+            case ARCHERY    -> () -> volley(p);
+        };
+        cast(p, skill, Milestones.abilityLevel(skill), cooldownSeconds(skill), effect);
+    }
+
+    /** Each ability's cooldown from config — also synced so the client can show it. */
+    public static int cooldownSeconds(Skill skill) {
+        return switch (skill) {
+            case MINING     -> VoxeliaConfig.minersFocusCooldownSeconds();
+            case FORAGING   -> VoxeliaConfig.overgrowthCooldownSeconds();
+            case COMBAT     -> VoxeliaConfig.frenzyCooldownSeconds();
+            case FARMING    -> VoxeliaConfig.heartyMealCooldownSeconds();
+            case ACROBATICS -> VoxeliaConfig.leapCooldownSeconds();
+            case FISHING    -> VoxeliaConfig.maelstromCooldownSeconds();
+            case EXCAVATION -> VoxeliaConfig.excavateCooldownSeconds();
+            case DEFENSE    -> VoxeliaConfig.bulwarkCooldownSeconds();
+            case COOKING    -> VoxeliaConfig.feastCooldownSeconds();
+            case ALCHEMY    -> VoxeliaConfig.panaceaCooldownSeconds();
+            case ARCHERY    -> VoxeliaConfig.volleyCooldownSeconds();
+        };
     }
 
     // ---- framework ----

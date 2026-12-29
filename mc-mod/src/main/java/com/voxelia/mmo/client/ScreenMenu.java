@@ -16,14 +16,15 @@ import java.util.List;
 /**
  * The one entry point for everything that isn't an ability: a "Menu" button in the
  * top-right of every Voxelia panel that drops down the sibling screens (Talents,
- * Profile) and the display toggles (sidebar, HUD, HUD corner). Keeps the mod to a
+ * Profile, Leaderboards) and the display toggles (sidebar, HUD mode, HUD corner,
+ * XP popups). Keeps the mod to a
  * single screen keybind — open the Skills menu, reach everything else from here.
  */
 public final class ScreenMenu {
     /** Which screen is hosting this menu (its own row is marked current). */
-    public enum Page { SKILLS, TALENTS, PROFILE, LEADERBOARD }
+    public enum Page { SKILLS, SKILL_DETAIL, TALENTS, PROFILE, LEADERBOARD }
 
-    private enum Item { SKILLS, TALENTS, PROFILE, LEADERBOARD, SIDEBAR, HUD, HUD_CORNER }
+    private enum Item { SKILLS, TALENTS, PROFILE, LEADERBOARD, SIDEBAR, HUD, HUD_CORNER, XP_POPUPS }
 
     private static final int ROW_H = 12;
     private static final int SEP_H = 4;
@@ -167,7 +168,7 @@ public final class ScreenMenu {
                 ry += SEP_H;
             }
             boolean over = mouseX >= x1 && mouseX < x2 && mouseY >= ry && mouseY < ry + ROW_H;
-            boolean isCurrent = (order[i] == Item.SKILLS && current == Page.SKILLS)
+            boolean isCurrent = (order[i] == Item.SKILLS && (current == Page.SKILLS || current == Page.SKILL_DETAIL))
                 || (order[i] == Item.TALENTS && current == Page.TALENTS)
                 || (order[i] == Item.PROFILE && current == Page.PROFILE)
                 || (order[i] == Item.LEADERBOARD && current == Page.LEADERBOARD);
@@ -184,7 +185,7 @@ public final class ScreenMenu {
                     VoxeliaUi.pill(g, font, x2 - 6, ry, values[i], 0x6EE86E, true);
                 } else {
                     int vc = order[i] == Item.HUD_CORNER ? VoxeliaUi.LINK
-                        : ("On".equals(values[i]) ? VoxeliaUi.GOOD : VoxeliaUi.DISABLED);
+                        : ("Off".equals(values[i]) ? VoxeliaUi.DISABLED : VoxeliaUi.GOOD);
                     g.drawString(font, values[i], x2 - 6 - font.width(values[i]), ry + 2, vc);
                 }
             }
@@ -199,7 +200,7 @@ public final class ScreenMenu {
     private static String[] labels(Font font) {
         return new String[]{
             "Skills" + VoxeliaUi.keyTag(font, VoxeliaKeys.OPEN_MENU), "Talent Tree", "Character Profile",
-            "Leaderboards", "Skill Sidebar", "Corner HUD", "HUD Corner",
+            "Leaderboards", "Skill Sidebar", "Corner HUD", "HUD Corner", "XP Popups",
         };
     }
 
@@ -209,8 +210,10 @@ public final class ScreenMenu {
         return new String[]{
             "", unspent > 0 ? String.valueOf(unspent) : "", "", "",
             VoxeliaClientConfig.showSidebar() ? "On" : "Off",
-            VoxeliaClientConfig.showHud() ? "On" : "Off",
+            !VoxeliaClientConfig.showHud() ? "Off"
+                : VoxeliaClientConfig.hudMode() == VoxeliaClientConfig.HudMode.FULL ? "Full" : "Ability",
             cornerName(VoxeliaClientConfig.anchor()),
+            VoxeliaClientConfig.xpPopups() ? "On" : "Off",
         };
     }
 
@@ -265,7 +268,17 @@ public final class ScreenMenu {
             }
             // Toggles keep the dropdown open so you can see the change and flip another.
             case SIDEBAR -> VoxeliaClientConfig.setShowSidebar(!VoxeliaClientConfig.showSidebar());
-            case HUD -> VoxeliaClientConfig.setShowHud(!VoxeliaClientConfig.showHud());
+            case HUD -> { // Full → Ability only → Off → Full
+                if (!VoxeliaClientConfig.showHud()) {
+                    VoxeliaClientConfig.setShowHud(true);
+                    VoxeliaClientConfig.setHudMode(VoxeliaClientConfig.HudMode.FULL);
+                } else if (VoxeliaClientConfig.hudMode() == VoxeliaClientConfig.HudMode.FULL) {
+                    VoxeliaClientConfig.setHudMode(VoxeliaClientConfig.HudMode.ABILITY);
+                } else {
+                    VoxeliaClientConfig.setShowHud(false);
+                }
+            }
+            case XP_POPUPS -> VoxeliaClientConfig.setXpPopups(!VoxeliaClientConfig.xpPopups());
             case HUD_CORNER -> {
                 Anchor[] all = Anchor.values();
                 VoxeliaClientConfig.setAnchor(all[(VoxeliaClientConfig.anchor().ordinal() + 1) % all.length]);

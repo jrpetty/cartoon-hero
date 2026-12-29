@@ -175,8 +175,13 @@ public final class XpRates {
 
     // ── the Skill Detail screen's "How to train" table ──────────────────────
 
-    /** One row of the training table: what you do, and what it pays. */
-    public record Row(String source, String xp) {}
+    /**
+     * One row of the training table: what you do, what it pays, and — for simple
+     * per-action sources — the plural noun used in "≈ 75 hunger points eaten".
+     */
+    public record Row(String source, String xp, String unit) {
+        public Row(String source, String xp) { this(source, xp, null); }
+    }
 
     public static List<Row> guide(Skill skill) {
         return switch (skill) {
@@ -186,59 +191,58 @@ public final class XpRates {
                 new Row("Coal, copper, quartz ore", "12"),
                 new Row("Iron and redstone ore", "18"),
                 new Row("Gold and lapis ore", "25"),
-                new Row("Emerald ore", "50"),
-                new Row("Diamond ore", "60"),
+                new Row("Emerald / diamond ore", "50 / 60"),
                 new Row("Ancient debris", "80"),
-                new Row("Obsidian", "15"),
-                new Row("Netherrack", "1"));
+                new Row("Obsidian / netherrack", "15 / 1"));
             case FORAGING -> List.of(
-                new Row("Logs and stems", "8"),
-                new Row("Mushroom blocks", "3"),
-                new Row("Nether wart blocks", "2"),
-                new Row("Leaves", "1"));
+                new Row("Logs and stems", "8", "logs"),
+                new Row("Mushroom blocks", "3", "mushroom blocks"),
+                new Row("Nether wart blocks", "2", "wart blocks"),
+                new Row("Leaves", "1", "leaves"));
             case FARMING -> List.of(
-                new Row("Ripe wheat, carrots, potatoes, beetroot", "6"),
+                new Row("Ripe wheat, carrots, potatoes", "6"),
+                new Row("Ripe beetroot", "6"),
                 new Row("Melons and pumpkins", "8"),
-                new Row("Ripe nether wart and cocoa", "8"),
-                new Row("Picking sweet or glow berries", "4"),
-                new Row("Grown sugar cane or cactus, per block", "3"),
-                new Row("Grown bamboo or kelp, per block", "1"));
+                new Row("Ripe nether wart, cocoa", "8"),
+                new Row("Picking berries", "4"),
+                new Row("Grown sugar cane, cactus", "3"),
+                new Row("Grown bamboo, kelp", "1"));
             case EXCAVATION -> List.of(
-                new Row("Dirt, grass, sand, gravel, mud…", "5"),
-                new Row("Mycelium and podzol", "6"),
-                new Row("Clay", "8"),
-                new Row("Snow layers", "1"));
+                new Row("Dirt, grass, sand, gravel, mud…", "5", "blocks of dirt or sand"),
+                new Row("Mycelium and podzol", "6", "mycelium blocks"),
+                new Row("Clay", "8", "clay blocks"),
+                new Row("Snow layers", "1", "snow layers"));
             case COMBAT -> List.of(
-                new Row("Killing a hostile mob", "4 + ½ max HP"),
-                new Row("Killing any other creature", "½ max HP"),
-                new Row("Mobs from spawners or breeding", "reduced"));
+                new Row("Killing a hostile mob", "4 + ½ HP"),
+                new Row("Killing anything else", "½ max HP"),
+                new Row("Spawner or bred mobs", "reduced"));
             case ARCHERY -> List.of(
                 new Row("Landing an arrow", "½ damage dealt"),
                 new Row("Per hit", "2–20"));
             case DEFENSE -> List.of(
-                new Row("Taking a hit from a creature", "damage taken"),
+                new Row("Hit by a creature", "damage taken"),
                 new Row("Per hit", "1–20"));
             case ACROBATICS -> List.of(
                 new Row("Taking fall damage", "6 × damage"),
                 new Row("Per fall, at least", "5"));
             case FISHING -> List.of(
-                new Row("Any catch", String.valueOf(FISH_CATCH)),
+                new Row("Any catch", String.valueOf(FISH_CATCH), "catches"),
                 new Row("Treasure catch, on top", "+" + FISH_TREASURE));
             case COOKING -> List.of(
-                new Row("Eating, per hunger point restored", String.valueOf(EAT_PER_HUNGER)),
-                new Row("Cooked food from a furnace or smoker", String.valueOf(COOKED_PER_ITEM)));
+                new Row("Eating, per hunger point", String.valueOf(EAT_PER_HUNGER), "hunger points eaten"),
+                new Row("Furnace or smoker food", String.valueOf(COOKED_PER_ITEM), "cooked foods"));
             case ALCHEMY -> List.of(
-                new Row("Brewing a potion", String.valueOf(BREW)),
-                new Row("Drinking a potion with effects", String.valueOf(DRINK)));
+                new Row("Brewing a potion", String.valueOf(BREW), "potions brewed"),
+                new Row("Drinking a real potion", String.valueOf(DRINK), "potions drunk"));
         };
     }
 
     /** A one-line caution under the table, where a skill has an anti-farming rule. */
     public static String guideNote(Skill skill) {
         return switch (skill) {
-            case MINING, FORAGING, EXCAVATION -> "Blocks you placed yourself pay nothing.";
+            case MINING, FORAGING, EXCAVATION -> "Placed blocks pay nothing.";
             case FARMING -> "Crops pay only when fully grown.";
-            case FISHING -> "Move to a new spot every few catches.";
+            case FISHING -> "Fish a new spot every 10 catches.";
             case ACROBATICS -> "Repeat landings in one spot pay nothing.";
             case DEFENSE -> "Only hits from creatures count.";
             case COOKING -> "Eating while full pays nothing.";

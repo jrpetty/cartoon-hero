@@ -19,9 +19,12 @@ import java.util.List;
  * pickaxe"). The server owns these numbers — they fold in config rates and the
  * player's talent ranks — so the client is told rather than guessing. {@code unlocks}
  * is {@link com.voxelia.mmo.progression.Milestones#unlockTable()}, so locked
- * abilities and passives can be drawn as locked.
+ * abilities and passives can be drawn as locked; {@code cooldowns} are each ability's
+ * cooldown in seconds; and the two multipliers let the Skill Detail screen show the
+ * XP a player will actually get.
  */
-public record PerksSyncPayload(List<String> lines, List<Integer> unlocks) implements CustomPacketPayload {
+public record PerksSyncPayload(List<String> lines, List<Integer> unlocks, List<Integer> cooldowns,
+                               double xpMultiplier, double farmedMobXpMultiplier) implements CustomPacketPayload {
 
     public static final Type<PerksSyncPayload> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath(VoxeliaMMO.MOD_ID, "perks_sync"));
@@ -35,12 +38,16 @@ public record PerksSyncPayload(List<String> lines, List<Integer> unlocks) implem
         StreamCodec.composite(
             STRINGS, PerksSyncPayload::lines,
             INTS, PerksSyncPayload::unlocks,
+            INTS, PerksSyncPayload::cooldowns,
+            ByteBufCodecs.DOUBLE, PerksSyncPayload::xpMultiplier,
+            ByteBufCodecs.DOUBLE, PerksSyncPayload::farmedMobXpMultiplier,
             PerksSyncPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(PerksSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ClientPerks.update(payload.lines(), payload.unlocks()));
+        context.enqueueWork(() -> ClientPerks.update(payload.lines(), payload.unlocks(), payload.cooldowns(),
+            payload.xpMultiplier(), payload.farmedMobXpMultiplier()));
     }
 }

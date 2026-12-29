@@ -3,13 +3,17 @@ package com.voxelia.mmo.config;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Client-only config: the skills HUD's visibility and placement, so each player
- * can move it to whichever corner they like. Lives in config/voxelia_mmo-client.toml.
+ * Client-only config: the skills HUD's visibility, mode and placement, and the
+ * feedback toggles (XP popups, ability-ready chime). Lives in
+ * config/voxelia_mmo-client.toml.
  */
 public final class VoxeliaClientConfig {
     private VoxeliaClientConfig() {}
 
     public enum Anchor { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+
+    /** FULL: every skill plus the ability. ABILITY: just the selected ability. */
+    public enum HudMode { FULL, ABILITY }
 
     public static final ModConfigSpec SPEC;
 
@@ -19,6 +23,9 @@ public final class VoxeliaClientConfig {
     private static final ModConfigSpec.EnumValue<Anchor> ANCHOR;
     private static final ModConfigSpec.IntValue OFFSET_X;
     private static final ModConfigSpec.IntValue OFFSET_Y;
+    private static final ModConfigSpec.EnumValue<HudMode> HUD_MODE;
+    private static final ModConfigSpec.BooleanValue XP_POPUPS;
+    private static final ModConfigSpec.BooleanValue READY_CHIME;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -35,6 +42,15 @@ public final class VoxeliaClientConfig {
             .defineInRange("offsetX", 4, 0, 8000);
         OFFSET_Y = b.comment("Vertical offset in pixels from the anchored corner.")
             .defineInRange("offsetY", 4, 0, 8000);
+        HUD_MODE = b.comment("FULL shows every skill plus your selected ability; ABILITY shows just the ability.")
+            .defineEnum("hudMode", HudMode.FULL);
+        b.pop();
+
+        b.comment("Feedback.").push("feedback");
+        XP_POPUPS = b.comment("Show a small XP popup beside the hotbar when a skill gains XP.")
+            .define("xpPopups", true);
+        READY_CHIME = b.comment("Play a soft chime when your selected ability comes off cooldown.")
+            .define("abilityReadyChime", true);
         b.pop();
         SPEC = b.build();
     }
@@ -48,4 +64,9 @@ public final class VoxeliaClientConfig {
     public static void setAnchor(Anchor a) { ANCHOR.set(a); }
     public static int offsetX() { return OFFSET_X.get(); }
     public static int offsetY() { return OFFSET_Y.get(); }
+    public static HudMode hudMode() { return HUD_MODE.get(); }
+    public static void setHudMode(HudMode m) { HUD_MODE.set(m); }
+    public static boolean xpPopups() { return XP_POPUPS.get(); }
+    public static void setXpPopups(boolean v) { XP_POPUPS.set(v); }
+    public static boolean abilityReadyChime() { return READY_CHIME.get(); }
 }
