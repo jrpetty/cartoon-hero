@@ -32,8 +32,8 @@ import java.util.List;
  * walls shut, which means no night can ever strand anybody - and nothing has to
  * be cut, so nothing erodes, and a chart stays true.
  *
- * <p>{@code tools/verify_maze_presets.py} is the same arithmetic in Python and
- * walks every day of the calendar over it.
+ * <p>The {@code everyMazeDayCanBeSolved} game test walks a hundred and twenty days
+ * of the calendar over it on every build, and the tour walks the real blocks.
  *
  * <h2>Why there are roads</h2>
  *

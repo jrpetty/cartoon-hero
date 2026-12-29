@@ -37,7 +37,7 @@ import java.util.Set;
  * answer is not.
  *
  * <p>And because it is one sequence, every day of it can be checked before it
- * ever ships (tools/verify_maze_presets.py walks the identical arithmetic).
+ * ever ships: the {@code everyMazeDayCanBeSolved} game test does, on every build.
  *
  * <h2>The guarantee</h2>
  *
@@ -74,8 +74,8 @@ public final class MazeDoors extends SavedData {
     private static final int RETRIES = 24;
     /**
      * The calendar's seed. Any number would do: the ladder below never adopts a
-     * day that cannot be solved, and tools/verify_maze_presets.py walks the whole
-     * thing, every day of every game, to show it.
+     * day that cannot be solved, and a game test walks a hundred and twenty days of
+     * it to show that it has never needed to.
      */
     private static final int CAL = 0xCD4;
 
@@ -114,11 +114,8 @@ public final class MazeDoors extends SavedData {
 
     /**
      * Which authored layout the ladder falls back to when nothing gentler
-     * works. Verified offline (tools/verify_maze_presets.py) to reach every
-     * one of the seven portals with the Dead Glade treated as solid and its
-     * camp still enterable - only day_4 and day_6 qualify; the base layout
-     * misses portals outright, and day_7 loses three of them once routes may
-     * not thread through the camp.
+     * works. With the roads laid any of the seven would do; this one reached
+     * every portal on its own before there were any.
      */
     private static final String ATLAS_NAME = "day_6";
 

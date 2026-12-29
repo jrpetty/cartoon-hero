@@ -13,6 +13,71 @@ behaviour that was already there · **docs**
 
 ## Unreleased
 
+### The Maze, rebuilt
+
+The Maze worked, and most of it was the same grey corridor. It is now eight
+places with a road into each, under a sky of its own, and every block of it is
+checked.
+
+- **feat** **Eight sections that look like eight places.** The Hive, the
+  Rustworks, the Overgrowth, the Boneyard, the Cistern, the Frost Gallery, the
+  Hollow and the Bloom each have their own stone, plants, lamps, haze, drifting
+  air and distant sounds, and a landmark court in the middle with a waystone
+  that says where you are. The name comes up as you walk in. Seven of them have
+  a way out somewhere. The Hive does not.
+- **feat** **Walls more than twice the height**: forty blocks, buttressed round the Glade.
+- **feat** **Roads.** Each of the four doors has a paved road to the two sections
+  it serves, and a sign over it that says which two. The paving gives out before
+  the exit does.
+- **feat** **A sky.** Cloud and night lights drawn to be seen from the bottom of a
+  corridor, a sun and moon that keep the Maze's clock, and amber light before the
+  doors shut. The lights turn red while the walls are moving. When somebody finds
+  the way out, a column of light stands over it until it closes.
+- **feat** **A chart you can plan with.** The hub's chart was coloured squares. It
+  now draws the corridors people have walked, with every opening, the walls that
+  move marked in amber, and a list of the eight sections and how much of each is
+  known. The way out is still never on it.
+- **feat** **The panel says where you are and what to do about it**: the section,
+  the weather, day three of eight, and one short line on what comes next.
+- **feat** **A bigger Glade**, with a Longhouse, a bell tower, a medical bench, a
+  larder, huts for sleeping in and a lift in the middle with a place for each
+  trade's supplies.
+- **change** **Every game starts on a different page.** The walls still move in the
+  same order for ever, but a new game comes in somewhere else in it, so the way
+  out on your second first morning is not the way out on your first.
+- **change** **The caches are worth finding.** Twenty-eight a day, in dead ends and
+  at every landmark, and some hold a torn page that rules sections out.
+- **change** **Nothing about the Maze needs a command.** Bandages and rations come
+  from a bench and a barrel, races are called by sneaking and using the bell, and
+  you leave from the hub. `/maze` is for operators only.
+- **fix** **Parts of the Maze could not be walked to**, and some days had no route
+  to the way out until one was cut through the walls. The plan is now one
+  connected piece with every moving wall shut, so no night can strand anybody.
+  A test walks a hundred and twenty days of it on every build.
+- **fix** **Nothing floats and nothing is half there.** Lanterns with nothing over
+  them, vines left hanging where a wall had opened, fences and bars that did not
+  join, single halves of tall plants. The last thing a build does now is ask every
+  such block, by the game's own rules, whether it can be where it is.
+- **fix** **An empty Maze ended the game.** Everybody logging out, or the server
+  restarting, threw the run away. The clock now stops and waits.
+- **fix** **Sleeping in the Glade blew up the hut.** Beds work, and when everybody
+  is in one it is morning.
+- **fix** **The way out could be sealed behind the person who found it**, if they
+  found it after dark. While it is open, the doors and the walls stay as they are.
+- **fix** The big Grievers were wider than the corridors, and the holes raiders
+  made were narrower than the raiders.
+- **fix** The horde in front of the exit burned in the sunlight.
+- **fix** A closing door could shut somebody inside it. It pushes them out.
+- **fix** Any named potion cured a sting. Only serum does.
+- **fix** The run clock could be started from beside the exit, and kept going in
+  the Glade.
+- **fix** The first delivery came up before anybody had a trade to be given
+  supplies for. Late joiners get their share too.
+- **fix** Runner experience for standing still, double crops from unripe plants, and
+  credits for changing trade over and over are gone.
+- **fix** The posts, desks, signs and lamps that make the Glade work cannot be
+  broken by accident.
+
 ### The Fifth Sun
 
 The Temple and the Bridge were the same run every time. The horde grew; you did

@@ -104,7 +104,7 @@ public final class MazeAtmosphere {
 
     @SubscribeEvent
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
-        if (!here() || event.getCamera().getFluidInCamera() != FogType.NONE) {
+        if (!here() || event.getCamera().getFluidInCamera() != FogType.NONE || MazeSkyEffects.blind()) {
             return;
         }
         float[] fog = MazeMood.fog();

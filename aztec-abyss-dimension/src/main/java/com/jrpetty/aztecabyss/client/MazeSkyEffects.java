@@ -124,7 +124,7 @@ public class MazeSkyEffects extends DimensionSpecialEffects {
         return true;
     }
 
-    private static boolean blind() {
+    static boolean blind() {
         var p = Minecraft.getInstance().player;
         return p != null && (p.hasEffect(MobEffects.BLINDNESS) || p.hasEffect(MobEffects.DARKNESS));
     }
@@ -134,6 +134,7 @@ public class MazeSkyEffects extends DimensionSpecialEffects {
         float[] high = MazeMood.high();
         float[] fog = MazeMood.fog();
         // What is behind the end of a corridor is the haze in it, not the sky.
+        // Blind, there is nothing behind it at all.
         boolean blind = blind();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
