@@ -1,4 +1,4 @@
-PASS  create-world  (70 ticks)
+PASS  create-world  (68 ticks)
 PASS  settle  (120 ticks)
 SHOT  01_picker
 PASS  picker  (40 ticks)
@@ -9,12 +9,12 @@ SHOT  10_temple_arrival
 PASS  temple-enter  (160 ticks)
 SHOT  14_blessing_patron
 PASS  temple-patron  (90 ticks)
-PASS  temple-patron-take  (25 ticks)
+PASS  temple-patron-take  (24 ticks)
 SHOT  11_temple_round
 PASS  temple-round  (220 ticks)
 SHOT  17_temple_combat
 PASS  temple-hits [tour swings]  (48 ticks)
-PASS  temple-clear [tour kills the wave]  (55 ticks)
+PASS  temple-clear [tour kills the wave]  (153 ticks)
 SHOT  15_blessing_reward
 PASS  temple-reward  (90 ticks)
 PASS  temple-reward-take  (25 ticks)
@@ -41,7 +41,7 @@ PASS  warlord-fights  (150 ticks)
 SHOT  19_warlord_fighting_2
 PASS  warlord-fights-on  (70 ticks)
 SHOT  19_warlord_falls
-PASS  warlord-falls [tour kills it]  (57 ticks)
+PASS  warlord-falls [tour kills it]  (55 ticks)
 SHOT  28_murals_west
 PASS  murals-west [tour flies, and wakes every god]  (280 ticks)
 SHOT  28_murals_east
@@ -52,11 +52,11 @@ SHOT  28_murals_south
 PASS  murals-south  (60 ticks)
 SHOT  a0_art_temple
 PASS  temple-art  (80 ticks)
-PASS  temple-art-done  (16 ticks)
+PASS  temple-art-done  (15 ticks)
 SHOT  12_temple_between_rounds
 PASS  temple-glyph  (80 ticks)
 SHOT  13_temple_recap
-PASS  temple-extract  (58 ticks)
+PASS  temple-extract  (56 ticks)
 PASS  recap-close  (40 ticks)
 PASS  bridge-choose  (20 ticks)
 PASS  bridge-portal-confirm  (30 ticks)
@@ -64,7 +64,7 @@ SHOT  20_bridge_arrival
 PASS  bridge-enter  (160 ticks)
 SHOT  26_blessing_bridge
 PASS  bridge-patron  (90 ticks)
-PASS  bridge-patron-take  (24 ticks)
+PASS  bridge-patron-take  (22 ticks)
 PASS  bridge-round  (48 ticks)
 SHOT  21_bridge_round
 PASS  bridge-horde  (90 ticks)
@@ -90,30 +90,30 @@ SHOT  24_records_your_runs
 PASS  records-runs  (30 ticks)
 PASS  records-close  (10 ticks)
 SHOT  30_maze_induction
-PASS  maze-enter  (1951 ticks)
+PASS  maze-enter  (1973 ticks)
 SHOT  31_maze_induction_runner
 PASS  maze-pick-runner  (30 ticks)
 SHOT  96_s4_induction
 PASS  induction-s4  (27 ticks)
-PASS  induction-s3  (28 ticks)
+PASS  induction-s3  (27 ticks)
 SHOT  32_glade_day
 PASS  maze-come-up  (140 ticks)
-PASS  maze-charted [tour is given a week of walking]  (25 ticks)
+PASS  maze-charted [tour is given a week of walking]  (24 ticks)
 SHOT  33_hub_status
 PASS  hub  (40 ticks)
 SHOT  34_hub_chart
 PASS  hub-chart  (30 ticks)
 SHOT  97_s4_hub_chart
-PASS  hub-s4  (27 ticks)
+PASS  hub-s4  (26 ticks)
 SHOT  97b_s4_hub_status
-PASS  hub-s4-click [a real click, through the fitted layout]  (28 ticks)
-PASS  hub-s3  (29 ticks)
-PASS  hub-close  (21 ticks)
+PASS  hub-s4-click [a real click, through the fitted layout]  (26 ticks)
+PASS  hub-s3  (27 ticks)
+PASS  hub-close  (22 ticks)
 SHOT  35_trade_board
 PASS  trade-board  (30 ticks)
 SHOT  98_s4_trade_board
-PASS  trade-board-s4  (26 ticks)
-PASS  trade-board-s3  (25 ticks)
+PASS  trade-board-s4  (27 ticks)
+PASS  trade-board-s3  (27 ticks)
 SHOT  36_skills
 PASS  skills  (30 ticks)
 SHOT  37_orders
@@ -121,58 +121,58 @@ PASS  orders  (30 ticks)
 SHOT  99_s4_orders
 PASS  orders-s4  (25 ticks)
 PASS  orders-s3  (25 ticks)
-PASS  orders-close  (24 ticks)
-LOOKED  inspect  doors_day_0 by exit_0: 4587010 blocks, 0 wrong
-LOOKED  inspect  doors_day_0 by exit_0: 4587014 blocks, 0 wrong
-LOOKED  inspect  doors_day_1 by exit_4: 4587669 blocks, 0 wrong
-LOOKED  inspect  doors_day_2 by exit_1: 4587655 blocks, 0 wrong
-LOOKED  inspect  doors_day_3 by exit_2: 4587649 blocks, 0 wrong
-LOOKED  inspect  doors_day_4 by exit_1: 4586389 blocks, 0 wrong
-LOOKED  inspect  doors_day_5 by exit_6: 4585736 blocks, 0 wrong
-LOOKED  inspect  doors_day_6 by exit_6: 4585737 blocks, 0 wrong
-LOOKED  inspect  doors_day_7 by exit_5: 4586388 blocks, 0 wrong
-LOOKED  inspect  doors_day_8 by exit_3: 4587039 blocks, 0 wrong
-PASS  inspect [tour looks at every block]  (577 ticks)
-LOOKED  light: 0 chunks lit wrongly after 1 looks, 1207 microseconds each
-PASS  light [tour looks for dark places]  (239 ticks)
-PASS  glade-far  (13 ticks)
+PASS  orders-close  (23 ticks)
+LOOKED  inspect  doors_day_0 by exit_0: 4587452 blocks, 0 wrong
+LOOKED  inspect  doors_day_0 by exit_0: 4587455 blocks, 0 wrong
+LOOKED  inspect  doors_day_1 by exit_4: 4588113 blocks, 0 wrong
+LOOKED  inspect  doors_day_2 by exit_1: 4588101 blocks, 0 wrong
+LOOKED  inspect  doors_day_3 by exit_2: 4588099 blocks, 0 wrong
+LOOKED  inspect  doors_day_4 by exit_1: 4586844 blocks, 0 wrong
+LOOKED  inspect  doors_day_5 by exit_6: 4586189 blocks, 0 wrong
+LOOKED  inspect  doors_day_6 by exit_6: 4586189 blocks, 0 wrong
+LOOKED  inspect  doors_day_7 by exit_5: 4586842 blocks, 0 wrong
+LOOKED  inspect  doors_day_8 by exit_3: 4587490 blocks, 0 wrong
+PASS  inspect [tour looks at every block]  (576 ticks)
+LOOKED  light: 0 chunks lit wrongly after 1 looks, 1177 microseconds each
+PASS  light [tour looks for dark places]  (242 ticks)
+PASS  glade-far  (16 ticks)
 LOOKED  glade-nw: still drawing after 500 ticks
 LOOKED  glade-nw: lit after 500 ticks
 SHOT  g0_glade_from_nw
-PASS  glade-nw [tour flies]  (534 ticks)
-LOOKED  glade-ne: lit after 280 ticks
+PASS  glade-nw [tour flies]  (536 ticks)
+LOOKED  glade-ne: lit after 270 ticks
 SHOT  g1_glade_from_ne
-PASS  glade-ne [tour flies]  (318 ticks)
+PASS  glade-ne [tour flies]  (303 ticks)
 LOOKED  glade-se: lit after 210 ticks
 SHOT  g2_glade_from_se
-PASS  glade-se [tour flies]  (244 ticks)
+PASS  glade-se [tour flies]  (246 ticks)
 LOOKED  glade-sw: lit after 210 ticks
 SHOT  g3_glade_from_sw
 PASS  glade-sw [tour flies]  (245 ticks)
-LOOKED  glade-box: lit after 270 ticks
+LOOKED  glade-box: lit after 290 ticks
 SHOT  g4_the_box
-PASS  glade-box [tour flies]  (309 ticks)
+PASS  glade-box [tour flies]  (329 ticks)
 LOOKED  glade-beach: lit after 380 ticks
 SHOT  g5_beach
-PASS  glade-beach [tour flies]  (416 ticks)
-LOOKED  glade-lake: lit after 350 ticks
+PASS  glade-beach [tour flies]  (420 ticks)
+LOOKED  glade-lake: lit after 360 ticks
 SHOT  g6_lake
-PASS  glade-lake [tour flies]  (394 ticks)
-LOOKED  glade-oak: lit after 410 ticks
+PASS  glade-lake [tour flies]  (401 ticks)
+LOOKED  glade-oak: lit after 420 ticks
 SHOT  g7_old_oak
-PASS  glade-oak [tour flies]  (457 ticks)
-LOOKED  glade-trades: lit after 350 ticks
+PASS  glade-oak [tour flies]  (463 ticks)
+LOOKED  glade-trades: lit after 360 ticks
 SHOT  g8_trade_stones
-PASS  glade-trades [tour flies]  (392 ticks)
+PASS  glade-trades [tour flies]  (400 ticks)
 LOOKED  glade-desks: lit after 450 ticks
 SHOT  g9_desk_stones
-PASS  glade-desks [tour flies]  (497 ticks)
-LOOKED  glade-woods: lit after 130 ticks
+PASS  glade-desks [tour flies]  (498 ticks)
+LOOKED  glade-woods: lit after 120 ticks
 SHOT  ga_woods
-PASS  glade-woods [tour flies]  (152 ticks)
-LOOKED  glade-crops: lit after 120 ticks
+PASS  glade-woods [tour flies]  (142 ticks)
+LOOKED  glade-crops: lit after 110 ticks
 SHOT  gb_crops
-PASS  glade-crops [tour flies]  (151 ticks)
+PASS  glade-crops [tour flies]  (140 ticks)
 PASS  glade-ground  (40 ticks)
 PASS  glade-raid-ways-in  (20 ticks)
 PASS  glade-dig-sand  (40 ticks)
@@ -180,64 +180,64 @@ SHOT  4c_section_card
 PASS  section-card  (48 ticks)
 PASS  section-card-home  (30 ticks)
 PASS  maze-far  (12 ticks)
-LOOKED  court-0: lit after 260 ticks
+LOOKED  court-0: lit after 270 ticks
 SHOT  m0_court
-PASS  court-0 [tour flies]  (287 ticks)
+PASS  court-0 [tour flies]  (297 ticks)
 LOOKED  hall-0: lit after 100 ticks
 SHOT  m0_hall
 PASS  hall-0 [tour flies]  (130 ticks)
-LOOKED  court-1: lit after 290 ticks
+LOOKED  court-1: lit after 280 ticks
 SHOT  m1_court
-PASS  court-1 [tour flies]  (317 ticks)
-LOOKED  hall-1: lit after 100 ticks
+PASS  court-1 [tour flies]  (307 ticks)
+LOOKED  hall-1: lit after 110 ticks
 SHOT  m1_hall
 PASS  hall-1 [tour flies]  (130 ticks)
-LOOKED  court-2: lit after 380 ticks
+LOOKED  court-2: lit after 370 ticks
 SHOT  m2_court
-PASS  court-2 [tour flies]  (415 ticks)
+PASS  court-2 [tour flies]  (408 ticks)
 LOOKED  hall-2: lit after 140 ticks
 SHOT  m2_hall
-PASS  hall-2 [tour flies]  (164 ticks)
-LOOKED  court-3: lit after 290 ticks
+PASS  hall-2 [tour flies]  (163 ticks)
+LOOKED  court-3: lit after 300 ticks
 SHOT  m3_court
-PASS  court-3 [tour flies]  (317 ticks)
-LOOKED  hall-3: lit after 210 ticks
+PASS  court-3 [tour flies]  (327 ticks)
+LOOKED  hall-3: lit after 200 ticks
 SHOT  m3_hall
-PASS  hall-3 [tour flies]  (236 ticks)
-LOOKED  court-4: lit after 230 ticks
+PASS  hall-3 [tour flies]  (226 ticks)
+LOOKED  court-4: lit after 240 ticks
 SHOT  m4_court
-PASS  court-4 [tour flies]  (255 ticks)
-LOOKED  hall-4: lit after 220 ticks
+PASS  court-4 [tour flies]  (265 ticks)
+LOOKED  hall-4: lit after 230 ticks
 SHOT  m4_hall
-PASS  hall-4 [tour flies]  (246 ticks)
+PASS  hall-4 [tour flies]  (257 ticks)
 LOOKED  court-5: lit after 200 ticks
 SHOT  m5_court
-PASS  court-5 [tour flies]  (222 ticks)
+PASS  court-5 [tour flies]  (224 ticks)
 LOOKED  hall-5: lit after 220 ticks
 SHOT  m5_hall
-PASS  hall-5 [tour flies]  (247 ticks)
+PASS  hall-5 [tour flies]  (246 ticks)
 LOOKED  court-6: lit after 250 ticks
 SHOT  m6_court
-PASS  court-6 [tour flies]  (279 ticks)
+PASS  court-6 [tour flies]  (277 ticks)
 LOOKED  hall-6: lit after 150 ticks
 SHOT  m6_hall
 PASS  hall-6 [tour flies]  (173 ticks)
-LOOKED  court-7: lit after 290 ticks
-NEAR  court-7: item at 140, 61, 347
+LOOKED  court-7: lit after 300 ticks
+NEAR  court-7: item at 137, 61, 344
 SHOT  m7_court
-PASS  court-7 [tour flies]  (323 ticks)
+PASS  court-7 [tour flies]  (335 ticks)
 LOOKED  hall-7: lit after 100 ticks
 SHOT  m7_hall
 PASS  hall-7 [tour flies]  (130 ticks)
-LOOKED  court-2-back: lit after 230 ticks
+LOOKED  court-2-back: lit after 220 ticks
 SHOT  m2_court_back
-PASS  court-2-back [tour flies]  (256 ticks)
-LOOKED  court-5-back: lit after 200 ticks
+PASS  court-2-back [tour flies]  (247 ticks)
+LOOKED  court-5-back: lit after 70 ticks
 SHOT  m5_court_back
-PASS  court-5-back [tour flies]  (223 ticks)
+PASS  court-5-back [tour flies]  (130 ticks)
 LOOKED  dead-glade: lit after 170 ticks
 SHOT  m8_dead_glade
-PASS  dead-glade [tour flies]  (194 ticks)
+PASS  dead-glade [tour flies]  (196 ticks)
 SHOT  m9_griever_hole
 PASS  griever-hole [tour flies]  (130 ticks)
 SHOT  42_maze_aerial
@@ -247,7 +247,7 @@ PASS  maze-corridor  (120 ticks)
 PASS  maze-ground  (60 ticks)
 SHOT  45_glade_dusk
 PASS  maze-dusk [tour fast-forwards to the warning]  (150 ticks)
-PASS  door-pose [tour fast-forwards to dusk]  (29 ticks)
+PASS  door-pose [tour fast-forwards to dusk]  (30 ticks)
 SHOT  38_doors_closing
 PASS  doors-closing  (95 ticks)
 SHOT  39_doors_sealed
@@ -256,45 +256,42 @@ SHOT  40_night_griever
 PASS  night-out  (50 ticks)
 SHOT  44_griever_closeup
 PASS  griever-closeup [tour sees in the dark]  (80 ticks)
-PASS  griever-clear  (26 ticks)
+PASS  griever-clear  (24 ticks)
 SHOT  46_glade_night
 PASS  maze-night-sky  (150 ticks)
 SHOT  gc_night_from_the_beach
 PASS  maze-night-stones  (110 ticks)
-PASS  maze-night-stones-down  (28 ticks)
+PASS  maze-night-stones-down  (26 ticks)
 SHOT  47_midnight
 PASS  maze-midnight [tour fast-forwards to midnight]  (150 ticks)
 PASS  maze-walls-moved  (60 ticks)
-LOOKED  inspect-after-midnight  doors_day_2 by exit_1: 4591642 blocks, 0 wrong
-PASS  inspect-after-midnight [tour looks at every block]  (99 ticks)
-LOOKED  light-after-midnight: 0 chunks lit wrongly after 1 looks, 1231 microseconds each
-PASS  light-after-midnight [tour looks for dark places]  (240 ticks)
-FAIL  maze-sleep  - timed out after 901 ticks
-SHOT  FAIL_maze-sleep
-PASS  box-came-up  (32 ticks)
+LOOKED  inspect-after-midnight  doors_day_1 by exit_4: 4592129 blocks, 0 wrong
+PASS  inspect-after-midnight [tour looks at every block]  (97 ticks)
+LOOKED  light-after-midnight: 0 chunks lit wrongly after 1 looks, 1272 microseconds each
+PASS  light-after-midnight [tour looks for dark places]  (241 ticks)
+PASS  maze-sleep  (60 ticks)
+PASS  box-came-up  (31 ticks)
 PASS  beach-filled-in  (31 ticks)
 SHOT  48_second_morning
 PASS  maze-morning  (130 ticks)
-PASS  maze-quiet-dusk-2 [tour fast-forwards]  (63 ticks)
-FAIL  maze-quiet-dawn-2 [tour fast-forwards]  - timed out after 601 ticks
-SHOT  FAIL_maze-quiet-dawn-2__tour_fast-forwards_
-PASS  maze-raid-dusk [tour fast-forwards]  (76 ticks)
-FAIL  maze-raid-starts  - timed out after 1201 ticks
-SHOT  FAIL_maze-raid-starts
+PASS  maze-quiet-dusk-2 [tour fast-forwards]  (65 ticks)
+PASS  maze-quiet-dawn-2 [tour fast-forwards]  (60 ticks)
+PASS  maze-raid-dusk [tour fast-forwards]  (60 ticks)
+PASS  maze-raid-starts  (66 ticks)
 SHOT  49_raid_wall
 PASS  maze-raid-wall  (80 ticks)
-FAIL  maze-raid-breach  - timed out after 3601 ticks
-SHOT  FAIL_maze-raid-breach
-FAIL  maze-raid-dawn [tour fast-forwards]  - timed out after 601 ticks
-SHOT  FAIL_maze-raid-dawn__tour_fast-forwards_
-PASS  maze-raid-mended  (23 ticks)
-LOOKED  inspect-after-raid  doors_day_4 by exit_1: 4586889 blocks, 0 wrong
-PASS  inspect-after-raid [tour looks at every block]  (104 ticks)
-LOOKED  light-after-raid: 0 chunks lit wrongly after 1 looks, 1276 microseconds each
-PASS  light-after-raid [tour looks for dark places]  (228 ticks)
+SHOT  4a_raid_breach
+PASS  maze-raid-breach  (1040 ticks)
+PASS  maze-raid-dawn [tour fast-forwards]  (80 ticks)
+PASS  maze-raid-mended  (38 ticks)
+LOOKED  inspect-after-raid  doors_day_3 by exit_2: 4588482 blocks, 0 wrong
+PASS  inspect-after-raid [tour looks at every block]  (99 ticks)
+LOOKED  light-after-raid: 1 chunks lit wrongly at look 1, dark: 5 blocks, block light 0 where it should be 1 at 639, 66, 126
+LOOKED  light-after-raid: 0 chunks lit wrongly after 2 looks, 1330 microseconds each
+PASS  light-after-raid [tour looks for dark places]  (518 ticks)
 SHOT  4b_way_out_open
 PASS  maze-way-out [tour opens it from outside]  (130 ticks)
-PASS  maze-last-stand  (13 ticks)
+PASS  maze-last-stand  (12 ticks)
 SHOT  4d_last_stand
 PASS  maze-last-stand-seen  (115 ticks)
 PASS  maze-last-stand-down  (10 ticks)
@@ -316,7 +313,7 @@ PASS  creator-check  (40 ticks)
 PASS  creator-playtest  (20 ticks)
 SHOT  56b_playtest_patron
 PASS  playtest-patron  (90 ticks)
-PASS  playtest-patron-take  (20 ticks)
+PASS  playtest-patron-take  (18 ticks)
 SHOT  56_creator_playtest
 PASS  playtest-round  (140 ticks)
 PASS  creator-console-again  (20 ticks)
@@ -339,10 +336,10 @@ SHOT  51_picker_after_runs
 PASS  picker-after  (40 ticks)
 SHOT  52_player_maps
 PASS  player-maps  (30 ticks)
-PASS  play-published  (27 ticks)
+PASS  play-published  (26 ticks)
 SHOT  58b_published_patron
 PASS  published-patron  (90 ticks)
-PASS  published-patron-take  (21 ticks)
+PASS  published-patron-take  (20 ticks)
 SHOT  58_published_run
 PASS  published-round  (140 ticks)
 SHOT  a3_art_player
@@ -366,4 +363,4 @@ SHOT  95_s4_creator_gate
 PASS  s4-gate  (30 ticks)
 PASS  scale-3  (20 ticks)
 PASS  end  (20 ticks)
-[TOUR] RESULT: 192 passed, 5 failed
+[TOUR] RESULT: 197 passed, 0 failed
