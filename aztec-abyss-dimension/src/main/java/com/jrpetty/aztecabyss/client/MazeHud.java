@@ -140,6 +140,10 @@ public final class MazeHud {
     // The panel
     // ------------------------------------------------------------------
 
+    /** Where the panel ended up, for whatever has to keep off it. */
+    private static int panelRight;
+    private static int panelBottom;
+
     private static void drawPanel(GuiGraphics g, Minecraft mc, MazeStatePayload s) {
         var font = mc.font;
         int x = 8;
@@ -151,6 +155,8 @@ public final class MazeHud {
         boolean load = s.carrying() > 0 || s.runSeconds() >= 0;
         int rows = 5 + (stung ? 1 : 0) + (load ? 1 : 0) + 1;
         int h = 7 + rows * 11 + 1;
+        panelRight = x + w;
+        panelBottom = y + h;
 
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 1, EDGE);
@@ -269,14 +275,12 @@ public final class MazeHud {
         // The way out beats everything else on the screen.
         if (s.escapeSeconds() >= 0) {
             int shown = Math.max(0, s.escapeSeconds() - ClientMazeState.ticksSince() / 20);
-            banner(g, mc, cx, y, "THE WAY OUT IS OPEN — " + mmss(shown),
+            y = banner(g, mc, cx, y, "THE WAY OUT IS OPEN — " + mmss(shown),
                     pulse(GOLD, 0.88f + 0.12f * (float) Math.sin(age / 5.0)));
-            y += 24;
         }
         if (s.raid() != 0) {
             String wall = "THE " + MazeAtmosphere.wall(s.raid()).toUpperCase(java.util.Locale.ROOT) + " WALL IS ";
-            banner(g, mc, cx, y, wall + (s.raid() > 4 ? "DOWN" : "UNDER ATTACK"), RED);
-            y += 24;
+            y = banner(g, mc, cx, y, wall + (s.raid() > 4 ? "DOWN" : "UNDER ATTACK"), RED);
         }
         // The seal warning, only while it is still your problem: doors open,
         // under a minute left, and you stood outside the Glade.
@@ -287,16 +291,25 @@ public final class MazeHud {
         }
     }
 
-    /** One centred, double-size line on a dark plate. */
-    private static void banner(GuiGraphics g, Minecraft mc, int cx, int y, String text, int colour) {
+    /**
+     * One centred, double-size line on a dark plate, below the panel if it is wide
+     * enough to reach it.
+     *
+     * @return where the next one goes
+     */
+    private static int banner(GuiGraphics g, Minecraft mc, int cx, int y, String text, int colour) {
         var font = mc.font;
         int w = font.width(text) * 2;
+        if (cx - w / 2 - 8 < panelRight + 4) {
+            y = Math.max(y, panelBottom + 8);
+        }
         g.fill(cx - w / 2 - 8, y - 4, cx + w / 2 + 8, y + 20, PANEL);
         g.pose().pushPose();
         g.pose().translate(cx, y, 0);
         g.pose().scale(2.0f, 2.0f, 1.0f);
         g.drawCenteredString(font, text, 0, 0, colour);
         g.pose().popPose();
+        return y + 28;
     }
 
     // ------------------------------------------------------------------

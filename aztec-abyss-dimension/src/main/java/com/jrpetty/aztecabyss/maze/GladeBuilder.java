@@ -646,6 +646,10 @@ public final class GladeBuilder {
                 int in = 5 - Math.max(Math.abs(dx), Math.abs(dz));
                 w.set(MAP_X + dx, Y + 5 + in / 2, MAP_Z + dz, in == 5 || in == 1
                         ? s(Blocks.DEEPSLATE_TILES) : Deco.slab(Blocks.DEEPSLATE_TILE_SLAB, in % 2 == 1));
+                if (in == 2 || in == 4) {
+                    // Each step of the roof has something under it, or it meets the last one at an edge only.
+                    w.set(MAP_X + dx, Y + 4 + in / 2, MAP_Z + dz, Deco.slab(Blocks.DEEPSLATE_TILE_SLAB, true));
+                }
             }
         }
         w.set(MAP_X, Y + 6, MAP_Z, Deco.chain(Direction.Axis.Y));

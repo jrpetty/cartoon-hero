@@ -235,7 +235,7 @@ public final class ClientTour {
                 .until(() -> roundCleared, 2400).hold(12).shot("19_warlord_falls");
         step("murals-west [tour flies, and wakes every god]").every(3, mc -> closeBlessing(mc)).act(mc -> {
                     mc.options.hideGui = true;
-                    mc.options.renderDistance().set(12);
+                    MazeTour.see(mc, 12);
                     server("murals", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
                         com.jrpetty.aztecabyss.worldgen.WallMurals.wake(sp.serverLevel(),
@@ -257,7 +257,7 @@ public final class ClientTour {
                 .hold(80).shot("a0_art_temple");
         step("temple-art-done").act(mc -> {
                     mc.options.hideGui = false;
-                    mc.options.renderDistance().set(6);
+                    MazeTour.see(mc, 6);
                     server("art-done", sp -> sp.setGameMode(GameType.SURVIVAL));
                 }).hold(10);
         step("temple-glyph").act(mc -> server("glyph", sp -> {
@@ -305,7 +305,7 @@ public final class ClientTour {
                         && com.jrpetty.aztecabyss.client.ClientAbyssState.getEnemiesRemaining() > 0, 60);
         step("bridge-art [tour flies]").every(3, mc -> closeBlessing(mc)).act(mc -> {
                     mc.options.hideGui = true;
-                    mc.options.renderDistance().set(12);
+                    MazeTour.see(mc, 12);
                     server("art", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
                         look(sp, com.jrpetty.aztecabyss.worldgen.BridgeBuilder.CENTER_X + 0.5, 84.0, 58.0, 180.0F, -4.0F);
@@ -313,7 +313,7 @@ public final class ClientTour {
                 }).hold(260).shot("a1_art_bridge");
         step("bridge-art-done").act(mc -> {
                     mc.options.hideGui = false;
-                    mc.options.renderDistance().set(6);
+                    MazeTour.see(mc, 6);
                     server("art-done", sp -> {
                         sp.setGameMode(GameType.SURVIVAL);
                     });
@@ -400,6 +400,7 @@ public final class ClientTour {
 
         // ---- Every block of it, and every way out -------------------------------
         MazeTour.inspect("inspect", true);
+        MazeTour.lit("light");
 
         // ---- What the maze looks like, from above and from inside ---------------
         MazeTour.glade();
@@ -408,7 +409,7 @@ public final class ClientTour {
         step("maze-aerial [tour flies]").act(mc -> {
                     mc.options.hideGui = true;
                     mc.options.fov().set(70);
-                    mc.options.renderDistance().set(12);
+                    MazeTour.see(mc, 12);
                     server("aerial", sp -> {
                         sp.setGameMode(GameType.SPECTATOR);
                         // Steep enough that the top of the frame is still maze, not
@@ -431,7 +432,7 @@ public final class ClientTour {
                 })).hold(120).shot("43_maze_corridor");
         step("maze-ground").act(mc -> {
                     mc.options.hideGui = false;
-                    mc.options.renderDistance().set(6);
+                    MazeTour.see(mc, 6);
                     server("ground", sp -> {
                         sp.setGameMode(GameType.SURVIVAL);
                         int[] door = com.jrpetty.aztecabyss.maze.MazeBuilder.DOOR_CELLS[0];

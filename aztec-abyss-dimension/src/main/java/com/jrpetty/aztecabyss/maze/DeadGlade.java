@@ -483,7 +483,7 @@ public final class DeadGlade {
             for (int side = -1; side <= 1; side += 2) {
                 w.set(x0 + dx, Y + 1, z0 + side, bone);
                 w.set(x0 + dx, Y + 1, z0 + side * 2, bone);
-                w.column(x0 + dx, z0 + side * 3, Y + 1, Y + high - 1, bone);
+                w.column(x0 + dx, z0 + side * 3, Y + 1, Y + high, bone);
                 w.set(x0 + dx, Y + high, z0 + side * 2, bone);
             }
         }

@@ -13,6 +13,7 @@ import com.jrpetty.aztecabyss.maze.MazePlan;
 import com.jrpetty.aztecabyss.maze.MazeRaid;
 import com.jrpetty.aztecabyss.maze.MazeRuntime;
 import com.jrpetty.aztecabyss.maze.PortalAnnex;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -34,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -146,6 +148,68 @@ final class MazeTour {
                 .until(() -> job.done, everyExit ? 24000 : 5000).hold(10);
     }
 
+    /** Gives the light time to follow the walls, and fails if it has not. */
+    static void lit(String name) {
+        int[] looks = {0};
+        boolean[] over = {false};
+        ClientTour.step(name + " [tour looks for dark places]").every(60, mc -> ClientTour.server(name, sp -> {
+            if (over[0]) {
+                return;
+            }
+            List<String> found = MazeInspector.dark(sp.serverLevel());
+            looks[0]++;
+            if (!found.isEmpty() && looks[0] < 8) {
+                return;
+            }
+            ClientTour.note("LOOKED  " + name + ": " + found.size() + " chunks with dark places after "
+                    + looks[0] + " looks");
+            for (String f : found.subList(0, Math.min(found.size(), 40))) {
+                ClientTour.note("  FAULT " + f);
+            }
+            if (!found.isEmpty()) {
+                ClientTour.fail(name, "the light is wrong in " + found.size() + " chunks");
+            }
+            over[0] = true;
+        })).until(() -> over[0], 2400);
+    }
+
+    /** The same question of what this client is drawing, near enough to be in a picture. */
+    private static BooleanSupplier litHere(String name) {
+        int[] ticks = {0};
+        boolean[] good = {false};
+        return () -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (good[0] || ++ticks[0] < 60 || ticks[0] % 10 != 0) {
+                return good[0];
+            }
+            BlockPos at = mc.player.blockPosition();
+            List<String> found = MazeInspector.dark(mc.level, at.getX() - 24, at.getZ() - 24, at.getX() + 24, at.getZ() + 24);
+            good[0] = found.isEmpty();
+            if (!good[0] && ticks[0] == 590) {
+                for (String f : found) {
+                    ClientTour.note("  FAULT " + name + " as drawn, " + f);
+                }
+            } else if (good[0] && ticks[0] > 60) {
+                ClientTour.note("LOOKED  " + name + ": lit after " + ticks[0] + " ticks");
+            }
+            if (good[0]) {
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e != mc.player && e.distanceToSqr(mc.player) < 24 * 24) {
+                        ClientTour.note("NEAR  " + name + ": " + e.getType().toShortString() + " at "
+                                + e.blockPosition().toShortString());
+                    }
+                }
+            }
+            return good[0];
+        };
+    }
+
+    /** How far the picture goes, and how far the server sends it. One without the other is half a picture. */
+    static void see(Minecraft mc, int chunks) {
+        mc.options.renderDistance().set(chunks);
+        mc.options.broadcastOptions();
+    }
+
     // ------------------------------------------------------------------
     // Asking the server something
     // ------------------------------------------------------------------
@@ -190,7 +254,7 @@ final class MazeTour {
                 sp.setGameMode(GameType.SPECTATOR);
                 where.accept(sp);
             });
-        }).hold(130).shot(shot);
+        }).until(litHere(name), 600).hold(130).shot(shot);
     }
 
     /** Points the camera at something. */
@@ -212,11 +276,11 @@ final class MazeTour {
      */
     private static final double[][] STAND = {
             {17.2, 7.0, 17.2, 10.0}, {13.6, 7.5, 17.2, 11.5}, {17.2, 6.0, 17.2, 11.0}, {0.9, 3.0, 10.6, 7.5},
-            {17.2, 9.0, 17.2, 7.5}, {17.2, 8.0, 17.2, 8.5}, {17.2, 13.5, 17.2, 7.5}, {17.2, 6.0, 17.2, 10.0}};
+            {17.2, 9.0, 17.2, 7.5}, {17.2, 8.0, 17.2, 8.5}, {17.2, 8.5, 17.2, 9.5}, {17.2, 6.0, 17.2, 10.0}};
 
     /** Eight places, twice each: the court in the middle of it, and a corridor of it. */
     static void sections() {
-        ClientTour.step("maze-far").act(mc -> mc.options.renderDistance().set(8)).hold(5);
+        ClientTour.step("maze-far").act(mc -> see(mc, 8)).hold(5);
         for (int s = 0; s < MazePlan.SECTIONS; s++) {
             int section = s;
             picture("court-" + s, "m" + s + "_court", 92, sp -> {
@@ -282,7 +346,7 @@ final class MazeTour {
 
     /** The Glade from its four corners, and from the ground. */
     static void glade() {
-        ClientTour.step("glade-far").act(mc -> mc.options.renderDistance().set(12)).hold(5);
+        ClientTour.step("glade-far").act(mc -> see(mc, 12)).hold(5);
         double lo = MazeData.GLADE_MIN_CELL * MazeData.CELL + 9.0;
         double hi = (MazeData.GLADE_MAX_CELL + 1) * MazeData.CELL - 9.0;
         double y = MazeData.FLOOR_Y + 17.0;
@@ -298,7 +362,7 @@ final class MazeTour {
         ClientTour.step("glade-ground").act(mc -> {
             mc.options.hideGui = false;
             mc.options.fov().set(70);
-            mc.options.renderDistance().set(6);
+            see(mc, 6);
             ClientTour.server("glade-ground", sp -> {
                 sp.setGameMode(GameType.SURVIVAL);
                 home(sp, 180.0F, 0.0F);
@@ -416,6 +480,7 @@ final class MazeTour {
                     "doors_day_" + MazeDoors.page(clock.session(), clock.day() + 1));
         }).hold(60);
         inspect("inspect-after-midnight", false);
+        lit("light-after-midnight");
     }
 
     /** Goes to bed the way a player does: by using one. */
@@ -489,6 +554,7 @@ final class MazeTour {
                 .until(() -> dayIs(nextDay), 600).hold(80);
         check("maze-raid-mended", 200, sp -> !MazeRaid.active());
         inspect("inspect-after-raid", false);
+        lit("light-after-raid");
     }
 
     private static void atWall(ServerPlayer sp, int back) {

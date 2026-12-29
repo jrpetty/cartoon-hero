@@ -2,6 +2,7 @@ package com.jrpetty.aztecabyss.client;
 
 import com.jrpetty.aztecabyss.maze.MazeBuilder;
 import com.jrpetty.aztecabyss.maze.MazeData;
+import com.jrpetty.aztecabyss.maze.MazeJobs;
 import com.jrpetty.aztecabyss.maze.MazePlan;
 import com.jrpetty.aztecabyss.network.MazeHubPayload;
 import com.jrpetty.aztecabyss.network.MazeStatePayload;
@@ -272,6 +273,14 @@ public class MazeHubScreen extends AbyssScreen {
         y += 19;
         UiKit.row(g, this.font, "between you all", s.gladePct() + "%", in, right, y, TEXT_DIM, TEXT);
         UiKit.meter(g, in, y + 10, cw - 20, 4, s.gladePct() / 100.0f, UiKit.CYAN);
+        y += 22;
+        int floor = cardTop + cardH - 8;
+        if (!s.job().isEmpty()) {
+            y = wrapped(g, MazeJobs.perkLine(s.job(), s.jobLevel()), in, y, cw - 20, TEXT_DIM, floor);
+            if (s.jobLevel() < MazeJobs.MAX_LEVEL) {
+                wrapped(g, "Next: " + MazeJobs.perkLine(s.job(), s.jobLevel() + 1), in, y + 3, cw - 20, TEXT_FAINT, floor);
+            }
+        }
 
         // --- the settlement --------------------------------------------
         int gx = x + cw + 8;
@@ -286,6 +295,11 @@ public class MazeHubScreen extends AbyssScreen {
         UiKit.row(g, this.font, "on order", "" + s.orderCommitted(), in, right, y, TEXT_DIM,
                 s.orderCommitted() > 0 ? TEXT : TEXT_FAINT);
         y += 13;
+        if (s.dayLimit() > 0) {
+            int more = Math.max(0, s.dayLimit() - s.day() - 1);
+            UiKit.row(g, this.font, "days after this", "" + more, in, right, y, TEXT_DIM, more <= 2 ? RED : TEXT);
+            y += 13;
+        }
         UiKit.row(g, this.font, "weather", s.weather() == 1 ? "fog" : s.weather() == 2 ? "rain" : "clear",
                 in, right, y, TEXT_DIM, s.weather() == 0 ? TEXT_FAINT : TEXT);
         y += 17;
@@ -302,6 +316,11 @@ public class MazeHubScreen extends AbyssScreen {
         } else {
             g.drawString(this.font, s.doorsOpen() ? "The doors are open" : "The doors are shut", in, y,
                     s.doorsOpen() ? GREEN : TEXT_FAINT, true);
+            wrapped(g, s.dayLimit() > 0 && s.day() + 1 >= s.dayLimit()
+                            ? "This is the last day. Be out before it ends."
+                            : s.doorsOpen() ? "Be back inside before they seal. The walls move at midnight."
+                            : "They open again at dawn. Nothing out there will be where it was.",
+                    in, y + 14, cw - 20, TEXT_FAINT, floor);
         }
 
         // --- roster -----------------------------------------------------
@@ -334,6 +353,18 @@ public class MazeHubScreen extends AbyssScreen {
             y += roomy ? 24 : 13;
             shown++;
         }
+    }
+
+    /** As many lines of it as there is room for. @return where the next thing goes */
+    private int wrapped(GuiGraphics g, String text, int x, int y, int w, int colour, int floor) {
+        for (var line : this.font.split(Component.literal(text), w)) {
+            if (y + 9 > floor) {
+                break;
+            }
+            g.drawString(this.font, line, x, y, colour, true);
+            y += 10;
+        }
+        return y;
     }
 
     /** Draws a card's chrome and title; returns the y where content starts. */

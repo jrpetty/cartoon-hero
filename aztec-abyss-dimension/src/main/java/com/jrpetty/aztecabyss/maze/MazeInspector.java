@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -326,6 +329,59 @@ public final class MazeInspector {
         }
         VoxelShape shape = state.getCollisionShape(level, at);
         return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
+    }
+
+    /**
+     * Everywhere with nothing between it and the sky that is not in full light.
+     *
+     * <p>The walls move fourteen thousand blocks at a time and the light follows
+     * when it can. Somewhere it never caught up is a black patch on a sunlit
+     * wall. Works on either side: the server's idea of the light, or a client's.
+     *
+     * @return one line for each chunk with any in it; empty if the light is right
+     */
+    public static List<String> dark(Level level, int minX, int minZ, int maxX, int maxZ) {
+        Map<Long, int[]> bad = new LinkedHashMap<>();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!level.hasChunk(x >> 4, z >> 4)) {
+                    continue;
+                }
+                for (int y = level.getMaxBuildHeight() - 1; y > FLOOR; y--) {
+                    BlockState state = level.getBlockState(at.set(x, y, z));
+                    if (!state.isAir() && (state.getLightBlock(level, at) > 0 || state.useShapeForLightOcclusion())) {
+                        break;
+                    }
+                    int light = level.getBrightness(LightLayer.SKY, at);
+                    if (light < 15) {
+                        int[] seen = bad.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4),
+                                k -> new int[]{0, 15, at.getX(), at.getY(), at.getZ()});
+                        seen[0]++;
+                        if (light < seen[1]) {
+                            seen[1] = light;
+                            seen[2] = x;
+                            seen[3] = y;
+                            seen[4] = z;
+                        }
+                    }
+                }
+            }
+        }
+        List<String> out = new ArrayList<>();
+        bad.values().forEach(s -> out.add("dark: " + s[0] + " blocks under open sky, down to " + s[1] + " at "
+                + s[2] + ", " + s[3] + ", " + s[4]));
+        return out;
+    }
+
+    /** The whole maze, as the server has it. */
+    public static List<String> dark(ServerLevel level) {
+        for (int cx = 0; cx <= MazeData.SPAN - 1 >> 4; cx++) {
+            for (int cz = 0; cz <= MazeData.SPAN - 1 >> 4; cz++) {
+                level.getChunk(cx, cz);
+            }
+        }
+        return dark(level, 0, 0, MazeData.SPAN - 1, MazeData.SPAN - 1);
     }
 
     /** Whether somebody can stand on the maze floor in this column. */
