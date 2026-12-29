@@ -9,9 +9,9 @@ package com.jrpetty.mobtrumps.game;
  */
 public enum BattleItem {
     SPYGLASS("Spyglass", "See their card before you pick"),
-    PEARL("Ender Pearl", "Send your card to the bottom and fight with your next one"),
-    TOTEM("Totem", "Lose this round and you still keep your card"),
-    TNT("TNT", "Double stakes: whoever loses this round gives up their next card too");
+    PEARL("Ender Pearl", "Swap your card for the next one in your hand"),
+    TOTEM("Totem", "Keep your card even if you lose this round"),
+    TNT("TNT", "Whoever loses this round loses their next card too");
 
     public final String label;
     public final String text;

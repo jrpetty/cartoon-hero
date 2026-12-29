@@ -201,6 +201,7 @@ public class BlackjackScreen extends Screen {
 
         int phase = ClientBlackjack.phase();
         boolean live = phase == BlackjackSyncPayload.PHASE_PLAYER;
+        boolean free = ClientBlackjack.fragments() < Blackjack.STAKES[0];
         long since = System.currentTimeMillis() - ClientBlackjack.changedAt();
 
         int half = Math.min(310, (width - 34) / 2);
@@ -263,6 +264,20 @@ public class BlackjackScreen extends Screen {
             g.drawString(font, "waiting…", rightX + 4, cardsTop + 4, EDGE, false);
         }
 
+        if (!live && mine.isEmpty()) {
+            // an empty table says how the game goes
+            int y = cardsTop + 4;
+            for (String line : new String[]{"Call a stat, then a card turns: its number is added to your total.",
+                    "Get closer to " + Blackjack.TARGET + " than the dealer — without going over.",
+                    "Stand when you like what you have."}) {
+                for (var part : font.split(Component.literal(line), Math.min(300, width - 40))) {
+                    g.drawCenteredString(font, part, width / 2, y, INK);
+                    y += 11;
+                }
+                y += 5;
+            }
+        }
+
         int cardsBottom = cardsTop + Math.max(1, rows) * (cardH + CAPTION_H + 4);
 
         // --- the six calls ----------------------------------------------------
@@ -271,7 +286,7 @@ public class BlackjackScreen extends Screen {
         int listX1 = listX0 + listW;
         int colW = (listW - (statCols - 1) * 4) / statCols;
         int listY = Math.max(cardsBottom + 14, height - 20 - statRows * rowH - 21);
-        g.drawString(font, live ? "CALL A STAT" : "PRESS DEAL TO PLAY A HAND",
+        g.drawString(font, live ? "CALL A STAT" : free ? "PRESS DEAL — THIS ONE IS FREE" : "NAME YOUR WAGER, THEN DEAL",
                 listX0, listY - 11, GOLD, false);
         hovered = -1;
         for (Stat stat : Stat.values()) {
@@ -330,8 +345,7 @@ public class BlackjackScreen extends Screen {
             }
             dealRect = new int[]{listX1 - dealW, by, dealW, 15};
             button(g, dealRect, "DEAL", mouseX, mouseY,
-                    ClientBlackjack.fragments() >= ClientBlackjack.stake());
-            g.drawString(font, "WAGER", listX0, by - 10, GOLD_DIM, false);
+                    free || ClientBlackjack.fragments() >= ClientBlackjack.stake());
         }
 
         // --- result, once the dealer has finished turning its hand -------------
@@ -359,7 +373,8 @@ public class BlackjackScreen extends Screen {
             pose.popPose();
         }
 
-        g.drawCenteredString(font, ClientBlackjack.fragments() + " fragments  ·  ESC to leave",
+        g.drawCenteredString(font, free ? "No fragments: practice hands pay XP only  ·  ESC to leave"
+                        : ClientBlackjack.fragments() + " fragments  ·  ESC to leave",
                 width / 2, height - 12, DIM);
     }
 

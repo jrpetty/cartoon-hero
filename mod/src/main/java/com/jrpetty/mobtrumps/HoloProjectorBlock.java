@@ -116,11 +116,11 @@ public class HoloProjectorBlock extends HorizontalDirectionalBlock implements En
             if (!level.isClientSide && player instanceof ServerPlayer sp) {
                 if (be.hasCard() && be.canEdit(sp.getUUID())) {
                     be.clearProjection();
-                    sp.sendSystemMessage(Component.literal("Projector cleared.")
-                            .withStyle(ChatFormatting.GRAY));
+                    sp.displayClientMessage(Component.literal("Projector cleared.")
+                            .withStyle(ChatFormatting.GRAY), true);
                 } else if (be.hasCard()) {
-                    sp.sendSystemMessage(Component.literal("Only " + be.getOwnerName()
-                            + " can change this projector.").withStyle(ChatFormatting.RED));
+                    sp.displayClientMessage(Component.literal("Only " + be.getOwnerName()
+                            + " can change this projector.").withStyle(ChatFormatting.RED), true);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

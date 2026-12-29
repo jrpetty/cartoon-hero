@@ -248,8 +248,10 @@ public final class BluffManager {
         if (isPlaying(player) || !BlockReach.canReach(player)) {
             return; // finish the hand you are in — or you have walked off
         }
-        int stake = stakeOf(player);
-        if (!RecyclerManager.takeFragments(player, stake)) {
+        // no fragments, no stake: practice, which pays experience and nothing else
+        boolean free = RecyclerManager.fragments(player) < STAKES[0];
+        int stake = free ? 0 : stakeOf(player);
+        if (!free && !RecyclerManager.takeFragments(player, stake)) {
             player.displayClientMessage(Component.literal(
                             "You need " + stake + " fragments to sit down at that stake.")
                     .withStyle(ChatFormatting.RED), true);
@@ -301,7 +303,7 @@ public final class BluffManager {
         }
         Bluff.Reveal reveal = table.game.lastReveal();
         boolean good = reveal != null && reveal.wasLying();
-        if (good) {
+        if (good && table.wagered > 0) {
             // catches are worth counting: they are the skill in the game
             StatsTracker.bump(player, "bluff_catches");
             // and a catch that sheds your own last card ends the game on the
@@ -464,18 +466,23 @@ public final class BluffManager {
                 continue;
             }
             boolean won = seatOf(table, id) == winner;
-            StatsTracker.bump(p, won ? "bluff_wins" : "bluff_losses");
+            boolean free = table.wagered == 0;
+            if (!free) {
+                StatsTracker.bump(p, won ? "bluff_wins" : "bluff_losses");
+            }
             GameRewards.payGame(p, table.startedMs, true);
             ServerSync.markAwards(p);
             if (won) {
                 int payout = table.wagered * table.seats;
-                RecyclerManager.giveFragments(p, payout);
-                p.displayClientMessage(Component.literal("You emptied your hand — "
-                        + payout + " fragments.").withStyle(ChatFormatting.GREEN), true);
+                if (!free) {
+                    RecyclerManager.giveFragments(p, payout);
+                }
+                p.displayClientMessage(Component.literal(free ? "You emptied your hand — you win."
+                        : "You emptied your hand — " + payout + " fragments.").withStyle(ChatFormatting.GREEN), true);
                 sound(p, SoundEvents.PLAYER_LEVELUP, 1.0F);
             } else {
                 p.displayClientMessage(Component.literal(seatName(table, winner)
-                        + " went out first. You lose " + table.wagered + " fragments.")
+                        + " went out first." + (free ? "" : " You lose " + table.wagered + " fragments."))
                         .withStyle(ChatFormatting.RED), true);
             }
         }

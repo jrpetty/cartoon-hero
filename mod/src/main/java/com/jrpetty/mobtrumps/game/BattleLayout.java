@@ -222,7 +222,7 @@ public final class BattleLayout {
                 Math.max(0, board.bottom() - items.bottom() - 1));
 
         int panelW = Math.min(felt.w() - 12, 300);
-        int panelH = Math.min(felt.h() - 8, 172);
+        int panelH = Math.min(felt.h() - 8, 196);
         Rect panel = new Rect(felt.x() + (felt.w() - panelW) / 2, felt.y() + (felt.h() - panelH) / 2,
                 panelW, panelH);
 

@@ -4,8 +4,6 @@ import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 import com.jrpetty.mobtrumps.game.Recycler;
 import com.jrpetty.mobtrumps.game.Tier;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -120,16 +118,11 @@ public final class RecyclerManager {
             giveFragments(player, paid);
             grind(player);
             result(player, RecyclerResultPayload.SHRED, mobId, paid, 1);
-            player.sendSystemMessage(Component.literal("Shredded " + (foil ? "a foil " : "")
-                            + card.displayName() + " — " + paid + " fragment"
-                            + (paid == 1 ? "" : "s") + ".")
-                    .withStyle(ChatFormatting.GRAY));
             sync(player);
             return paid;
         }
-        player.sendSystemMessage(Component.literal(
-                        "The shredder will not take your only copy — file one in your book first.")
-                .withStyle(ChatFormatting.RED));
+        Notice.send(player, "recycler", ModItems.CARD_FRAGMENT.get(), Notice.RED, "That is your only copy",
+                "File one in your book first, then shred the spare.");
         result(player, RecyclerResultPayload.REFUSED, mobId, 0, 0);
         return 0;
     }
@@ -151,17 +144,13 @@ public final class RecyclerManager {
             cards++;
         }
         if (cards == 0) {
-            player.sendSystemMessage(Component.literal(
-                            "Nothing to shred — every card you're carrying is one you still need.")
-                    .withStyle(ChatFormatting.GRAY));
+            Notice.send(player, "recycler", ModItems.CARD_FRAGMENT.get(), Notice.GREY, "Nothing to shred",
+                    "Every card you are carrying is one you still need.");
             return 0;
         }
         giveFragments(player, paid);
         grind(player);
         result(player, RecyclerResultPayload.SHRED_ALL, "", paid, cards);
-        player.sendSystemMessage(Component.literal("Shredded " + cards + " spare"
-                        + (cards == 1 ? "" : "s") + " — " + paid + " fragments.")
-                .withStyle(ChatFormatting.GREEN));
         sync(player);
         return paid;
     }
@@ -184,15 +173,12 @@ public final class RecyclerManager {
         Tier tier = tiers[tierOrdinal];
         int bet = Recycler.clampStake(tier, stake);
         if (!takeFragments(player, bet)) {
-            player.sendSystemMessage(Component.literal("Not enough fragments — that print needs "
-                            + bet + ".").withStyle(ChatFormatting.RED));
+            Notice.send(player, "recycler", ModItems.CARD_FRAGMENT.get(), Notice.RED, "Not enough fragments",
+                    "That print needs " + bet + ".");
             return;
         }
         boolean hit = player.getRandom().nextFloat() < Recycler.chance(tier, bet);
         if (!hit) {
-            player.sendSystemMessage(Component.literal("MISPRINT — the press ruins the sheet. "
-                            + bet + " fragments gone.")
-                    .withStyle(ChatFormatting.RED));
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 0.8F, 0.7F);
             result(player, RecyclerResultPayload.PRINT_MISS, "", bet, 0);
@@ -213,10 +199,6 @@ public final class RecyclerManager {
         MobCard printed = pool.get(player.getRandom().nextInt(pool.size()));
         CardActions.give(player, MobCardItem.issued(player, printed,
                 com.jrpetty.mobtrumps.game.CardEdition.STANDARD));
-        player.sendSystemMessage(Component.literal("Printed ")
-                .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(printed.displayName())
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.7F, 1.4F);
         result(player, RecyclerResultPayload.PRINT_HIT, printed.id(), bet, 1);

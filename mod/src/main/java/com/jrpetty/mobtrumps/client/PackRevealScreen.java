@@ -209,15 +209,15 @@ public class PackRevealScreen extends Screen {
         g.fill(px - 3, py - 3, px + pw + 3, py + ph + 3, CardRenderer.KRAFT_DARK);
         g.fill(px, py, px + pw, py + ph, CardRenderer.KRAFT);
         g.fill(px + 5, py + 5, px + pw - 5, py + ph - 5, CardRenderer.FACE);
-        g.drawCenteredString(font, "PACK COMPLETE", width / 2, py + 14, CardRenderer.INK);
-        g.drawCenteredString(font, pulls.size() + " cards pulled", width / 2, py + 34, CardRenderer.KRAFT_DARK);
-        g.drawCenteredString(font, newCount + " new to your collection", width / 2, py + 50, 0xFF3D8B3D);
+        g.drawString(font, "PACK COMPLETE", (width - font.width("PACK COMPLETE")) / 2, py + 14, CardRenderer.INK, false);
+        CardRenderer.ink(g, font, pulls.size() + " cards pulled", width / 2, py + 34, CardRenderer.KRAFT_DARK);
+        CardRenderer.ink(g, font, newCount + " new to your collection", width / 2, py + 50, 0xFF3D8B3D);
         if (foilCount > 0) {
             g.drawCenteredString(font, "✦ " + foilCount + " holographic foil" + (foilCount > 1 ? "s" : ""),
                     width / 2, py + 66, 0xFF7A5AC0);
         }
         int bestC = tierGlow(best, false);
-        g.drawCenteredString(font, "Best pull: " + best.label(), width / 2, py + 84,
+        CardRenderer.ink(g, font, "Best pull: " + best.label(), width / 2, py + 84,
                 bestC == 0 ? CardRenderer.KRAFT_DARK : bestC);
         g.drawCenteredString(font, "click to close", width / 2, py + ph + 8, 0xFFBFB49E);
     }

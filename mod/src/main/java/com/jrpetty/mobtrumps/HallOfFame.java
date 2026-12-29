@@ -103,7 +103,7 @@ public class HallOfFame extends SavedData {
                 && completions.stream().noneMatch(e -> e.player().equals(name))) {
             completions.add(new Entry("all", name, System.currentTimeMillis()));
             changed = true;
-            announce(player, "COMPLETED THE SET — all " + MobCards.ALL.size() + " mobs");
+            announce(player, "completed the whole set of " + MobCards.ALL.size());
         }
         if (changed) {
             setDirty();
@@ -115,12 +115,9 @@ public class HallOfFame extends SavedData {
         if (server == null) {
             return;
         }
-        var line = net.minecraft.network.chat.Component
-                .literal("★ " + player.getGameProfile().getName() + " " + what
-                        + " — first on this server.")
-                .withStyle(net.minecraft.ChatFormatting.GOLD);
         for (ServerPlayer other : server.getPlayerList().getPlayers()) {
-            other.sendSystemMessage(line);
+            Notice.send(other, net.minecraft.world.item.Items.GOLDEN_HELMET, Notice.GOLD, "First on this server",
+                    player.getGameProfile().getName() + " " + what);
         }
     }
 

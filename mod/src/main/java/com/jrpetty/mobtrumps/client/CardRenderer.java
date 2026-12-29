@@ -465,6 +465,11 @@ public final class CardRenderer {
         g.fill(gx, gy, gx + 4, gy + 4, 0xC0FFFFFF);
     }
 
+    /** Centred text for paper: no shadow, because on cream a shadow only smears the letters. */
+    public static void ink(GuiGraphics g, Font font, String text, int centreX, int y, int color) {
+        g.drawString(font, text, centreX - font.width(text) / 2, y, color, false);
+    }
+
     /**
      * Draw the back of a card — the face-down card in a duel, and every mob you
      * haven't collected yet. A deep indigo-to-plum field under a gold damask

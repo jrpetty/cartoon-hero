@@ -188,11 +188,14 @@ public class GuessWhoScreen extends Screen {
 
         int purse = ClientGuessWho.purse();
         int stake = typedStake();
-        boolean afford = purse >= stake;
+        boolean free = purse < GuessWhoWager.MIN_STAKE;
+        boolean afford = free || purse >= stake;
 
-        g.drawCenteredString(font, "WAGER", width / 2, height / 2 - 20, GOLD_DIM);
+        // high enough that the pay ladder below always has room
+        int wagerY = Math.min(height / 2 - 6, height - 150);
+        g.drawCenteredString(font, "WAGER", width / 2, wagerY - 14, GOLD_DIM);
         wager.setX((width - wager.getWidth()) / 2);
-        wager.setY(height / 2 - 6);
+        wager.setY(wagerY);
         wager.render(g, mouseX, mouseY, partial);
 
         // quick amounts, so a big bet is not a lot of typing
@@ -203,7 +206,7 @@ public class GuessWhoScreen extends Screen {
             total += font.width(label) + 14 + 4;
         }
         int qx = (width - total) / 2;
-        int qy = height / 2 + 16;
+        int qy = wagerY + 22;
         for (int i = 0; i < quick.length; i++) {
             int bw = font.width(labels[i]) + 14;
             boolean hot = inRect(mouseX, mouseY, new int[]{qx, qy, bw, 14});
@@ -214,12 +217,12 @@ public class GuessWhoScreen extends Screen {
             qx += bw + 4;
         }
 
-        g.drawCenteredString(font, "you hold " + purse + " fragments", width / 2, qy + 20,
-                afford ? DIM : NO);
+        g.drawCenteredString(font, free ? "no fragments yet — this one is free, and pays XP only"
+                : "you hold " + purse + " fragments", width / 2, qy + 20, afford ? DIM : NO);
 
         // the ladder, so nothing about the payout is a surprise
         int ly = qy + 36;
-        if (ly + 58 < height - 30) {
+        if (ly + 50 <= height - 36) {
             g.drawCenteredString(font, "FIND IT IN", width / 2, ly, GOLD_DIM);
             ly += 12;
             int cellW = Math.min(52, (width - 40) / 7);
@@ -236,11 +239,11 @@ public class GuessWhoScreen extends Screen {
             }
             ly += 28;
             int win = GuessWhoWager.payout(stake, 6);
-            g.drawCenteredString(font, "six questions on " + stake + " pays " + win
+            if (ly + 10 <= height - 36) g.drawCenteredString(font, "six questions on " + stake + " pays " + win
                     + "  (+" + (win - stake) + ")", width / 2, ly, DIM);
         }
 
-        String label = afford ? "START ROUND" : "NOT ENOUGH FRAGMENTS";
+        String label = free ? "PLAY FOR FREE" : afford ? "START ROUND" : "NOT ENOUGH FRAGMENTS";
         int bw = font.width(label) + 30;
         int bx = (width - bw) / 2;
         int by = height - 34;

@@ -7,9 +7,7 @@ import com.jrpetty.mobtrumps.game.MobCard;
 import com.jrpetty.mobtrumps.game.MobCards;
 import com.jrpetty.mobtrumps.game.Stat;
 import com.jrpetty.mobtrumps.game.Tier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -185,19 +183,23 @@ public final class AchievementManager {
         }
         if (!unlocked.isEmpty()) {
             player.setData(ModAttachments.ACHIEVEMENTS.get(), states);
-            for (Achievement a : unlocked) {
-                announce(player, a);
-            }
+            announce(player, unlocked);
         }
         sendNow(player);
     }
 
-    private static void announce(ServerPlayer player, Achievement a) {
-        player.sendSystemMessage(Component.literal("★ AWARD UNLOCKED · " + a.title())
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.literal("  " + a.description()
-                        + " — collect it in your collection book (Awards).")
-                .withStyle(ChatFormatting.GRAY));
+    /** One card on screen however many came at once, so a big day is not a wall of them. */
+    private static void announce(ServerPlayer player, List<Achievement> unlocked) {
+        if (unlocked.size() == 1) {
+            Achievement a = unlocked.get(0);
+            Notice.send(player, Items.NETHER_STAR, Notice.GOLD, "Award unlocked",
+                    a.title() + ". Collect it in your book.");
+        } else {
+            Notice.send(player, Items.NETHER_STAR, Notice.GOLD, unlocked.size() + " awards unlocked",
+                    unlocked.get(0).title() + ", " + unlocked.get(1).title()
+                            + (unlocked.size() > 2 ? " and " + (unlocked.size() - 2) + " more" : "")
+                            + ". Collect them in your book.");
+        }
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7F, 1.1F);
     }
@@ -237,8 +239,8 @@ public final class AchievementManager {
             }
             player.getInventory().placeItemBackInInventory(stack);
         }
-        player.sendSystemMessage(Component.literal("Collected: " + a.title() + " — " + a.rewardLabel())
-                .withStyle(ChatFormatting.GREEN));
+        Notice.send(player, "collected", Items.CHEST, Notice.GREEN, "Award collected",
+                a.title() + ": " + a.rewardLabel());
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.4F);
         sendNow(player);
@@ -296,11 +298,8 @@ public final class AchievementManager {
 
         ItemStack stack = new ItemStack(egg, 1);
         player.getInventory().placeItemBackInInventory(stack);
-        player.sendSystemMessage(Component.literal("Set reward claimed: ")
-                .withStyle(ChatFormatting.GRAY)
-                .append(stack.getHoverName().copy().withStyle(ChatFormatting.GREEN))
-                .append(Component.literal(" — one per set, so choose wisely next time.")
-                        .withStyle(ChatFormatting.DARK_GRAY)));
+        Notice.send(player, egg, Notice.GREEN, "Set reward claimed",
+                stack.getHoverName().getString() + " is in your inventory.");
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.2F);
         sendNow(player);
@@ -323,9 +322,8 @@ public final class AchievementManager {
         List<String> next = new ArrayList<>(pending);
         next.add(category.name());
         player.setData(ModAttachments.EGG_PENDING.get(), List.copyOf(next));
-        player.sendSystemMessage(Component.literal("Set complete — pick a free spawn egg from "
-                        + category.label() + " in your collection book (Awards).")
-                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        Notice.send(player, Items.EGG, Notice.VIOLET, "Set complete",
+                "Pick a free spawn egg from " + category.label() + ": open your book at Sets.");
     }
 
     // --- sync ---------------------------------------------------------------

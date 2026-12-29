@@ -165,6 +165,11 @@ public final class ClientHooks {
         }
     }
 
+    /** Something worth saying: a card in the corner of the screen. */
+    public static void showNotice(com.jrpetty.mobtrumps.NoticePayload payload) {
+        NoticeToast.show(payload);
+    }
+
     /** A finished game paid experience: float it over whatever is on screen. */
     public static void showXpGain(int amount) {
         ClientRewards.xp(amount);

@@ -23,7 +23,7 @@ import java.util.Map;
 /**
  * The game on a dueling table, played out above it: the two mobs of the round
  * just revealed square up on the felt, the winner steps in and the loser
- * topples, with the score floating over them.
+ * keels over, with the score floating over them.
  */
 public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlockEntity> {
 
@@ -80,19 +80,24 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
         boolean lost = winner == (side < 0 ? 1 : 0);
         float t = Mth.clamp((age - 8f) / 10f, 0f, 1f);
         float rise = Mth.clamp(age / 6f, 0f, 1f);
-        float fit = 0.62f / Math.max(1f, Math.max(mob.getBbHeight(), mob.getBbWidth())) * rise;
+        // most four-legged mobs are longer than their hitbox is wide; the dragon's already covers it
+        float w = mob.getBbWidth();
+        float fit = 0.5f / Math.max(0.95f, Math.max(mob.getBbHeight(), w > 8f ? w : w * 1.6f)) * rise;
         if (fit < 0.01f) {
             return;
         }
         pose.pushPose();
         try {
-            // the winner steps in with a hop; the loser goes over backwards
+            // the winner steps in with a hop; the loser keels over where it stands,
+            // onto its side the way a mob dies, and never off the edge of the felt
             float lunge = won ? 0.10f * (float) Math.sin(t * Math.PI) : 0f;
             float hop = won ? 0.12f * (float) Math.abs(Math.sin(t * Math.PI * 2)) : 0f;
             pose.translate(side * (0.27f - lunge), hop, 0);
             pose.mulPose(Axis.YP.rotationDegrees(side < 0 ? 90f : -90f));
             if (lost) {
-                pose.mulPose(Axis.XP.rotationDegrees(-78f * t * t));
+                float half = mob.getBbHeight() * fit / 2f;
+                pose.translate(half * t * t, w * fit * 0.4f * t * t, 0);
+                pose.mulPose(Axis.ZP.rotationDegrees(90f * t * t));
             }
             pose.scale(fit, fit, fit);
             mob.setYBodyRot(0f);
@@ -119,9 +124,10 @@ public class DuelingTableRenderer implements BlockEntityRenderer<DuelingTableBlo
                 : (be.winner() == 0 ? be.leftName() : be.rightName()) + (be.over() ? " wins the match!" : " takes it");
         int color = be.winner() == 0 ? GREEN : be.winner() == 1 ? RED : GOLD;
         pose.pushPose();
-        pose.translate(0, 1.02, 0);
+        // low enough to be in view of somebody looking down at the table
+        pose.translate(0, 0.62, 0);
         pose.mulPose(entities.cameraOrientation());
-        pose.scale(0.0125f, -0.0125f, 0.0125f);
+        pose.scale(0.01f, -0.01f, 0.01f);
         text(word, -12, be.over() ? GOLD : be.winner() == DuelingTableBlockEntity.WAITING ? 0xFFFFFFFF : color, pose, buffers);
         pose.scale(1.7f, 1.7f, 1.7f);
         text(line, 0, GOLD, pose, buffers);

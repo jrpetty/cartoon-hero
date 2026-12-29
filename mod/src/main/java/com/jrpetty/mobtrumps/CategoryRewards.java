@@ -3,12 +3,7 @@ package com.jrpetty.mobtrumps;
 import com.jrpetty.mobtrumps.game.Category;
 import com.jrpetty.mobtrumps.game.CategoryReward;
 import com.jrpetty.mobtrumps.game.MobCategories;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -135,16 +130,9 @@ public final class CategoryRewards {
 
     private static void announce(ServerPlayer player, Category category,
                                  int iron, int gold, int diamond, ItemStack armor) {
-        Style accent = Style.EMPTY.withColor(TextColor.fromRgb(category.accent() & 0xFFFFFF)).withBold(true);
-        player.sendSystemMessage(Component.literal("✦ CATEGORY COMPLETE: " + category.label() + "! ✦")
-                .withStyle(accent));
-        MutableComponent haul = Component.literal("Reward: ").withStyle(ChatFormatting.GRAY);
-        haul.append(part(diamond, "Diamond", ChatFormatting.AQUA));
-        haul.append(part(iron, "Iron Ingot", ChatFormatting.WHITE));
-        haul.append(part(gold, "Gold Ingot", ChatFormatting.GOLD));
-        haul.append(Component.literal("+ ").withStyle(ChatFormatting.GRAY))
-                .append(armor.getHoverName().copy().withStyle(ChatFormatting.LIGHT_PURPLE));
-        player.sendSystemMessage(haul);
+        Notice.send(player, armor.getItem(), category.accent() & 0xFFFFFF, "Set complete: " + category.label(),
+                part(diamond, "diamond") + part(iron, "iron ingot") + part(gold, "gold ingot")
+                        + "and " + armor.getHoverName().getString());
 
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 1.0F);
@@ -152,9 +140,7 @@ public final class CategoryRewards {
                 player.getX(), player.getY() + 1.0, player.getZ(), 60, 0.6, 0.7, 0.6, 0.25);
     }
 
-    private static Component part(int count, String name, ChatFormatting color) {
-        if (count <= 0) return Component.empty();
-        return Component.literal(count + "x " + name + (count == 1 ? "" : "s") + " ")
-                .withStyle(color);
+    private static String part(int count, String name) {
+        return count <= 0 ? "" : count + " " + name + (count == 1 ? "" : "s") + ", ";
     }
 }

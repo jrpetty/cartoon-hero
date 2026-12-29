@@ -22,7 +22,7 @@ public final class BenchLayout {
     public static final int ROWS = 4;
     /** A label and nothing else; below this text would leave its button. */
     public static final int MIN_ROW = 13;
-    public static final int MAX_ROW = 34;
+    public static final int MAX_ROW = 46;
     /** From here up a button has room for a second line. */
     public static final int TWO_LINES = 22;
 
@@ -41,7 +41,7 @@ public final class BenchLayout {
     }
 
     public static Layout solve(int width, int height) {
-        int panelW = Math.min(440, width - 16);
+        int panelW = Math.min(Math.max(440, width * 3 / 5), Math.min(560, width - 16));
         int colW = (panelW - 10) / 2;
         int x = (width - panelW) / 2;
         Rect deck = new Rect(x, height - 15 - DECK_H, panelW, DECK_H);

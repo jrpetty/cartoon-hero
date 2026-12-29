@@ -25,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -101,7 +102,7 @@ public class BattleScreen extends Screen {
 
     /** The result panel is drawn on a canvas this size, then fitted to its rect. */
     private static final int PANEL_W = 300;
-    private static final int PANEL_H = 172;
+    private static final int PANEL_H = 196;
     /** The MVP card's size on that canvas. */
     private static final float MVP_SCALE = 0.3f;
     /** The gap between your number and theirs on the board, for the separator. */
@@ -901,7 +902,7 @@ public class BattleScreen extends Screen {
         BattleLayout.Rect c = side == 0 ? L.myCard() : L.oppCard();
         float t = ClientPrefs.reducedMotion() ? 1f : Mth.clamp((now - armedAt[side]) / 260f, 0f, 1f);
         float s = 1f + (1f - t) * 1.4f;
-        int cx = side == 0 ? c.right() - 9 : c.x() + 9;
+        int cx = c.right() - 9; // the left corner is where a card wears its HOLO tag
         int cy = c.y() + 11;
         var pose = g.pose();
         pose.pushPose();
@@ -1369,8 +1370,14 @@ public class BattleScreen extends Screen {
         // the sides give way to the chip rather than run under it
         int leftRoom = cx - 16;
         int rightRoom = width - (cx + cw) - 16 - HELP_W - 4;
-        if (leftRoom >= font.width("MOB TRUMPS")) {
-            g.drawString(font, "MOB TRUMPS", 10, 9, GOLD, true);
+        CampaignMission m = mission();
+        String left = m != null ? "M" + m.index() + "  " + m.name() : "MOB TRUMPS";
+        if (m != null) {
+            right = brain + " CPU";
+            left = fitWidth(left, leftRoom);
+        }
+        if (leftRoom >= font.width(left)) {
+            g.drawString(font, left, 10, 9, GOLD, true);
         }
         String r = fitWidth(right, rightRoom);
         g.drawString(font, r, width - 10 - HELP_W - 4 - font.width(r), 9, TEXT_DIM, false);
@@ -1394,7 +1401,8 @@ public class BattleScreen extends Screen {
         return switch (phase) {
             case BattleSyncPayload.RESULT -> "Next  >";
             case BattleSyncPayload.CPU_PICK -> "Ready  >";
-            case BattleSyncPayload.FINISHED -> ClientBattle.campaignMission() > 0 ? "Try again" : "Play again";
+            case BattleSyncPayload.FINISHED -> ClientBattle.campaignMission() > 0 && ClientBattle.winner() != 0
+                    ? "Try again" : "Play again";
             default -> null;
         };
     }
@@ -1653,7 +1661,9 @@ public class BattleScreen extends Screen {
             g.fill(12, top, 12 + mw, top + mh, 0xFF071812);
             textX = 12 + mw + 10;
         }
-        int y = top + 2;
+        int y = top;
+        // the cards decide it, so they come first: a player can win more rounds and still lose
+        y = statLine(g, textX, y, "Cards", ClientBattle.playerCount() + " to " + ClientBattle.cpuCount());
         y = statLine(g, textX, y, "Rounds", ClientBattle.roundsWon() + " won · " + ClientBattle.roundsLost()
                 + " lost" + (ClientBattle.roundsTied() > 0 ? " · " + ClientBattle.roundsTied() + " tied" : ""));
         y = statLine(g, textX, y, "Best run", ClientBattle.bestStreak() == 0 ? "—"
@@ -1671,7 +1681,7 @@ public class BattleScreen extends Screen {
         }
 
         // --- what it paid: chips along one row ---
-        int chipY = PANEL_H - 46;
+        int chipY = PANEL_H - 62;
         g.fill(10, chipY - 5, PANEL_W - 10, chipY - 4, 0x40E9C46A);
         int cx = 12;
         if (ClientBattle.xp() > 0) {
@@ -1683,8 +1693,11 @@ public class BattleScreen extends Screen {
         }
         if (ClientBattle.rating() > 0) {
             int dlt = ClientBattle.ratingDelta();
-            String r = "Rating " + ClientBattle.rating() + " (" + (dlt >= 0 ? "+" : "") + dlt + ")"
-                    + (ClientBattle.rank().isEmpty() ? "" : " · " + ClientBattle.rank());
+            String r = "Rating " + ClientBattle.rating() + " (" + (dlt >= 0 ? "+" : "") + dlt + ")";
+            String full = r + (ClientBattle.rank().isEmpty() ? "" : " · " + ClientBattle.rank());
+            if (font.width(full) <= PANEL_W - 12 - cx - 10) {
+                r = full; // the rank only when all of it fits
+            }
             rewardChip(g, cx, chipY, fitWidth(r, PANEL_W - 12 - cx - 10), dlt >= 0 ? GOLD : OPP_ACCENT, false);
         }
 
@@ -1692,16 +1705,26 @@ public class BattleScreen extends Screen {
         String note = ClientBattle.note();
         if (ClientBattle.onTime()) {
             // the game went the distance: say how it was decided
-            note = "Round " + ClientBattle.roundLimit() + " reached — most cards wins"
-                    + (note.isEmpty() ? "" : " · " + note);
+            note = "Out of rounds, so the most cards wins." + (note.isEmpty() ? "" : " " + note);
         }
         if (gameOver && note.isEmpty()) {
             note = "Next game dealing...";
         }
-        note = fitWidth(note, PANEL_W - 20);
-        String note2 = fitWidth(ClientBattle.note2(), PANEL_W - 20);
-        g.drawString(font, note, PANEL_W / 2 - font.width(note) / 2, PANEL_H - 28, GOLD, false);
-        g.drawString(font, note2, PANEL_W / 2 - font.width(note2) / 2, PANEL_H - 16, TEXT_DIM, false);
+        List<Integer> inks = new ArrayList<>();
+        List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+        for (var line : font.split(Component.literal(note), PANEL_W - 20)) {
+            lines.add(line);
+            inks.add(GOLD);
+        }
+        for (var line : font.split(Component.literal(ClientBattle.note2()), PANEL_W - 20)) {
+            lines.add(line);
+            inks.add(TEXT_DIM);
+        }
+        int noteY = chipY + 18;
+        for (int i = 0; i < Math.min(4, lines.size()); i++) {
+            g.drawString(font, lines.get(i), PANEL_W / 2 - font.width(lines.get(i)) / 2, noteY, inks.get(i), false);
+            noteY += 10;
+        }
         pose.popPose();
 
         if (mvp != null) {

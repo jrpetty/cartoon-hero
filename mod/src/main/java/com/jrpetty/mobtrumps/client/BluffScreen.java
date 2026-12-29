@@ -411,7 +411,8 @@ public class BluffScreen extends Screen {
             bx += bw + 4;
         }
 
-        String deal = "DEAL  ·  " + ClientBluff.stake() + " fragments";
+        String deal = ClientBluff.fragments() < BluffManager.STAKES[0] ? "DEAL  ·  free practice"
+                : "DEAL  ·  " + ClientBluff.stake() + " fragments";
         int dw = Math.min(pw - 24, font.width(deal) + 30);
         int dx = px + (pw - dw) / 2;
         boolean hot = inRect(mouseX, mouseY, new int[]{dx, dealY, dw, 20});

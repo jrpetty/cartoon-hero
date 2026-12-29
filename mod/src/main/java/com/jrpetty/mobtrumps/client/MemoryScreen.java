@@ -90,9 +90,8 @@ public class MemoryScreen extends Screen {
         g.fill(px - 3, py - 3, px + pw + 3, py + ph + 3, CardRenderer.KRAFT_DARK);
         g.fill(px, py, px + pw, py + ph, CardRenderer.KRAFT);
         g.fill(px + 5, py + 5, px + pw - 5, py + ph - 5, CardRenderer.FACE);
-        g.drawCenteredString(font, "MEMORY", width / 2, py + 11, CardRenderer.INK);
-        g.drawCenteredString(font, "Turn two cards. Keep the pairs.",
-                width / 2, py + 23, 0xFF8B8074);
+        CardRenderer.ink(g, font, "MEMORY", width / 2, py + 11, CardRenderer.INK);
+        CardRenderer.ink(g, font, "Turn two cards. Keep the pairs.", width / 2, py + 23, 0xFF6F655A);
 
         int chosen = p.num(MemorySyncPayload.BOARD);
         int y = py + 38;
@@ -119,6 +118,7 @@ public class MemoryScreen extends Screen {
         g.drawCenteredString(font, "For two: sit at a dueling table in Memory mode",
                 width / 2, py + ph + 8, 0xFF9A9083);
     }
+
 
     // --- the board ----------------------------------------------------------
 
@@ -253,8 +253,8 @@ public class MemoryScreen extends Screen {
         int py = Math.max(MemoryLayout.HEADER_H, (height - ph) / 2);
         g.fill(px - 3, py - 3, px + pw + 3, py + ph + 3, CardRenderer.KRAFT_DARK);
         g.fill(px, py, px + pw, py + ph, CardRenderer.FACE);
-        g.drawCenteredString(font, title, width / 2, py + 8, CardRenderer.INK);
-        g.drawCenteredString(font, detail, width / 2, py + 20, 0xFF8B8074);
+        CardRenderer.ink(g, font, title, width / 2, py + 8, CardRenderer.INK);
+        CardRenderer.ink(g, font, detail, width / 2, py + 20, 0xFF6F655A);
         int bw = pw - 30;
         int bx = px + 15;
         int by = py + ph - 20;

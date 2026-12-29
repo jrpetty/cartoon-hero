@@ -62,17 +62,14 @@ public final class MobDrops {
                 // first milestone: the holographic drops as a physical card
                 event.getDrops().add(cardDrop(dead, MobCardItem.issued(killer, card, true)));
                 CollectionTracker.record(killer, id, true);
-                killer.sendSystemMessage(Component.literal("✦ HOLOGRAPHIC UNLOCKED: " + card.displayName()
-                                + "! ✦").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                Notice.send(killer, ModItems.MOB_CARD.get(), Notice.VIOLET, "Holographic unlocked!",
+                        card.displayName() + ". " + boostSummary(from, to));
             } else if (level >= 2) {
                 // higher tiers upgrade the card you already own, in-place
-                killer.sendSystemMessage(Component.literal("★ CARD UPGRADED: " + card.displayName()
-                                + " reached " + holoLabel(level) + "! ★")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                Notice.send(killer, ModItems.MOB_CARD.get(), Notice.GOLD, "Card upgraded!",
+                        card.displayName() + " is now " + holoLabel(level) + ". " + boostSummary(from, to));
             }
             if (level >= 1) {
-                killer.sendSystemMessage(Component.literal("Now boosted: " + boostSummary(from, to) + ".")
-                        .withStyle(ChatFormatting.GRAY));
                 celebrate(killer, level);
             }
         } else if (level < tier.maxLevel() && ClientPrefsPayload.huntCounter(killer)) {

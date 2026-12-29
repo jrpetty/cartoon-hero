@@ -1,9 +1,7 @@
 package com.jrpetty.mobtrumps;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -45,8 +43,8 @@ public record LinkDisplayPayload(BlockPos pos, String mobId, boolean foil) imple
             return;
         }
         if (!be.canEdit(player.getUUID())) {
-            player.sendSystemMessage(Component.literal("Only " + be.getOwnerName()
-                    + " can change this projector.").withStyle(ChatFormatting.RED));
+            Notice.send(player, "projector", ModBlocks.HOLO_PROJECTOR.get(), Notice.RED, "Not your projector",
+                    "Only " + be.getOwnerName() + " can change it.");
             return;
         }
 
@@ -54,8 +52,8 @@ public record LinkDisplayPayload(BlockPos pos, String mobId, boolean foil) imple
         if (payload.mobId().isEmpty()) {
             if (be.hasCard()) {
                 be.clearProjection();
-                player.sendSystemMessage(Component.literal("Projector cleared.")
-                        .withStyle(ChatFormatting.GRAY));
+                Notice.send(player, "projector", ModBlocks.HOLO_PROJECTOR.get(), Notice.GREY, "Projector cleared",
+                        "Nothing is on show.");
             }
             return;
         }
@@ -67,16 +65,15 @@ public record LinkDisplayPayload(BlockPos pos, String mobId, boolean foil) imple
         boolean ownsBase = player.getData(ModAttachments.COLLECTED.get()).contains(card.id());
         boolean ownsFoil = player.getData(ModAttachments.COLLECTED_FOIL.get()).contains(card.id());
         if (!ownsBase) {
-            player.sendSystemMessage(Component.literal("You haven't collected that card yet.")
-                    .withStyle(ChatFormatting.RED));
+            Notice.send(player, "projector", ModBlocks.HOLO_PROJECTOR.get(), Notice.RED, "Not yours yet",
+                    "Collect that card first.");
             return;
         }
         boolean foil = payload.foil() && ownsFoil; // silently fall back to normal
 
         be.setProjection(card.id(), foil, player.getUUID(), player.getGameProfile().getName());
-        player.sendSystemMessage(Component.literal("Now displaying " + (foil ? "your holographic " : "your ")
-                        + card.displayName() + " card — it stays safely in your collection.")
-                .withStyle(ChatFormatting.GREEN));
+        Notice.send(player, "projector", ModBlocks.HOLO_PROJECTOR.get(), Notice.GREEN, "Now showing",
+                (foil ? "Your holographic " : "Your ") + card.displayName() + ". The card stays in your book.");
         level.playSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8F, 1.1F);
     }

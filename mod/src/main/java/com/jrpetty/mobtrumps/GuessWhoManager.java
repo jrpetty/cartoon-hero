@@ -76,6 +76,8 @@ public final class GuessWhoManager {
         final long startedMs = System.currentTimeMillis();
         /** Fragments staked on this board, or 0 for an unstaked practice game. */
         int wager;
+        /** Practice for a player with no fragments: experience, and no awards. */
+        boolean free;
 
         Game(UUID a, UUID b) {
             this.a = a;
@@ -145,19 +147,23 @@ public final class GuessWhoManager {
         int want = GuessWhoWager.clampStake(stake);
         STAKE_CHOICE.put(player.getUUID(), want);
         int held = RecyclerManager.fragments(player);
-        if (held < want) {
+        // someone without a single wager to their name still gets a game: it is
+        // practice, so it pays experience and nothing else
+        boolean free = held < GuessWhoWager.MIN_STAKE;
+        if (!free && held < want) {
             player.displayClientMessage(err("You have " + held + " fragments — that wager needs "
                     + want + "."), true);
             send(player);
             return;
         }
-        if (!RecyclerManager.takeFragments(player, want)) {
+        if (!free && !RecyclerManager.takeFragments(player, want)) {
             player.displayClientMessage(err("Could not take that wager."), true);
             send(player);
             return;
         }
         Game game = new Game(player.getUUID(), null);
-        game.wager = want;
+        game.wager = free ? 0 : want;
+        game.free = free;
         game.boardA.secret = MobCards.ALL.get(
                 ThreadLocalRandom.current().nextInt(MobCards.ALL.size()));
         game.turn = player.getUUID();
@@ -306,15 +312,17 @@ public final class GuessWhoManager {
         StatsTracker.bump(player, "guesswho_played");
         if (right) {
             game.winner = player.getUUID();
-            StatsTracker.bump(player, "guesswho_wins");
-            ServerSync.markAwards(player);
             int asked = board.log.size();
+            if (!game.free) {
+                StatsTracker.bump(player, "guesswho_wins");
+                ServerSync.markAwards(player);
+            }
             // the rungs that actually take skill, counted separately so an
             // award can ask for them
-            if (asked <= 5) {
+            if (asked <= 5 && !game.free) {
                 StatsTracker.bump(player, "guesswho_swift");
             }
-            if (asked <= 4) {
+            if (asked <= 4 && !game.free) {
                 StatsTracker.bump(player, "guesswho_sharp");
             }
             if (game.wager >= 10_000 && GuessWhoWager.isProfit(asked)) {
@@ -332,6 +340,11 @@ public final class GuessWhoManager {
                                         + (profit >= 0 ? "+" : "") + profit + ").")
                         .withStyle(profit >= 0 ? ChatFormatting.GREEN : ChatFormatting.YELLOW,
                                 ChatFormatting.BOLD), true);
+            } else if (game.free) {
+                player.displayClientMessage(Component.literal(
+                                "Guess Who: " + named.displayName() + ", in " + asked
+                                        + " question" + (asked == 1 ? "" : "s") + ".")
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
             } else {
                 RecyclerManager.giveFragments(player, reward(asked));
                 player.displayClientMessage(Component.literal(

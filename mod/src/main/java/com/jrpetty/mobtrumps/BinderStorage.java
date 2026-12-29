@@ -1,8 +1,6 @@
 package com.jrpetty.mobtrumps;
 
 import com.jrpetty.mobtrumps.game.MobCard;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -60,15 +58,13 @@ public final class BinderStorage {
             for (String id : storedFoil) CollectionTracker.record(player, id, true);
             sync(player);
             ServerSync.flushNow(player);
-            player.sendSystemMessage(Component.literal("Filed " + deposited + " card"
-                            + (deposited == 1 ? "" : "s") + " into your Collection Book.")
-                    .withStyle(ChatFormatting.GREEN));
+            Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GREEN, "Filed in your book",
+                    deposited + " card" + (deposited == 1 ? "" : "s"));
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9F, 1.1F);
         } else {
-            player.sendSystemMessage(Component.literal(
-                            "No loose cards to file — your book already has one of each you're carrying.")
-                    .withStyle(ChatFormatting.GRAY));
+            Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GREY, "Nothing to file",
+                    "Your book already has one of each card you are carrying.");
         }
         return deposited;
     }
@@ -98,9 +94,8 @@ public final class BinderStorage {
             CollectionTracker.record(player, mobId, foil);
             sync(player);
             ServerSync.flushNow(player);
-            player.sendSystemMessage(Component.literal("Filed " + (foil ? "a foil " : "")
-                            + card.displayName() + " into your book.")
-                    .withStyle(ChatFormatting.GREEN));
+            Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GREEN, "Filed in your book",
+                    (foil ? "Foil " : "") + card.displayName());
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9F, 1.1F);
             return true;
@@ -126,9 +121,8 @@ public final class BinderStorage {
         CollectionTracker.releaseToBinder(player, mobId);
         sync(player);
         ServerSync.flushNow(player);
-        player.sendSystemMessage(Component.literal("Took " + (foil ? "a foil " : "")
-                        + card.displayName() + " out of your book — it no longer counts as collected.")
-                .withStyle(ChatFormatting.YELLOW));
+        Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GOLD, "Taken out of your book",
+                (foil ? "Foil " : "") + card.displayName() + ". It no longer counts as collected.");
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.7F, 1.3F);
         return true;
@@ -155,12 +149,11 @@ public final class BinderStorage {
         sync(player);
         ServerSync.flushNow(player);
         if (taken > 0) {
-            player.sendSystemMessage(Component.literal("Emptied your book — " + taken
-                            + " card" + (taken == 1 ? "" : "s") + " back in your inventory.")
-                    .withStyle(ChatFormatting.YELLOW));
+            Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GOLD, "Book emptied",
+                    taken + " card" + (taken == 1 ? "" : "s") + " back in your inventory.");
         } else {
-            player.sendSystemMessage(Component.literal("Your book has no cards filed in it.")
-                    .withStyle(ChatFormatting.GRAY));
+            Notice.send(player, "book", ModItems.COLLECTION_BOOK.get(), Notice.GREY, "Your book is empty",
+                    "There are no cards filed in it.");
         }
         return taken;
     }

@@ -66,7 +66,9 @@ public final class ClientRewards {
         if (a < 8) {
             return; // nearly gone; a near-zero alpha renders as fully opaque text
         }
-        int x = g.guiWidth() - 6 - Math.round(w * ease);
+        // beside a notice rather than underneath it
+        int edge = g.guiWidth() - 6 - (NoticeToast.showing() ? NoticeToast.WIDTH : 0);
+        int x = edge - Math.round(w * ease);
         int y = 6;
         var pose = g.pose();
         pose.pushPose();

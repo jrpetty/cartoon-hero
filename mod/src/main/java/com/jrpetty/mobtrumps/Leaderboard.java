@@ -195,14 +195,10 @@ public class Leaderboard extends SavedData {
         seasonStartMs = System.currentTimeMillis();
         setDirty();
 
-        server.getPlayerList().broadcastSystemMessage(Component.literal(
-                        "=== RANKED SEASON " + ending + " HAS ENDED — SEASON " + season + " BEGINS! ===")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-        server.getPlayerList().broadcastSystemMessage(Component.literal(
-                        "Ratings have been soft-reset. Claim your season rewards — climb again!")
-                .withStyle(ChatFormatting.YELLOW), false);
         // hand out to everyone currently online right away
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            Notice.send(p, net.minecraft.world.item.Items.CLOCK, Notice.GOLD, "Season " + season + " begins",
+                    "Season " + ending + " is over. Ratings have moved back toward the start.");
             claimPending(p);
         }
     }
@@ -219,16 +215,13 @@ public class Leaderboard extends SavedData {
             var badges = new ArrayList<>(player.getData(ModAttachments.RANKED_BADGES.get()));
             if (!badges.contains(badge)) badges.add(badge);
             player.setData(ModAttachments.RANKED_BADGES.get(), List.copyOf(badges));
-            player.sendSystemMessage(Component.literal("Season reward: earned the ")
-                    .withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal(badge.replace(":", " "))
-                            .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD))
-                    .append(Component.literal(" badge!").withStyle(ChatFormatting.GOLD)));
+            Notice.send(player, net.minecraft.world.item.Items.GOLDEN_HELMET, Notice.VIOLET, "Season badge earned",
+                    badge.replace(":", " "));
         }
         if (reward != null && reward > 0) {
             CardActions.giveEmeralds(player, reward);
-            player.sendSystemMessage(Component.literal("Season payout: " + reward + " emeralds.")
-                    .withStyle(ChatFormatting.GREEN));
+            Notice.send(player, net.minecraft.world.item.Items.EMERALD, Notice.GREEN, "Season payout",
+                    reward + " emeralds");
         }
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,

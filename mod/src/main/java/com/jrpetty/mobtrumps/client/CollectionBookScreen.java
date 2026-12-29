@@ -201,6 +201,7 @@ public class CollectionBookScreen extends Screen {
     private int cellW, cellH, gridTop, leftGridX, rightGridX, pageW, pageBottom;
     private int panelX, panelY, panelW, panelH;
     private int prevX, prevY, nextX, nextY;
+    private int tabPad = 7;
 
     private record Chip(String key, int x, int y, int w, int h) {
         boolean hit(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
@@ -225,9 +226,10 @@ public class CollectionBookScreen extends Screen {
         // The card scale is solved FROM the space that leaves rather than
         // floored at a readable size and hoped for -- a floor is what let a
         // short window overflow again. If three rows cannot be read at that
-        // scale we drop a row, then trim the header, then drop a column.
+        // scale we trim the header, then drop to one row, then drop a column:
+        // one row of cards you can read beats two rows you cannot.
         int avail = height - TAB_RESERVE - HINT_RESERVE;
-        int[][] plans = {{3, 3, 78}, {3, 2, 78}, {3, 2, 62}, {2, 2, 62}};
+        int[][] plans = {{3, 3, 78}, {3, 2, 78}, {3, 2, 62}, {3, 1, 62}, {2, 1, 62}};
         int headerH = 78;
         for (int i = 0; i < plans.length; i++) {
             int[] plan = plans[i];
@@ -260,13 +262,20 @@ public class CollectionBookScreen extends Screen {
         pageW = cols * cellW;
         panelW = 2 * pageW + SPINE + 28;
         panelH = headerH + rows * cellH + FOOTER_H;
+        compact = headerH < 78;
+        int spare = 0;
+        if (compact && panelH < avail) {
+            // the back pages want every line of a short window; the cards sit in the middle of it
+            spare = avail - panelH;
+            panelH = avail;
+        }
         panelX = Math.max(0, (width - panelW) / 2);
         // centre in the band left between the tabs and the hint, and never let
         // either end escape the window
         int band = Math.max(0, avail - panelH);
         panelY = Math.max(TAB_RESERVE, Math.min(TAB_RESERVE + band / 2,
                 Math.max(TAB_RESERVE, height - HINT_RESERVE - panelH)));
-        gridTop = panelY + headerH;
+        gridTop = panelY + headerH + spare / 2;
         leftGridX = panelX + 14;
         rightGridX = panelX + 14 + pageW + SPINE;
         pageBottom = panelY + panelH - 26;
@@ -279,7 +288,6 @@ public class CollectionBookScreen extends Screen {
 
         // a short window has one row for search, filter and sort; a tall one
         // gives the search box a row of its own and every filter its own chip
-        compact = headerH < 78;
         int sbW = compact ? Math.max(60, panelW - 24 - 8 - chipW("Missing") - chipW("Sort: Rating")) : 120;
         int sbX = compact ? panelX + 12 : panelX + (panelW - sbW) / 2;
         int sbY = panelY + 44;
@@ -322,10 +330,16 @@ public class CollectionBookScreen extends Screen {
         // laid out right to left so the rightmost tab is the last leaf
         Section[] keys = {Section.SETTINGS, Section.PROFILE, Section.SETS,
                 Section.AWARDS, Section.CARDS};
+        int words = 0;
         for (Section key : keys) {
-            int w = font.width(tabLabel(key)) + 14;
+            words += font.width(tabLabel(key));
+        }
+        tabPad = Mth.clamp((panelW - 24 - words - keys.length * 3) / (keys.length * 2), 2, 7);
+        for (Section key : keys) {
+            int w = font.width(tabLabel(key)) + tabPad * 2;
             x -= w + 3;
-            tabs.add(new Chip("tab_" + key.name(), x, panelY - 13, w, 15));
+            // high enough that the words clear the book's own frame
+            tabs.add(new Chip("tab_" + key.name(), x, panelY - 17, w, 15));
         }
     }
 
@@ -523,7 +537,7 @@ public class CollectionBookScreen extends Screen {
 
         drawArrow(g, prevX, prevY, "<", spread > 0, mouseX, mouseY);
         drawArrow(g, nextX, nextY, ">", spread < spreadCount - 1, mouseX, mouseY);
-        String pageText = "Pages " + (spread * 2 + 1) + "–" + (spread * 2 + 2) + " / " + (spreadCount * 2);
+        String pageText = (compact ? "" : "Pages ") + (spread * 2 + 1) + "–" + (spread * 2 + 2) + " / " + (spreadCount * 2);
         g.drawString(font, pageText, panelX + (panelW - font.width(pageText)) / 2, panelY + panelH - 17,
                 CardRenderer.KRAFT_DARK, false);
 
@@ -616,7 +630,7 @@ public class CollectionBookScreen extends Screen {
             g.fill(tab.x() - 2, tab.y() - 2, tab.x() + tab.w() + 2, tab.y() + tab.h() + 2,
                     CardRenderer.KRAFT_DARK);
             g.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h() + 4, bg);
-            g.drawString(font, tabLabel(s), tab.x() + 7, tab.y() + 4,
+            g.drawString(font, tabLabel(s), tab.x() + tabPad, tab.y() + 3,
                     on ? CardRenderer.INK : CardRenderer.KRAFT_DARK, false);
             // a red pip on the Awards tab while anything is waiting to be collected
             if (s == Section.AWARDS && waiting > 0) {
@@ -635,11 +649,11 @@ public class CollectionBookScreen extends Screen {
             // underneath. It used to sit high on the spread with the spine
             // running straight through it, which read as a rendering bug.
             int myPos = gridTop + (panelY + panelH - 30 - gridTop) / 2 - 10;
-            g.drawCenteredString(font, "No cards match", width / 2, myPos, CardRenderer.INK);
+            CardRenderer.ink(g, font, "No cards match", width / 2, myPos, CardRenderer.INK);
             String why = search.getValue().isBlank()
                     ? "this filter has nothing to show"
                     : "nothing is called \"" + fitHint(search.getValue()) + "\"";
-            g.drawCenteredString(font, why, width / 2, myPos + 12, CardRenderer.KRAFT_DARK);
+            CardRenderer.ink(g, font, why, width / 2, myPos + 12, CardRenderer.KRAFT_DARK);
             g.drawCenteredString(font, "try another search or filter", width / 2, myPos + 24,
                     CardRenderer.KRAFT_DARK);
         }
@@ -1508,7 +1522,7 @@ public class CollectionBookScreen extends Screen {
             g.drawString(font, shown, cx + (cell - font.width(shown)) / 2, cy + cell - 14,
                     CardRenderer.INK, false);
         }
-        g.drawCenteredString(font, "ESC to decide later", width / 2, py + ph - 14, 0xFF9A9083);
+        CardRenderer.ink(g, font, "ESC to decide later", width / 2, py + ph - 14, 0xFF9A9083);
     }
 
     private void renderPicker(GuiGraphics g, int mouseX, int mouseY) {
@@ -1521,7 +1535,7 @@ public class CollectionBookScreen extends Screen {
         g.fill(px - 3, py - 3, px + pw + 3, py + ph + 3, CardRenderer.KRAFT_DARK);
         g.fill(px, py, px + pw, py + ph, CardRenderer.KRAFT);
         g.fill(px + 5, py + 5, px + pw - 5, py + ph - 5, CardRenderer.FACE);
-        g.drawCenteredString(font, card.displayName() + " — your variants", width / 2, py + 12, CardRenderer.INK);
+        CardRenderer.ink(g, font, card.displayName() + " — your variants", width / 2, py + 12, CardRenderer.INK);
 
         float scale = 0.5f;
         int cw = Math.round(CardRenderer.CARD_W * scale);
@@ -1543,11 +1557,11 @@ public class CollectionBookScreen extends Screen {
             drawVariant(g, card, mob, foilRect, true, displayedFoil, "✦ Foil", mouseX, mouseY);
         } else {
             g.fill(foilRect[0], foilRect[1], foilRect[0] + cw, foilRect[1] + ch, 0x22000000);
-            g.drawCenteredString(font, "no foil", foilRect[0] + cw / 2, foilRect[1] + ch / 2 - 4, 0xFF8B8074);
+            CardRenderer.ink(g, font, "no foil", foilRect[0] + cw / 2, foilRect[1] + ch / 2 - 4, 0xFF8B8074);
         }
 
-        g.drawCenteredString(font, "Click a card to set it on top of the pile", width / 2, py + ph - 26, CardRenderer.KRAFT_DARK);
-        g.drawCenteredString(font, "ESC to close", width / 2, py + ph - 14, 0xFF9A9083);
+        CardRenderer.ink(g, font, "Click a card to set it on top of the pile", width / 2, py + ph - 26, CardRenderer.KRAFT_DARK);
+        CardRenderer.ink(g, font, "ESC to close", width / 2, py + ph - 14, 0xFF9A9083);
     }
 
     private void drawVariant(GuiGraphics g, MobCard card, LivingEntity mob, int[] r, boolean foil,

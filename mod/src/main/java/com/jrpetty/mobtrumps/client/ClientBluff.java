@@ -129,6 +129,13 @@ public final class ClientBluff {
         return BluffManager.STAKES[index];
     }
 
+    /** Fragments this player is carrying; the server counts the same pockets. */
+    public static int fragments() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        return player == null ? 0 : player.getInventory()
+                .countItem(com.jrpetty.mobtrumps.ModItems.CARD_FRAGMENT.get());
+    }
+
     public static int handSize(int seat) {
         return num(BluffSyncPayload.NUM_HAND_SIZES + seat);
     }

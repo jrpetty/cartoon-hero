@@ -237,12 +237,14 @@ public class CampaignScreen extends Screen {
         g.fill(x0, listY, x1, panelBottom, 0xCC120E1E);
 
         // --- the mission's own scene, with its name laid over the foot of it --
-        int bannerH = Mth.clamp(listH / 3, 46, MissionArt.BANNER_H);
+        int bannerH = Mth.clamp(listH * 3 / 10, 40, MissionArt.BANNER_H);
         MissionArt.draw(g, m, x0, listY, panelW, bannerH, !unlocked);
         var pose = g.pose();
         pose.pushPose();
-        pose.translate(x0 + 8, listY + bannerH - 22f, 0);
-        pose.scale(1.7f, 1.7f, 1f);
+        float ns = Math.min(1.7f, (panelW - 16) / (float) font.width(m.name()));
+        g.fillGradient(x0, listY + bannerH - 30, x1, listY + bannerH, 0x00000000, 0xB0000000);
+        pose.translate(x0 + 8, listY + bannerH - 5 - 9 * ns, 0);
+        pose.scale(ns, ns, 1f);
         g.drawString(font, m.name(), 0, 0, INK, true);
         pose.popPose();
         pose.pushPose();
@@ -267,14 +269,20 @@ public class CampaignScreen extends Screen {
             g.drawString(font, line, x0 + 8, b, INK_DIM, false);
             b += 10;
         }
-        b += 8;
+        b += 4;
 
         StringBuilder threat = new StringBuilder();
         for (int i = 0; i < 5; i++) threat.append(i < m.threat() ? "◆" : "◇");
-        g.drawString(font, "THREAT  " + threat, x0 + 8, b, 0xFFD8735E, false);
-        b += 12;
-        g.drawString(font, m.opponentLabel(), x0 + 8, b, INK_DIM, false);
-        b += 18;
+        // side by side when they fit: every line saved here is a line of their cards shown
+        String danger = "THREAT  " + threat;
+        g.drawString(font, danger, x0 + 8, b, 0xFFD8735E, false);
+        int beside = x0 + 8 + font.width(danger) + 12;
+        if (beside + font.width(m.opponentLabel()) > x1 - 8) {
+            b += 11;
+            beside = x0 + 8;
+        }
+        g.drawString(font, m.opponentLabel(), beside, b, INK_DIM, false);
+        b += 14;
 
         // the deck: their six, face up — the set's own cards framed in its
         // colour, the ones brought in from outside it in grey
@@ -406,14 +414,14 @@ public class CampaignScreen extends Screen {
             text = "✔ CLEARED";
             fg = GREEN;
         } else if (ClientCampaign.unlocked(m)) {
-            text = "AVAILABLE";
-            fg = INK_DIM;
+            text = "READY";
+            fg = 0xFFFFFFFF;
         } else {
             text = "LOCKED";
             fg = 0xFF564E70;
         }
         int w = font.width(text) + 8;
-        g.fill(right - w, y, right, y + 11, 0x40000000);
+        g.fill(right - w, y, right, y + 11, 0xC0000000);
         g.drawString(font, text, right - w + 4, y + 2, fg, false);
     }
 

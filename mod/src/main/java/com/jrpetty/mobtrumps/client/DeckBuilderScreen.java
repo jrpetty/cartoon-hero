@@ -128,11 +128,11 @@ public class DeckBuilderScreen extends Screen {
         g.fill(panelX, panelY, panelX + panelW, panelY + panelH, CardRenderer.KRAFT);
         g.fill(panelX + 6, panelY + 6, panelX + panelW - 6, panelY + panelH - 6, CardRenderer.FACE);
 
-        g.drawCenteredString(font, "BUILD YOUR DECK", width / 2, panelY + 10, CardRenderer.INK);
+        CardRenderer.ink(g, font, "BUILD YOUR DECK", width / 2, panelY + 10, CardRenderer.INK);
         boolean full = deck.size() == DeckManager.DECK_SIZE;
-        String count = full ? "Your " + DeckManager.DECK_SIZE + " are ready"
+        String count = full ? "Your " + DeckManager.DECK_SIZE + " are ready  ·  click one here to swap it out"
                 : "Pick " + DeckManager.DECK_SIZE + " cards  ·  " + deck.size() + " / " + DeckManager.DECK_SIZE;
-        g.drawCenteredString(font, count, width / 2, panelY + 21, full ? 0xFF3D8B3D : 0xFFB5502E);
+        CardRenderer.ink(g, font, count, width / 2, panelY + 21, full ? 0xFF2F7A30 : 0xFFB5502E);
 
         // --- the six slots ---
         int sw = Math.round(CardRenderer.CARD_W * slotScale);
@@ -162,7 +162,7 @@ public class DeckBuilderScreen extends Screen {
 
         // --- everything you own ---
         if (owned.isEmpty()) {
-            g.drawCenteredString(font, "Collect some cards first!", width / 2, gridY + 20, CardRenderer.KRAFT_DARK);
+            CardRenderer.ink(g, font, "Collect some cards first!", width / 2, gridY + 20, CardRenderer.KRAFT_DARK);
         }
         int start = page * perPage;
         int cw = Math.round(CardRenderer.CARD_W * gridScale);
@@ -203,9 +203,7 @@ public class DeckBuilderScreen extends Screen {
         String pageLabel = (page + 1) + " / " + pageCount;
         g.drawString(font, pageLabel, prevX + ARROW_W + 6, arrowY + 3, CardRenderer.KRAFT_DARK, false);
 
-        if (hoveredCard != null && full && !deck.contains(hoveredCard.id())) {
-            tip(g, "Your six are picked — click one at the top to swap it out.", mouseX, mouseY);
-        } else if (hoveredCard != null) {
+        if (hoveredCard != null) {
             Ability ability = Ability.of(hoveredCard);
             tip(g, "§e" + ability.label + "§r — " + ability.text + ".", mouseX, mouseY);
         }

@@ -101,8 +101,11 @@ public final class BlackjackManager {
         if (isPlaying(player)) {
             return; // already in a hand; finish it first
         }
-        int stake = stakeOf(player);
-        if (!RecyclerManager.takeFragments(player, stake)) {
+        // with not even the smallest chip in hand it is a practice hand: it
+        // pays experience and nothing else
+        boolean free = RecyclerManager.fragments(player) < Blackjack.STAKES[0];
+        int stake = free ? 0 : stakeOf(player);
+        if (!free && !RecyclerManager.takeFragments(player, stake)) {
             player.displayClientMessage(Component.literal(
                             "You need " + stake + " fragments to bet that much.")
                     .withStyle(ChatFormatting.RED), true);
@@ -160,30 +163,35 @@ public final class BlackjackManager {
      */
     private static void payOut(ServerPlayer player, Blackjack game) {
         int stake = WAGERED.getOrDefault(player.getUUID(), stakeOf(player));
+        boolean free = stake == 0;
         switch (game.result()) {
             case PLAYER_WIN -> {
-                RecyclerManager.giveFragments(player, stake * 2);
-                StatsTracker.bump(player, "twentyone_wins");
-                if (game.playerTotal() == Blackjack.TARGET) {
-                    StatsTracker.bump(player, "twentyone_exact");
+                if (!free) {
+                    RecyclerManager.giveFragments(player, stake * 2);
+                    StatsTracker.bump(player, "twentyone_wins");
+                    if (game.playerTotal() == Blackjack.TARGET) {
+                        StatsTracker.bump(player, "twentyone_exact");
+                    }
+                    ServerSync.markAwards(player);
                 }
-                ServerSync.markAwards(player);
                 player.displayClientMessage(Component.literal(
                                 "Twenty-One: " + game.playerTotal() + " beats "
-                                        + describeDealer(game) + " — you win " + stake + ".")
+                                        + describeDealer(game) + (free ? " — you win." : " — you win " + stake + "."))
                         .withStyle(ChatFormatting.GREEN), true);
             }
             case PUSH -> {
-                RecyclerManager.giveFragments(player, stake);
+                if (!free) {
+                    RecyclerManager.giveFragments(player, stake);
+                }
                 player.displayClientMessage(Component.literal(
-                                "Twenty-One: both on " + game.playerTotal() + " — stake returned.")
+                                "Twenty-One: both on " + game.playerTotal() + (free ? "." : " — stake returned."))
                         .withStyle(ChatFormatting.YELLOW), true);
             }
             default -> player.displayClientMessage(Component.literal(
                             "Twenty-One: " + (game.playerBust()
                                     ? "bust on " + game.playerTotal()
                                     : game.playerTotal() + " loses to " + describeDealer(game))
-                                    + " — " + stake + " fragments gone.")
+                                    + (free ? "." : " — " + stake + " fragments gone."))
                     .withStyle(ChatFormatting.RED), true);
         }
         WAGERED.remove(player.getUUID());

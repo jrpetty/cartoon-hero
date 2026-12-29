@@ -93,6 +93,8 @@ def solve_panel(width, height):
     page_w = cols * cell_w
     panel_w = 2 * page_w + SPINE + 28
     panel_h = header + rows * cell_h + FOOTER_H
+    if header < 78:            # the compact book takes the whole window
+        panel_h = max(panel_h, avail)
     panel_x = max(0, (width - panel_w) // 2)
     band = max(0, avail - panel_h)
     panel_y = max(TAB_RESERVE, min(TAB_RESERVE + band // 2,

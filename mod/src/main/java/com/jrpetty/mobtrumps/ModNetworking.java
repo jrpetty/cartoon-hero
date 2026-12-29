@@ -241,6 +241,9 @@ public final class ModNetworking {
         registrar.playToClient(XpGainPayload.TYPE, XpGainPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientHooks.showXpGain(payload.amount())));
+        registrar.playToClient(NoticePayload.TYPE, NoticePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> ClientHooks.showNotice(payload)));
         registrar.playToClient(TableMenuPayload.TYPE, TableMenuPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> ClientHooks.openTableMenu(payload)));

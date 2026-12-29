@@ -3,21 +3,25 @@ package com.jrpetty.mobtrumps.qa;
 import com.jrpetty.mobtrumps.BattleActionPayload;
 import com.jrpetty.mobtrumps.BattleSyncPayload;
 import com.jrpetty.mobtrumps.BinderStorage;
+import com.jrpetty.mobtrumps.BluffManager;
 import com.jrpetty.mobtrumps.CampaignManager;
 import com.jrpetty.mobtrumps.CollectionTracker;
 import com.jrpetty.mobtrumps.DraftManager;
 import com.jrpetty.mobtrumps.DuelManager;
 import com.jrpetty.mobtrumps.DuelTables;
 import com.jrpetty.mobtrumps.DuelingTableBlockEntity;
+import com.jrpetty.mobtrumps.GuessWhoManager;
 import com.jrpetty.mobtrumps.ModAttachments;
 import com.jrpetty.mobtrumps.ModBlocks;
 import com.jrpetty.mobtrumps.client.BattleScreen;
 import com.jrpetty.mobtrumps.client.CampaignScreen;
 import com.jrpetty.mobtrumps.client.ClientBattle;
+import com.jrpetty.mobtrumps.client.ClientBlackjack;
 import com.jrpetty.mobtrumps.client.ClientHooks;
 import com.jrpetty.mobtrumps.client.CollectionBookScreen;
 import com.jrpetty.mobtrumps.client.DeckBuilderScreen;
 import com.jrpetty.mobtrumps.client.DraftScreen;
+import com.jrpetty.mobtrumps.client.MobCardScreen;
 import com.jrpetty.mobtrumps.client.TableMenuScreen;
 import com.jrpetty.mobtrumps.game.BattleItem;
 import com.jrpetty.mobtrumps.game.MobCard;
@@ -46,6 +50,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** The tour: boots a world, then plays the mod through its own screens. */
 final class QaScript implements Runnable {
@@ -76,6 +81,7 @@ final class QaScript implements Runnable {
         bot.section("side games", this::sideGames);
         bot.section("deck builder", this::deckBuilder);
         bot.section("book", this::book);
+        bot.section("card pages", this::cardPages);
 
         bot.log(bot.failures == 0 ? "TOUR PASSED" : "TOUR FAILED: " + bot.failures + " section(s)");
         bot.sleep(500);
@@ -266,6 +272,11 @@ final class QaScript implements Runnable {
         bot.check(bot.server(p -> p.serverLevel().getBlockEntity(table) instanceof DuelingTableBlockEntity be
                 && be.showing() && !be.leftMob().isEmpty() && !be.rightMob().isEmpty()),
                 "the round just played is standing on the table");
+        // and from where a bystander would watch it
+        bot.onServer(p -> p.teleportTo(p.serverLevel(), p.getX() + 1.5, p.getY(), p.getZ() + 1.5, 157f, 12f));
+        bot.shot("world-show-bystander", 900);
+        bot.onServer(p -> p.teleportTo(p.serverLevel(), p.getX() - 1.5, p.getY(), p.getZ() - 1.5, 180f, 35f));
+        bot.sleep(300);
         bot.onClient(m -> m.setScreen(new BattleScreen()));
         bot.sleep(300);
         bot.key(ESC);
@@ -286,6 +297,7 @@ final class QaScript implements Runnable {
             bot.check(bot.waitFor(8000, () -> bot.mc.screen != null
                     && bot.mc.screen.getClass().getSimpleName().equals(game[1])), game[0] + " opens " + game[1]);
             bot.shot("side-" + game[0], 900);
+            freeRound(game[0]);
             for (int i = 0; i < 3 && bot.client(m -> m.screen != null); i++) {
                 bot.key(ESC);
                 bot.sleep(300);
@@ -293,6 +305,58 @@ final class QaScript implements Runnable {
             bot.onClient(m -> m.setScreen(null));
             bot.sleep(300);
         }
+    }
+
+    /** The robot owns no fragments, so the wagering games must each still deal it a practice round. */
+    private void freeRound(String game) {
+        String button = switch (game) {
+            case "twentyone" -> "dealRect";
+            case "guesswho" -> "startRect";
+            case "bluff" -> "newRect";
+            default -> null;
+        };
+        if (button == null) {
+            return;
+        }
+        clickRect(button);
+        BooleanSupplier dealt = switch (game) {
+            case "twentyone" -> ClientBlackjack::inHand;
+            case "guesswho" -> () -> bot.server(GuessWhoManager::inGame);
+            default -> () -> bot.server(BluffManager::isPlaying);
+        };
+        boolean ok = false;
+        for (int i = 0; i < 40 && !ok; i++) {
+            bot.sleep(100);
+            ok = dealt.getAsBoolean();
+        }
+        bot.check(ok, game + " deals a free round to somebody with no fragments");
+        bot.shot("side-" + game + "-playing", 1200);
+    }
+
+    /** Press a button the screen remembers as an {x, y, w, h} field. */
+    private void clickRect(String field) {
+        int[] at = bot.client(m -> (int[]) Robot.get(m.screen, field));
+        if (at == null) {
+            throw new AssertionError("nothing to press at " + field);
+        }
+        bot.click(at[0] + at[2] / 2.0, at[1] + at[3] / 2.0);
+    }
+
+    /** Turn the book to one of its sections by its tab. */
+    private void tab(String key) {
+        int[] at = bot.client(m -> {
+            for (Object chip : (List<?>) Robot.get(m.screen, "tabs")) {
+                if (key.equals(Robot.get(chip, "key"))) {
+                    return new int[]{(int) Robot.get(chip, "x") + (int) Robot.get(chip, "w") / 2,
+                            (int) Robot.get(chip, "y") + 5};
+                }
+            }
+            return null;
+        });
+        if (at == null) {
+            throw new AssertionError("no tab " + key);
+        }
+        bot.click(at[0], at[1]);
     }
 
     private void cpuBattle() {
@@ -368,10 +432,30 @@ final class QaScript implements Runnable {
         bot.onClient(m -> m.setScreen(null));
     }
 
+    /** A card at full size, at both of the sizes people play at. */
+    private void cardPages() {
+        for (String id : new String[]{"zombie", "warden", "cow"}) {
+            bot.open(m -> new MobCardScreen(MobCards.byId(id), null, id.equals("warden")));
+            bot.shot("card-" + id, 1200);
+        }
+        bot.guiScale(2);
+        bot.shot("card-large", 800);
+        bot.guiScale(3);
+        bot.onClient(m -> m.setScreen(null));
+    }
+
     private void book() {
         bot.onClient(m -> ClientHooks.openCollectionBook());
         bot.awaitScreen(CollectionBookScreen.class);
         bot.shot("book", 1200);
+        for (String section : new String[]{"AWARDS", "SETS", "PROFILE", "SETTINGS"}) {
+            tab("tab_" + section);
+            bot.shot("book-" + section.toLowerCase(java.util.Locale.ROOT), 600);
+        }
+        tab("tab_CARDS");
+        // filing says so on screen, not in chat
+        bot.onServer(p -> BinderStorage.depositAll(p));
+        bot.shot("book-notice", 1200);
         bot.guiScale(2);
         bot.shot("book-large", 900);
         bot.guiScale(3);

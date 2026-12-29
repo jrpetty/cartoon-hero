@@ -76,19 +76,21 @@ In game:
   of the pile. Saved with your player and survives death
 - **Physical card storage** — the book is also a binder: hit **Store** (or
   `/mobtrumps store`) to file one of each loose card away, freeing up
-  inventory slots while keeping spare duplicates for trading and foil-pressing.
+  inventory slots while keeping spare duplicates for shredding and foil-pressing.
   Filed cards get a green corner tab; shift-click one to take a copy back out,
   or `/mobtrumps withdraw` to empty the book. The binder is saved with your
   player and survives death
-- `/mobtrumps battle [deck_size]` — start a Top Trumps battle against the CPU,
-  played through clickable chat buttons; winning awards emeralds
-- **Deck builder** — open the Collection Book → **Deck** to pick up to 16 cards
-  you own into a custom deck, then `/mobtrumps battle deck` to fight the CPU
-  with your own hand. Any card whose holo you've unlocked is played **boosted**
-  to whatever upgrade tier your kill count has earned it
-- **CPU difficulty** — `/mobtrumps battle [deck] easy|normal|hard`. Easy plays
-  randomly; Normal leads with its strongest stat; Hard picks the stat with the
-  best odds against the whole card pool and bluffs so you can't read it
+- **Battles** are played at a Dueling Table, all on screen: six cards each and at
+  most ten rounds. Pick a stat, the better number takes both cards, and whoever
+  holds the most at the end wins. Every finished game pays experience, win or lose
+- **Card abilities** — one for each of the ten sets, named along the foot of every
+  card in a battle: point at it to read it. Switch off with `cardAbilities`
+- **Battle items** — both sides bring a Spyglass, an Ender Pearl, a Totem and a TNT.
+  Each works once, one a round. Switch off with `battleItems`
+- **Deck builder** — Collection Book → **Deck**: pick your six. Any card whose holo
+  you've unlocked is played **boosted** to whatever tier your kill count has earned
+- **CPU difficulty** — Easy plays randomly, Normal leads with its strongest stat,
+  Hard picks the stat with the best odds against the whole card pool
 - **Deck codes** — `/mobtrumps export` gives a short shareable code for your
   deck (click to copy); `/mobtrumps import <code>` loads a friend's
 - `/mobtrumps duel <player>` — challenge a player to a PvP duel. Add
@@ -103,18 +105,12 @@ In game:
   and pick your **battle deck** — your own custom deck (kill-tier boosts included)
   or a random deal; Draft always uses the full card pool for that game only.
   Sitting in a PvP mode leaves you waiting at the table, and anyone who clicks it
-  sees a **CHALLENGE** button with your name and mode. AI games play out in a full
-  **on-screen battle** (no chat): your card on the left, the CPU's **face-down** on
-  the right until the play resolves — then it **flips over** to reveal who took the
-  round, with win/lose/tie banners, the contested stat highlighted on both cards,
-  live deck tallies and a pot. The CPU is dealt **the same number of cards as
-  you**, drawn on a fair collector curve — mostly commons, a decent spread of
-  uncommons and rares, and **never more than one legendary**. **Player-vs-player
-  duels play on the very same screen** — each of you sees your own card and the
-  opponent's face-down card, picks stat by stat, and the board flips to reveal
-  the round for both players; best-of series show the running score up top.
-  Cards **auto-size to your window** (with an S / M / L override button) so the
-  stats stay crisp at any GUI scale
+  sees a **CHALLENGE** button with your name and mode. The game is also played out
+  **on the table itself**: the two mobs of each round square up on the felt with the
+  score above them, so people standing round have something to watch. Player duels
+  open on a coin toss, and the loser of a game leads the next. The same table opens
+  the campaign and the side games: Twenty-One, Guess Who, Mob Bluff and Memory. With
+  no fragments to wager, the first three deal a free practice round
 - **Card Scanner** (craft: spyglass + emerald + amethyst shard) — hold
   right-click to raise it to your eye like a spyglass and zoom in; any mob you
   look at gets its Mob Trumps card **projected in the air above it**, plus a
@@ -140,8 +136,6 @@ In game:
   backers of the winner split the pool). `/mobtrumps rematch` re-challenges your
   last opponent, `/mobtrumps emote <gg|nice|close|oops|gl|wow>` taunts mid-duel,
   and a 45-second **turn timer** auto-plays anyone who stalls
-- `/mobtrumps trade <player>` — offer your held card; they hold one and accept
-  to swap 1-for-1
 - `/mobtrumps foil` — press 4 duplicate copies of a card into 1 holographic foil
 - **Ranked ladder & seasons** — duels update an Elo rating stored server-wide
   (persisted, offline players included). Ratings map to **tiers with divisions**
@@ -153,8 +147,6 @@ In game:
   top` shows the season standings with tiers, `/mobtrumps season` shows your
   tier, peak, badges and time left, and both are surfaced on `/mobtrumps stats`
   and your profile card. Ops can force a rollover with `/mobtrumps season end`
-- `/mobtrumps play <stat>`, `/mobtrumps next`, `/mobtrumps forfeit`
-- `/mobtrumps` on its own opens a clickable hub menu
 - `/mobtrumps guide` — get a written **How to Play** book covering collecting,
   holographics, battling, duels, spectating and decks
 - Juice: unlocking a holo bursts particles in-world; cards ease in with a
@@ -164,8 +156,8 @@ In game:
 - **Advancements** — a Mob Trumps tab tracks milestones: first card, 10 /
   40 / all 81 collected, your first foil (and the hidden all-foils goal),
   and duel wins.
-- **Config file** (`config/mobtrumps-common.toml`) — admins can tune max deck
-  size, ranked season length, and the **category completion rewards**
+- **Config file** (`config/mobtrumps-common.toml`) — admins can switch
+  card abilities and battle items off, tune ranked season length, and the **category completion rewards**
   (`categoryRewardsEnabled` to turn them off, `categoryRewardMultiplier` to scale
   the diamond/iron/gold amounts) without editing code.
 
