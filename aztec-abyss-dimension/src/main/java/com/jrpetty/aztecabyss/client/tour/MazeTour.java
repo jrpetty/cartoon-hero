@@ -623,7 +623,7 @@ final class MazeTour {
     }
 
     private static double clear(ServerPlayer sp, Vec3 eye, Vec3 to) {
-        return sp.serverLevel().clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, sp))
+        return sp.serverLevel().clip(new ClipContext(eye, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, sp))
                 .getLocation().distanceTo(eye);
     }
 

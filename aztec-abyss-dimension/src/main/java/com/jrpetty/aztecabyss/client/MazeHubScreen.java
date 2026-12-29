@@ -236,7 +236,7 @@ public class MazeHubScreen extends AbyssScreen {
         int right = x + cw - 10;
         if (s.job().isEmpty()) {
             g.drawString(this.font, "No trade yet", in, y, TEXT_DIM, true);
-            g.drawString(this.font, "See the Trade Board", in, y + 11, TEXT_FAINT, true);
+            g.drawString(this.font, "See the trade stones", in, y + 11, TEXT_FAINT, true);
         } else {
             int accent = MazeHud.jobAccent(s.job());
             g.fill(in, y + 1, in + 6, y + 7, accent);

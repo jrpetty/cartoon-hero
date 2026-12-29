@@ -211,7 +211,7 @@ public final class MazeHud {
 
         // Trade.
         if (s.job().isEmpty()) {
-            g.drawString(font, "no trade · see the Trade Board", tx, ty, TEXT_FAINT, true);
+            g.drawString(font, "no trade · see the stones", tx, ty, TEXT_FAINT, true);
         } else {
             int accent = jobAccent(s.job());
             g.fill(tx, ty + 1, tx + 5, ty + 6, accent);

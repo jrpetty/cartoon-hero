@@ -40,7 +40,7 @@ public class TradeBoardScreen extends AbyssScreen {
     private List<FormattedCharSequence> body = new ArrayList<>();
 
     public TradeBoardScreen(TradeBoardPayload sheet) {
-        super(Component.literal("The Trade Board"));
+        super(Component.literal("The Trade Stones"));
         this.sheet = sheet;
     }
 
@@ -120,7 +120,7 @@ public class TradeBoardScreen extends AbyssScreen {
         UiKit.panel(g, x, top, PANEL_W, bottom - top);
         g.fill(x + 1, top + 1, x + 4, bottom - 1, accent());
 
-        g.drawCenteredString(this.font, "THE TRADE BOARD", cx, top + 10, TEXT_FAINT);
+        g.drawCenteredString(this.font, "THE TRADE STONES", cx, top + 10, TEXT_FAINT);
         UiKit.big(g, this.font, Component.literal(strip(sheet.display()).toUpperCase(java.util.Locale.ROOT)),
                 cx, top + 23, 2.0f, accent());
         UiKit.fret(g, cx, top + 43, PANEL_W / 2 - 20, accent());
