@@ -1,4 +1,4 @@
-PASS  create-world  (70 ticks)
+PASS  create-world  (61 ticks)
 PASS  settle  (120 ticks)
 SHOT  01_picker
 PASS  picker  (40 ticks)
@@ -9,18 +9,18 @@ SHOT  10_temple_arrival
 PASS  temple-enter  (160 ticks)
 SHOT  14_blessing_patron
 PASS  temple-patron  (90 ticks)
-PASS  temple-patron-take  (24 ticks)
+PASS  temple-patron-take  (22 ticks)
 SHOT  11_temple_round
 PASS  temple-round  (220 ticks)
 SHOT  17_temple_combat
 PASS  temple-hits [tour swings]  (48 ticks)
-PASS  temple-clear [tour kills the wave]  (56 ticks)
+PASS  temple-clear [tour kills the wave]  (54 ticks)
 SHOT  15_blessing_reward
 PASS  temple-reward  (90 ticks)
-PASS  temple-reward-take  (24 ticks)
+PASS  temple-reward-take  (21 ticks)
 SHOT  16_blessing_legendary
 PASS  temple-legendary [tour is given ten blessings]  (90 ticks)
-PASS  temple-legendary [tour is given ten blessings]-take  (25 ticks)
+PASS  temple-legendary [tour is given ten blessings]-take  (23 ticks)
 SHOT  18_omen_blood_moon
 PASS  omen-blood-moon [tour skips ahead]  (190 ticks)
 SHOT  18_omen_titans
@@ -41,14 +41,14 @@ PASS  warlord-fights  (150 ticks)
 SHOT  19_warlord_fighting_2
 PASS  warlord-fights-on  (70 ticks)
 SHOT  19_warlord_falls
-PASS  warlord-falls [tour kills it]  (55 ticks)
+PASS  warlord-falls [tour kills it]  (52 ticks)
 SHOT  a0_art_temple
 PASS  temple-art [tour flies]  (260 ticks)
-PASS  temple-art-done  (15 ticks)
+PASS  temple-art-done  (14 ticks)
 SHOT  12_temple_between_rounds
 PASS  temple-glyph  (80 ticks)
 SHOT  13_temple_recap
-PASS  temple-extract  (58 ticks)
+PASS  temple-extract  (54 ticks)
 PASS  recap-close  (40 ticks)
 PASS  bridge-choose  (20 ticks)
 PASS  bridge-portal-confirm  (30 ticks)
@@ -56,40 +56,14 @@ SHOT  20_bridge_arrival
 PASS  bridge-enter  (160 ticks)
 SHOT  26_blessing_bridge
 PASS  bridge-patron  (90 ticks)
-PASS  bridge-patron-take  (23 ticks)
+PASS  bridge-patron-take  (21 ticks)
+PASS  bridge-round  (48 ticks)
 SHOT  21_bridge_round
-PASS  bridge-round  (1005 ticks)
-FAIL  devourer [tour skips ahead]  - timed out after 301 ticks
-SHOT  FAIL_devourer__tour_skips_ahead_
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
+PASS  bridge-horde  (170 ticks)
+PASS  bridge-horde-is-real  (20 ticks)
+PASS  devourer [tour skips ahead]  (30 ticks)
 SHOT  27_devourer
 PASS  devourer-portrait  (90 ticks)
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
-FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
 SHOT  27_devourer_fighting
 PASS  devourer-fights  (150 ticks)
 FAIL  devourer  - server action threw java.lang.IllegalStateException: no boss on a boss round
@@ -118,12 +92,12 @@ SHOT  24_records_your_runs
 PASS  records-runs  (30 ticks)
 PASS  records-close  (10 ticks)
 SHOT  30_maze_induction
-PASS  maze-enter  (1479 ticks)
+PASS  maze-enter  (1239 ticks)
 SHOT  31_maze_induction_runner
-PASS  maze-pick-runner  (31 ticks)
+PASS  maze-pick-runner  (30 ticks)
 SHOT  96_s4_induction
-PASS  induction-s4  (25 ticks)
-PASS  induction-s3  (21 ticks)
+PASS  induction-s4  (20 ticks)
+PASS  induction-s3  (18 ticks)
 SHOT  32_glade_day
 PASS  maze-come-up  (140 ticks)
 SHOT  33_hub_status
@@ -131,24 +105,24 @@ PASS  hub  (40 ticks)
 SHOT  34_hub_chart
 PASS  hub-chart  (30 ticks)
 SHOT  97_s4_hub_chart
-PASS  hub-s4  (27 ticks)
+PASS  hub-s4  (20 ticks)
 SHOT  97b_s4_hub_status
 PASS  hub-s4-click [a real click, through the fitted layout]  (20 ticks)
-PASS  hub-s3  (19 ticks)
-PASS  hub-close  (17 ticks)
+PASS  hub-s3  (15 ticks)
+PASS  hub-close  (13 ticks)
 SHOT  35_trade_board
 PASS  trade-board  (30 ticks)
 SHOT  98_s4_trade_board
 PASS  trade-board-s4  (20 ticks)
-PASS  trade-board-s3  (18 ticks)
+PASS  trade-board-s3  (14 ticks)
 SHOT  36_skills
 PASS  skills  (30 ticks)
 SHOT  37_orders
 PASS  orders  (30 ticks)
 SHOT  99_s4_orders
 PASS  orders-s4  (20 ticks)
-PASS  orders-s3  (20 ticks)
-PASS  orders-close  (16 ticks)
+PASS  orders-s3  (14 ticks)
+PASS  orders-close  (13 ticks)
 SHOT  42_maze_aerial
 PASS  maze-aerial [tour flies]  (420 ticks)
 SHOT  43_maze_corridor
@@ -168,7 +142,7 @@ SHOT  41_maze_victory
 PASS  maze-escape  (60 ticks)
 SHOT  9a_s4_victory
 PASS  victory-s4  (20 ticks)
-PASS  victory-s3  (11 ticks)
+PASS  victory-s3  (10 ticks)
 PASS  victory-close  (60 ticks)
 SHOT  50_creator
 PASS  creator  (160 ticks)
@@ -179,8 +153,12 @@ SHOT  54_creator_console
 PASS  creator-console  (30 ticks)
 SHOT  55_creator_check
 PASS  creator-check  (40 ticks)
-FAIL  creator-playtest  - timed out after 601 ticks
-SHOT  FAIL_creator-playtest
+PASS  creator-playtest  (20 ticks)
+SHOT  56b_playtest_patron
+PASS  playtest-patron  (90 ticks)
+PASS  playtest-patron-take  (17 ticks)
+SHOT  56_creator_playtest
+PASS  playtest-round  (140 ticks)
 PASS  creator-console-again  (20 ticks)
 PASS  creator-stop-test  (20 ticks)
 PASS  creator-publish-page  (20 ticks)
@@ -198,8 +176,12 @@ SHOT  51_picker_after_runs
 PASS  picker-after  (40 ticks)
 SHOT  52_player_maps
 PASS  player-maps  (30 ticks)
+PASS  play-published  (24 ticks)
+SHOT  58b_published_patron
+PASS  published-patron  (90 ticks)
+PASS  published-patron-take  (18 ticks)
 SHOT  58_published_run
-PASS  play-published  (100 ticks)
+PASS  published-round  (140 ticks)
 SHOT  59_published_recap
 PASS  published-home [tour banks the run]  (40 ticks)
 PASS  published-recap-close  (20 ticks)
@@ -218,4 +200,4 @@ SHOT  95_s4_creator_gate
 PASS  s4-gate  (30 ticks)
 PASS  scale-3  (20 ticks)
 PASS  end  (20 ticks)
-[TOUR] RESULT: 109 passed, 41 failed
+[TOUR] RESULT: 119 passed, 12 failed
