@@ -21,8 +21,8 @@ SHOTS = {
     'temple': ('a0_art_temple.jpg', .50, .45, .92, 1.25, 1.10),
     'bridge': ('a1_art_bridge.jpg', .50, .50, .92, 1.25, 1.10),
     'maze': ('42_maze_aerial.jpg', .50, .50, .80, 1.00, 1.05),
-    'creator': ('a2_art_creator.jpg', .50, .50, .80, 1.00, 1.05),
-    'player': ('a3_art_player.jpg', .50, .50, .92, 1.25, 1.10),
+    'creator': ('a2_art_creator.jpg', .44, .50, .62, 1.00, 1.05),
+    'player': ('a3_art_player.jpg', .42, .82, .44, 1.80, 1.15),
 }
 
 for name, (shot, cx, cy, share, light, colour) in SHOTS.items():
