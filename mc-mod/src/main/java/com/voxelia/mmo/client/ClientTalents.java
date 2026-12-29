@@ -36,6 +36,8 @@ public final class ClientTalents {
     }
 
     public static int available(Skill skill) {
-        return ClientSkillData.level(skill) / levelsPerPoint - spentIn(skill);
+        // Never below zero: with the TOTAL death penalty a death can leave more points
+        // spent than the level has earned — the ranks stay, there's just nothing to spend.
+        return Math.max(0, ClientSkillData.level(skill) / levelsPerPoint - spentIn(skill));
     }
 }

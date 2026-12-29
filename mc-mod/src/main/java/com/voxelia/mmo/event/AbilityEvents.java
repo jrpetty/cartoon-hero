@@ -3,24 +3,31 @@ package com.voxelia.mmo.event;
 import com.voxelia.mmo.VoxeliaMMO;
 import com.voxelia.mmo.config.VoxeliaConfig;
 import com.voxelia.mmo.progression.Abilities;
+import com.voxelia.mmo.progression.FarmGuards;
+import com.voxelia.mmo.progression.MobOrigin;
 import com.voxelia.mmo.progression.Progression;
 import com.voxelia.mmo.progression.TalentLogic;
 import com.voxelia.mmo.registry.VoxeliaAttachments;
 import com.voxelia.mmo.skill.PlayerSkills;
 import com.voxelia.mmo.skill.Skill;
 import com.voxelia.mmo.skill.SkillCurve;
+import com.voxelia.mmo.skill.XpRates;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.PickaxeItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -30,8 +37,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * The "active" skills + perks, handled live on the server game bus:
- *   Acrobatics — trains from fall damage; softer landings (jump height in SkillEffects).
- *   Fishing    — trains from catches; bonus luck and treasure.
+ *   Acrobatics — trains from fall damage (not from repeat landings); softer landings.
+ *   Defense    — trains from hits by creatures; Bulwark deflect; Last Stand at low HP.
+ *   Fishing    — trains from catches (not from an overfished spot); luck and treasure.
  *   Mining     — Haste while holding a pickaxe past a milestone.
  */
 @EventBusSubscriber(modid = VoxeliaMMO.MOD_ID)
@@ -47,10 +55,14 @@ public final class AbilityEvents {
         var source = event.getSource();
         int acro = player.getData(VoxeliaAttachments.PLAYER_SKILLS.get()).getLevel(Skill.ACROBATICS);
 
-        // Fall damage trains Acrobatics (always, on the full amount) and is softened by Featherfall.
-        // Falls are slow, risky XP, so each one pays well — the 500 cap has to be reachable.
+        // Fall damage trains Acrobatics (on the full amount) and is softened by Featherfall.
+        // Falls are slow, risky XP, so each one pays well — but not a repeat landing on the
+        // same spot within a minute, which is what a tower-jump farm does forever.
         if (source.is(DamageTypes.FALL)) {
-            Progression.grant(player, Skill.ACROBATICS, Math.max(5, (int) Math.ceil(event.getAmount() * 6.0)));
+            boolean repeat = VoxeliaConfig.acrobaticsRepeatGuard()
+                && FarmGuards.landings(player.getUUID()).landAndCheckRepeat(
+                    player.getX(), player.getY(), player.getZ(), player.level().getGameTime());
+            if (!repeat) Progression.grant(player, Skill.ACROBATICS, XpRates.acrobatics(event.getAmount()));
             double reduction = Math.min(0.95, acro * VoxeliaConfig.acrobaticsFallReductionPerLevel()
                 * TalentLogic.fallBonus(player, Skill.ACROBATICS));
             if (reduction > 0) event.setAmount((float) (event.getAmount() * (1.0 - reduction)));
@@ -69,21 +81,38 @@ public final class AbilityEvents {
             event.setAmount(amt * 0.1f);
         }
 
-        // Defense trains from actually taking a hit.
-        Progression.grant(player, Skill.DEFENSE, Math.min(20, Math.max(1, (int) Math.ceil(event.getAmount()))));
+        // Defense trains from taking a hit from a creature — not from cactus, berry bushes,
+        // magma or drowning, which an AFK player could stand in forever.
+        Entity attacker = source.getEntity();
+        if (attacker instanceof LivingEntity && attacker != player) {
+            int xp = (int) Math.round(XpRates.defense(event.getAmount()) * MobOrigin.xpMultiplier(attacker));
+            if (xp > 0) Progression.grant(player, Skill.DEFENSE, xp);
+        }
     }
 
     @SubscribeEvent
     public static void onFished(ItemFishedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        // A catch every few seconds at best: the bobber sets the pace, so each catch pays more.
-        Progression.grant(player, Skill.FISHING, 40);
+        // AFK fish farms cast into the same water forever: after a run of catches in one
+        // spot, Fishing XP stops until the player casts somewhere new.
+        int limit = VoxeliaConfig.overfishingLimit();
+        FishingHook hook = event.getHookEntity();
+        int inSpot = FarmGuards.fishing(player.getUUID()).record(hook.getX(), hook.getY(), hook.getZ());
+        boolean overfished = limit > 0 && inSpot > limit;
+        if (overfished) {
+            if ((inSpot - limit) % 10 == 1) {
+                player.displayClientMessage(Component.literal("This spot is fished out — cast somewhere new for Fishing XP")
+                    .withStyle(ChatFormatting.GRAY), true);
+            }
+        } else {
+            Progression.grant(player, Skill.FISHING, XpRates.FISH_CATCH);
+        }
 
         int level = player.getData(VoxeliaAttachments.PLAYER_SKILLS.get()).getLevel(Skill.FISHING);
         double chance = Math.min(VoxeliaConfig.fishingTreasureChanceMax(),
             level / (2.0 * SkillCurve.MAX_LEVEL) * TalentLogic.treasureBonus(player, Skill.FISHING));
         if (chance > 0 && player.getRandom().nextDouble() < chance) {
-            Progression.grant(player, Skill.FISHING, 60); // treasure: bonus XP
+            if (!overfished) Progression.grant(player, Skill.FISHING, XpRates.FISH_TREASURE); // treasure: bonus XP
             player.giveExperiencePoints(8);
             player.displayClientMessage(
                 Component.literal("Treasure catch!").withStyle(ChatFormatting.GOLD), true);
@@ -121,8 +150,7 @@ public final class AbilityEvents {
         if (hasteLevel > 0 && player.getMainHandItem().getItem() instanceof PickaxeItem) {
             int mining = skills.getLevel(Skill.MINING);
             if (mining >= hasteLevel) {
-                int amplifier = Math.min(2, (mining - hasteLevel) / 25);
-                player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 60, amplifier, true, false, false));
+                keepEffect(player, MobEffects.DIG_SPEED, Math.min(2, (mining - hasteLevel) / 25));
             }
         }
 
@@ -131,9 +159,19 @@ public final class AbilityEvents {
         if (lastStand > 0) {
             int defense = skills.getLevel(Skill.DEFENSE);
             if (defense >= lastStand && player.getHealth() <= player.getMaxHealth() * 0.35f) {
-                int amplifier = Math.min(2, (defense - lastStand) / 30);
-                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, amplifier, true, false, false));
+                keepEffect(player, MobEffects.DAMAGE_RESISTANCE, Math.min(2, (defense - lastStand) / 30));
             }
         }
+    }
+
+    /**
+     * Keeps a perk effect running without re-adding it every tick. Re-adding each tick
+     * sent the client an effect-update packet 20 times a second per player; now it is
+     * topped up only when it's about to run out (or a weaker copy is active).
+     */
+    private static void keepEffect(ServerPlayer player, Holder<MobEffect> effect, int amplifier) {
+        MobEffectInstance current = player.getEffect(effect);
+        if (current != null && current.getAmplifier() >= amplifier && current.getDuration() > 20) return;
+        player.addEffect(new MobEffectInstance(effect, 60, amplifier, true, false, false));
     }
 }

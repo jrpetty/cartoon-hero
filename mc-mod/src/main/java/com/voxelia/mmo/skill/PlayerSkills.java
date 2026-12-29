@@ -53,6 +53,19 @@ public final class PlayerSkills {
         }
     }
 
+    /**
+     * Reduce every skill's progress toward its next level by a fraction, never dropping
+     * a level (the default death penalty). pct in [0,1].
+     */
+    public void loseProgressFraction(double pct) {
+        double frac = Math.min(1.0, Math.max(0.0, pct));
+        for (Skill s : Skill.values()) {
+            int xpNow = getXp(s);
+            int into = SkillCurve.xpIntoLevel(xpNow);
+            xp.put(s, xpNow - (int) Math.floor(into * frac));
+        }
+    }
+
     public int totalLevels() {
         int sum = 0;
         for (Skill s : Skill.values()) sum += getLevel(s);

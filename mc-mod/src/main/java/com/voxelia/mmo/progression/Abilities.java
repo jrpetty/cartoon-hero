@@ -18,6 +18,9 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.BoneMealItem;
@@ -131,6 +134,7 @@ public final class Abilities {
         int radius = 3, applied = 0;
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -2, -radius), center.offset(radius, 2, radius))) {
             if (applied >= 16) break;
+            if (!level.mayInteract(p, pos)) continue; // spawn protection / world border
             if (BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), level, pos.immutable(), p)) applied++;
         }
         if (applied == 0) {
@@ -149,12 +153,19 @@ public final class Abilities {
         return announce(p, "Leap", ChatFormatting.AQUA, SoundEvents.PHANTOM_FLAP, 1.5f);
     }
 
-    /** Fishing: a whirlpool that drags every nearby creature toward you and slows them. */
+    /**
+     * Fishing: a whirlpool that drags nearby creatures toward you and slows them. It
+     * leaves your own pets alone, and other players too unless the server has PvP on —
+     * otherwise it's a way to drag people into lava.
+     */
     private static boolean maelstrom(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         double radius = 10.0;
+        boolean pvp = level.getServer().isPvpAllowed();
         var targets = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius),
-            e -> e != p && e.isAlive() && !e.isSpectator());
+            e -> e != p && e.isAlive() && !e.isSpectator() && !(e instanceof ArmorStand)
+                && !(e instanceof Player other && (!pvp || other.isCreative()))
+                && !(e instanceof OwnableEntity pet && p.getUUID().equals(pet.getOwnerUUID())));
         if (targets.isEmpty()) {
             p.displayClientMessage(Component.literal("No creatures caught in the current").withStyle(ChatFormatting.GRAY), true);
             return false;
@@ -175,7 +186,11 @@ public final class Abilities {
 
     // ---- ultimates for the newer skills (powerful, long cooldowns) ----
 
-    /** Excavation: instantly clear the shovel-mineable blocks around you (drops included). */
+    /**
+     * Excavation: instantly clear the shovel-mineable blocks around you. Each block is
+     * broken as a real player break — the break event fires (so claim and protection
+     * mods can refuse it), spawn protection applies, and drops follow the held tool.
+     */
     private static boolean excavate(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         BlockPos center = p.blockPosition();
@@ -186,7 +201,7 @@ public final class Abilities {
             BlockState st = level.getBlockState(pos);
             if (st.isAir() || !st.is(BlockTags.MINEABLE_WITH_SHOVEL)) continue;
             if (st.getDestroySpeed(level, pos) < 0) continue; // unbreakable (bedrock, etc.)
-            if (level.destroyBlock(pos.immutable(), true, p)) broken++;
+            if (p.gameMode.destroyBlock(pos.immutable())) broken++;
         }
         if (broken == 0) {
             p.displayClientMessage(Component.literal("Nothing to excavate here").withStyle(ChatFormatting.GRAY), true);

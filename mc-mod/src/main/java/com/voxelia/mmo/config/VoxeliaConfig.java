@@ -5,11 +5,14 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * Common (server-authoritative) config: XP rate, per-level reward coefficients,
- * milestone perks, and the original six skills' active-ability tuning. The newer
- * skills (Excavation, Defense, Cooking, Alchemy, Archery) are passive.
+ * milestone perks, anti-farming rules, the death penalty, and every skill's
+ * signature ability (unlock level and cooldown).
  */
 public final class VoxeliaConfig {
     private VoxeliaConfig() {}
+
+    /** What a death costs — see the deathPenaltyMode comment. */
+    public enum DeathPenalty { PROGRESS, TOTAL, NONE }
 
     public static final ModConfigSpec SPEC;
 
@@ -40,6 +43,13 @@ public final class VoxeliaConfig {
     private static final ModConfigSpec.IntValue LAST_STAND_LEVEL;
     private static final ModConfigSpec.IntValue COOKING_FEAST_LEVEL;
     private static final ModConfigSpec.DoubleValue DEATH_XP_LOSS;
+    private static final ModConfigSpec.EnumValue<DeathPenalty> DEATH_PENALTY_MODE;
+
+    // integrity (anti-farming)
+    private static final ModConfigSpec.BooleanValue IGNORE_PLACED_BLOCKS;
+    private static final ModConfigSpec.DoubleValue FARMED_MOB_XP;
+    private static final ModConfigSpec.IntValue OVERFISHING_LIMIT;
+    private static final ModConfigSpec.BooleanValue ACRO_REPEAT_GUARD;
     private static final ModConfigSpec.IntValue MASTERY_KILLS_PER_TIER;
     private static final ModConfigSpec.IntValue MASTERY_MAX_TIER;
     private static final ModConfigSpec.DoubleValue MASTERY_DAMAGE_PER_TIER;
@@ -125,8 +135,24 @@ public final class VoxeliaConfig {
             .defineInRange("lastStandLevel", 20, 0, SkillCurve.MAX_LEVEL);
         COOKING_FEAST_LEVEL = b.comment("Cooking: level that unlocks Well Fed — a short regeneration after eating (0 disables).")
             .defineInRange("cookingWellFedLevel", 20, 0, SkillCurve.MAX_LEVEL);
-        DEATH_XP_LOSS = b.comment("Fraction of EVERY skill's XP lost on death (0.0 = keep everything, 0.2 = lose 20%, can drop levels).")
+        DEATH_XP_LOSS = b.comment("How much skill XP a death costs, as a fraction (0.2 = 20%). What it's a fraction of is set by deathPenaltyMode.")
             .defineInRange("deathXpLossPercent", 0.20, 0.0, 1.0);
+        DEATH_PENALTY_MODE = b.comment(
+                "PROGRESS: lose that fraction of the XP earned toward each skill's NEXT level — a death stings, but never costs a level or a talent point.",
+                "TOTAL: lose that fraction of each skill's TOTAL XP. At high levels one death can cost dozens of levels.",
+                "NONE: no skill XP is lost on death.")
+            .defineEnum("deathPenaltyMode", DeathPenalty.PROGRESS);
+        b.pop();
+
+        b.comment("Integrity — rules that stop XP farms from topping the leaderboards.").push("integrity");
+        IGNORE_PLACED_BLOCKS = b.comment("Breaking a block a player placed pays no XP and gets no skill Fortune (stops place-and-break farms and block duplication).")
+            .define("ignorePlacedBlocks", true);
+        FARMED_MOB_XP = b.comment("XP multiplier for mobs from spawners or breeding (0.25 = a quarter). Spawn eggs and /summon always pay nothing; trial spawners pay in full.")
+            .defineInRange("farmedMobXpMultiplier", 0.25, 0.0, 1.0);
+        OVERFISHING_LIMIT = b.comment("Catches allowed in one spot before Fishing XP stops until you cast somewhere else (stops AFK fish farms). 0 disables.")
+            .defineInRange("overfishingLimit", 10, 0, 1000);
+        ACRO_REPEAT_GUARD = b.comment("Acrobatics pays nothing for landing within a few blocks of one of your landings from the last minute (stops tower-jump farms).")
+            .define("acrobaticsRepeatGuard", true);
         b.pop();
 
         b.comment("Mob Mastery / Bestiary — repeatedly killing a mob type grants a bonus vs that type.").push("mastery");
@@ -205,6 +231,11 @@ public final class VoxeliaConfig {
     public static int lastStandLevel()         { return LAST_STAND_LEVEL.get(); }
     public static int cookingWellFedLevel()    { return COOKING_FEAST_LEVEL.get(); }
     public static double deathXpLossPercent()  { return DEATH_XP_LOSS.get(); }
+    public static DeathPenalty deathPenaltyMode() { return DEATH_PENALTY_MODE.get(); }
+    public static boolean ignorePlacedBlocks() { return IGNORE_PLACED_BLOCKS.get(); }
+    public static double farmedMobXpMultiplier() { return FARMED_MOB_XP.get(); }
+    public static int overfishingLimit()       { return OVERFISHING_LIMIT.get(); }
+    public static boolean acrobaticsRepeatGuard() { return ACRO_REPEAT_GUARD.get(); }
     public static int masteryKillsPerTier()    { return MASTERY_KILLS_PER_TIER.get(); }
     public static int masteryMaxTier()         { return MASTERY_MAX_TIER.get(); }
     public static double masteryDamagePerTier(){ return MASTERY_DAMAGE_PER_TIER.get(); }

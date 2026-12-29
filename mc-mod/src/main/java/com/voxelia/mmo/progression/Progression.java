@@ -21,6 +21,8 @@ public final class Progression {
 
     public static void grant(ServerPlayer player, Skill skill, int baseXp) {
         if (baseXp <= 0) return;
+        // Creative and spectator play never trains skills (or tops a leaderboard).
+        if (player.isCreative() || player.isSpectator()) return;
         double mult = VoxeliaConfig.xpMultiplier() * TalentLogic.xpBonus(player, skill);
         int amount = Math.max(1, (int) Math.round(baseXp * mult));
 

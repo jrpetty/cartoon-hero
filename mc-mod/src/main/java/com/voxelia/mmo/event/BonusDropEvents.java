@@ -2,6 +2,7 @@ package com.voxelia.mmo.event;
 
 import com.voxelia.mmo.VoxeliaMMO;
 import com.voxelia.mmo.config.VoxeliaConfig;
+import com.voxelia.mmo.progression.PlacedBlockTracker;
 import com.voxelia.mmo.registry.VoxeliaAttachments;
 import com.voxelia.mmo.skill.Skill;
 import net.minecraft.core.Holder;
@@ -24,9 +25,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fortune-style bonus drops from the Mining (ores) and Foraging (logs/leaves)
- * skills. Scales the dropped stack sizes up by a per-level factor. Never applies
- * when the tool has Silk Touch (which would otherwise let you dupe blocks).
+ * Fortune-style bonus drops from the Mining (ores), Foraging (logs/leaves) and
+ * Excavation (shovel blocks) skills, plus Telekinesis. Scales the dropped stack
+ * sizes up by a per-level factor. Never applies with Silk Touch, or to a block a
+ * player placed — either would let you duplicate blocks.
  */
 @EventBusSubscriber(modid = VoxeliaMMO.MOD_ID)
 public final class BonusDropEvents {
@@ -51,7 +53,10 @@ public final class BonusDropEvents {
             skill = Skill.EXCAVATION;
             perLevel = VoxeliaConfig.excavationFortunePerLevel();
         }
-        if (skill != null && perLevel > 0 && !hasSilkTouch(event.getLevel(), event.getTool())) {
+        // Never on a block a player placed: skill Fortune on a placed log or dirt block
+        // would duplicate it forever (place, break, get two, repeat).
+        boolean placed = PlacedBlockTracker.brokenPlacedThisTick(event.getLevel(), event.getPos());
+        if (skill != null && perLevel > 0 && !placed && !hasSilkTouch(event.getLevel(), event.getTool())) {
             double factor = perLevel * skills.getLevel(skill)
                 * com.voxelia.mmo.progression.TalentLogic.fortuneBonus(player, skill);
             for (ItemEntity entity : event.getDrops()) {
