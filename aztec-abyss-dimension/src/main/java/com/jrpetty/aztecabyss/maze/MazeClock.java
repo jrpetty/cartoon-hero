@@ -55,6 +55,13 @@ public final class MazeClock extends SavedData {
     /** The last minute of daylight is the warning. */
     private static final int DUSK_WARNING_SECONDS = 60;
 
+    /** Late afternoon, on vanilla's clock: where the dusk warning starts. */
+    private static final long SKY_LATE = 11300L;
+    /** The sun just under the horizon, the west still red: the doors meet. */
+    private static final long SKY_SEALED = 13000L;
+    /** The first grey in the east. */
+    private static final long SKY_FIRST_LIGHT = 22300L;
+
     /** Ticks into the current maze day. */
     private int phase;
     /** Which day of this game it is, from zero. */
@@ -211,18 +218,34 @@ public final class MazeClock extends SavedData {
     /**
      * The phase, expressed as a vanilla day time.
      *
-     * <p>Daylight is mapped onto 0 to 12000 and night onto 12000 to 24000
-     * whatever the real lengths are, so a ten-minute night and a forty-minute
-     * day both give a full sunrise, a full noon and a full sunset - the sky
-     * moves at a different speed rather than skipping any of it.
+     * <p>Four stretches rather than two halves. Vanilla's sun is still well up
+     * at 12000, so mapping the seal onto that hour left the first minute or two
+     * of every night in broad daylight, doors shut and Grievers out under a blue
+     * sky. The sun goes down over the same minute as the dusk warning, it is
+     * dark when the doors meet, it stays dark, and the last minute before they
+     * open is the sky getting light. Whatever the real lengths are, none of it
+     * is skipped.
      */
     public long skyTime() {
-        int d = Math.max(1, dayTicks());
-        int n = Math.max(1, nightTicks());
-        if (!isNight()) {
-            return (long) (phase / (double) d * 12000.0);
+        int d = Math.max(4, dayTicks());
+        int n = Math.max(4, nightTicks());
+        int dusk = Math.min(DUSK_WARNING_SECONDS * 20, d / 4);
+        int dawn = Math.min(DUSK_WARNING_SECONDS * 20, n / 4);
+        if (phase < d - dusk) {
+            return stretch(phase, d - dusk, 0L, SKY_LATE);
         }
-        return 12000L + (long) ((phase - d) / (double) n * 12000.0);
+        if (phase < d) {
+            return stretch(phase - (d - dusk), dusk, SKY_LATE, SKY_SEALED);
+        }
+        int into = phase - d;
+        if (into < n - dawn) {
+            return stretch(into, n - dawn, SKY_SEALED, SKY_FIRST_LIGHT);
+        }
+        return stretch(into - (n - dawn), dawn, SKY_FIRST_LIGHT, 24000L);
+    }
+
+    private static long stretch(int at, int of, long from, long to) {
+        return from + (long) ((to - from) * Math.min(1.0, at / (double) of));
     }
 
     /**

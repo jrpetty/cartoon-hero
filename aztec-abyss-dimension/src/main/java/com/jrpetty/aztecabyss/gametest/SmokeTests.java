@@ -344,6 +344,33 @@ public final class SmokeTests {
         finish(helper, problems);
     }
 
+    /** The Maze's sun only ever goes forward, is down when the doors meet and stays down until near dawn. */
+    @GameTest(template = EMPTY)
+    public static void theMazeIsDarkWhenItSeals(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        var clock = new com.jrpetty.aztecabyss.maze.MazeClock();
+        int day = com.jrpetty.aztecabyss.maze.MazeClock.dayTicks();
+        int all = com.jrpetty.aztecabyss.maze.MazeClock.cycleTicks();
+        long before = -1L;
+        for (int t = 0; t < all; t++) {
+            long sky = clock.skyTime();
+            if (sky < before || sky > 24000L) {
+                problems.add("the sky went from " + before + " to " + sky + " at tick " + t);
+                break;
+            }
+            if (before >= 0L && sky - before > 40L) {
+                problems.add("the sky jumped from " + before + " to " + sky + " at tick " + t);
+                break;
+            }
+            if (t == day && sky < 13000L) {
+                problems.add("the doors seal at " + sky + ", with the sun still up");
+            }
+            before = sky;
+            clock.advance(1);
+        }
+        finish(helper, problems);
+    }
+
     private static void finish(GameTestHelper helper, List<String> problems) {
         if (problems.isEmpty()) {
             helper.succeed();

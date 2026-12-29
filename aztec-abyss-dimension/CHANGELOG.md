@@ -76,6 +76,10 @@ the place a sky, a voice and monsters of its own.
   and the camera shakes for a slam. The shake follows the game's own Distortion
   Effects slider, down to none.
 - **feat** **The portal's cards show the places**, photographed in the game.
+- **fix** **Night in the Maze is dark when it starts.** The doors sealed while
+  the sun was still up, and the first minute or two of every night was in
+  daylight. The sun now sets through the last minute before the doors close, and
+  the sky lightens through the last minute before they open.
 - **change** Grievers have their own calls, and their footsteps are timed to
   their legs. They smoke much less, now that there is something to see.
 - **change** The Devourer no longer keeps you in the dark. The warden it is built
