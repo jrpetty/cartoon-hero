@@ -2,6 +2,7 @@ package com.jrpetty.aztecabyss.client;
 
 import com.jrpetty.aztecabyss.AztecAbyssConstants;
 import com.jrpetty.aztecabyss.maze.MazeData;
+import com.jrpetty.aztecabyss.maze.MazeLight;
 import com.jrpetty.aztecabyss.maze.MazePlan;
 import com.jrpetty.aztecabyss.network.MazeStatePayload;
 import net.minecraft.client.Minecraft;
@@ -60,6 +61,9 @@ public final class MazeAtmosphere {
                 && mc.level.dimension().equals(AztecAbyssConstants.MAZE_LEVEL_KEY);
     }
 
+    /** Sees that the light being drawn is the light there ought to be. */
+    private static MazeLight.Watch light;
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!here()) {
@@ -67,6 +71,7 @@ public final class MazeAtmosphere {
             shownPlace = Integer.MIN_VALUE;
             nextPlace = Integer.MIN_VALUE;
             cardLeft = 0;
+            light = null;
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -74,6 +79,10 @@ public final class MazeAtmosphere {
             return;
         }
         MazeMood.tick();
+        if (light == null || !light.isFor(mc.level)) {
+            light = new MazeLight.Watch(mc.level);
+        }
+        light.tick(mc.player.chunkPosition());
         // The weather in here is the maze's own, whatever it is doing at home.
         mc.level.setRainLevel(MazeMood.rain());
         mc.level.setThunderLevel(0.0f);

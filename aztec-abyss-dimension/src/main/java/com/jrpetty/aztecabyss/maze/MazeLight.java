@@ -3,6 +3,7 @@ package com.jrpetty.aztecabyss.maze;
 import com.jrpetty.aztecabyss.worldgen.Bulk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -74,8 +75,12 @@ public final class MazeLight {
 
     /** Whether this chunk and the four beside it are there to be looked at. */
     private boolean loaded(int cx, int cz) {
-        return level.hasChunk(cx, cz) && level.hasChunk(cx - 1, cz) && level.hasChunk(cx + 1, cz)
-                && level.hasChunk(cx, cz - 1) && level.hasChunk(cx, cz + 1);
+        return there(cx, cz) && there(cx - 1, cz) && there(cx + 1, cz) && there(cx, cz - 1) && there(cx, cz + 1);
+    }
+
+    /** Not {@code hasChunk}, which on a client says yes to everything. */
+    private boolean there(int cx, int cz) {
+        return level.getChunkSource().getChunkNow(cx, cz) != null;
     }
 
     /** Checks every block of one chunk, and one block of each chunk beside it. They have to be loaded. */
@@ -219,14 +224,14 @@ public final class MazeLight {
     }
 
     /** Has everything wrong in one chunk worked out again. The chunk is kept until it has been. */
-    private int mend(ServerLevel at, int cx, int cz) {
+    private int mend(int cx, int cz) {
         int[] wrong = {0};
         check(cx, cz, (pos, layer, is, want) -> {
             wrong[0]++;
-            at.getChunkSource().getLightEngine().checkBlock(pos.immutable());
+            level.getLightEngine().checkBlock(pos.immutable());
         });
-        if (wrong[0] > 0) {
-            Bulk.keep(at, cx, cz);
+        if (wrong[0] > 0 && level instanceof ServerLevel server) {
+            Bulk.keep(server, cx, cz);
         }
         return wrong[0];
     }
@@ -256,7 +261,7 @@ public final class MazeLight {
             return null;
         }
         long id = at.toLong();
-        int wrong = of(level).mend(level, at.x, at.z);
+        int wrong = of(level).mend(at.x, at.z);
         mended += wrong;
         if (wrong > 0) {
             DOUBTFUL.add(id);
@@ -296,13 +301,7 @@ public final class MazeLight {
     private static void follow(ServerLevel level) {
         long now = level.getGameTime();
         for (long id : Bulk.takeChanged()) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    int cx = ChunkPos.getX(id) + dx;
-                    int cz = ChunkPos.getZ(id) + dz;
-                    DUE.put(ChunkPos.asLong(cx, cz), new long[]{now, 0L});
-                }
-            }
+            again(ChunkPos.getX(id), ChunkPos.getZ(id), now, 0L);
         }
         int sent = 0;
         for (var it = DUE.entrySet().iterator(); it.hasNext() && sent < 3; ) {
@@ -315,8 +314,9 @@ public final class MazeLight {
             int cz = ChunkPos.getZ(e.getKey());
             MazeLight light = of(level);
             boolean there = when[1] > 0L && light.loaded(cx, cz);
-            if (there && light.mend(level, cx, cz) == 0 || when[1] >= 8L) {
+            if (there && light.mend(cx, cz) == 0 || when[1] >= 8L) {
                 it.remove();
+                tell(level, new ChunkPos(cx, cz));
             } else {
                 Bulk.keepRound(level, cx, cz);
                 when[0] = now + 40L;
@@ -326,6 +326,29 @@ public final class MazeLight {
             if (there) {
                 return;
             }
+        }
+    }
+
+    private static void again(int cx, int cz, long when, long asked) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                DUE.put(ChunkPos.asLong(cx + dx, cz + dz), new long[]{when, asked});
+            }
+        }
+    }
+
+    /**
+     * Sends the light in a chunk to whoever can see it.
+     *
+     * <p>The game does not, as a rule. It sends the blocks and trusts each player's
+     * own copy to come to the same answer, which it does unless it was sent the
+     * chunk in between the blocks changing and the light catching up.
+     */
+    private static void tell(ServerLevel level, ChunkPos at) {
+        List<ServerPlayer> seeing = level.getChunkSource().chunkMap.getPlayers(at, false);
+        if (!seeing.isEmpty()) {
+            var light = new ClientboundLightUpdatePacket(at, level.getLightEngine(), null, null);
+            seeing.forEach(p -> p.connection.send(light));
         }
     }
 
@@ -359,8 +382,54 @@ public final class MazeLight {
         int cx = p.chunkPosition().x + o[0];
         int cz = p.chunkPosition().z + o[1];
         MazeLight light = of(level);
-        if (light.loaded(cx, cz)) {
-            light.mend(level, cx, cz);
+        if (light.loaded(cx, cz) && light.mend(cx, cz) > 0) {
+            again(cx, cz, level.getGameTime() + 10L, 1L);
+        }
+    }
+
+    /**
+     * The same patrol, over what one player's own game is drawing.
+     *
+     * <p>That is a separate copy of the light, worked out separately, and nothing
+     * the server knows about its own says that this one is right.
+     */
+    public static final class Watch {
+
+        private final MazeLight light;
+        private int turn;
+        private ChunkPos doubt;
+        private int wait;
+
+        public Watch(Level level) {
+            this.light = new MazeLight(level);
+        }
+
+        public boolean isFor(Level level) {
+            return light.level == level;
+        }
+
+        /** One chunk every other tick, nearest first. Call it every tick. */
+        public void tick(ChunkPos middle) {
+            if (doubt != null) {
+                // Wrong once may only be the light on its way. Wrong twice is wrong.
+                if (--wait <= 0) {
+                    if (light.loaded(doubt.x, doubt.z)) {
+                        light.mend(doubt.x, doubt.z);
+                    }
+                    doubt = null;
+                }
+                return;
+            }
+            if (++turn % 2 != 0) {
+                return;
+            }
+            int[] o = ROUNDS.get(turn / 2 % ROUNDS.size());
+            int cx = middle.x + o[0];
+            int cz = middle.z + o[1];
+            if (light.loaded(cx, cz) && light.look(cx, cz) != null) {
+                doubt = new ChunkPos(cx, cz);
+                wait = 10;
+            }
         }
     }
 
